@@ -50,6 +50,34 @@ const CTH={
 function wingFb(g,s){const A=[0,0,0],B=[s*8,-16,4],T=[[s*22,46,12],[s*42,30,16],[s*44,4,14]];const pts=[T[0],T[1],T[2],B];
   for(let k=0;k<3;k++){g.tri(A,pts[k],pts[k+1],CTHC.m);g.tri(A,pts[k+1],pts[k],CTHC.m);}
   for(const t of T){const d=vSub(t,A),len=vLen(d);g.at(mM(mT(0,0,0),mAlignY(d)),()=>g.cyl(0,0,0,1.6,.15,len*1.04,5,CTHC.b));}}
+// ---- skinned Ктулху: one Tripo model 'cth_full' (tools/tripo_cthulhu.py) with 24 bones and 3 weights per vertex.
+// Skinning runs on the CPU into a dynamic buffer; without the model the part rig above is used.
+function rotBasis(d,h){const y=vNorm(d);let z=vSub(h,vSc(y,vDot(h,y)));z=vLen(z)<1e-4?vNorm(vCross([1,0,0],y)):vNorm(z);const x=vCross(y,z);return[x[0],x[1],x[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,0,0,0,1];}
+const mTr3=m=>[m[0],m[4],m[8],0,m[1],m[5],m[9],0,m[2],m[6],m[10],0,0,0,0,1],mLin=m=>{const o=m.slice();o[12]=o[13]=o[14]=0;return o;};
+const rotFT=(d0,h0,d1,h1)=>mMul(rotBasis(d1,h1),mTr3(rotBasis(d0,h0)));   // turns the (d0,h0) frame into (d1,h1)
+const SKN=(()=>{const D=typeof MODELS!=='undefined'&&MODELS.cth_full,M=D&&D.w&&getModel('cth_full');if(!M)return null;
+  const P=M.pos,nv=P.length/3,ix=M.idx,nt=ix.length/3,bn=D.bn,bi={};bn.forEach((n,i)=>bi[n]=i);
+  const B=bn.map(n=>({n,p:D.b[n].p?bi[D.b[n].p]:-1,h:D.b[n].h,t:D.b[n].t}));
+  const g=new Geo(0);g.grow(nt*39);const cv=new Int32Array(nt*3);let nc=0;
+  for(let t=0;t<nt;t++){const a=ix[t*3],b=ix[t*3+1],c=ix[t*3+2],col=M.pal[M.tc[t]],k=1+(rnd()-.5)*.08;
+    const A=[P[a*3],P[a*3+1],P[a*3+2]];let n=vCross(vSub([P[b*3],P[b*3+1],P[b*3+2]],A),vSub([P[c*3],P[c*3+1],P[c*3+2]],A));const l=vLen(n);n=l<1e-12?[0,1,0]:vSc(n,1/l);
+    for(const v of[a,b,c]){const o=M.ao[v]/255*.62+.38,sn=vNorm([M.sn[v*3],M.sn[v*3+1],M.sn[v*3+2]]);g.vert([P[v*3],P[v*3+1],P[v*3+2]],n,[col[0]*k*o,col[1]*k*o,col[2]*k*o,col[3]],sn);cv[nc++]=v;}}
+  smoothNormals(g.v,g.n);const rest=g.v.slice(0,g.n),dyn=rest.slice(),buf=gl.createBuffer();
+  const h=n=>B[bi[n]].h,L1=vLen(vSub(h('farm_L'),h('uarm_L'))),L2=vLen(vSub(h('hand_L'),h('farm_L')));
+  // rest pole of each elbow (model space): pushed out along the elbow's own bend so the IK keeps the model's twist
+  const pole=['L','R'].map(s=>{const S=h('uarm_'+s),E=h('farm_'+s),W=h('hand_'+s),m=vSc(vAdd(S,W),.5);return vAdd(E,vSc(vSub(E,m),3));});
+  const sx=h('uarm_R')[0]>0?1:-1;   // side sign of the 'R' bones in game x
+  return{B,bi,nv,nc,cv,w:b64(D.w,Uint8Array),pos:P,rest,dyn,mv:new Float32Array(nv*12),pv:new Float32Array(nv*3),m:{b:buf,n:nc},L1,L2,pole,sx,
+    // hand (wrist) targets relative to the root: at rest, raised over the head, spread with claws bared, reaching for the hero
+    ht:{rest:[20,17,-22.5],up:[22,58,-10],down:[34,30,-16],reach:[12,16,-40]}};})();
+function sknSkin(K,S){const W=K.w,mv=K.mv,P=K.pos,pv=K.pv,J=[0,1,2,4,5,6,8,9,10,12,13,14];
+  for(let v=0;v<K.nv;v++){const o=v*6,w0=W[o+3]/255,w1=W[o+4]/255,w2=W[o+5]/255,A=S[W[o]],Bm=S[W[o+1]],Cm=S[W[o+2]],q=v*12;
+    for(let j=0;j<12;j++){const e=J[j];mv[q+j]=A[e]*w0+Bm[e]*w1+Cm[e]*w2;}
+    const x=P[v*3],y=P[v*3+1],z=P[v*3+2];pv[v*3]=mv[q]*x+mv[q+3]*y+mv[q+6]*z+mv[q+9];pv[v*3+1]=mv[q+1]*x+mv[q+4]*y+mv[q+7]*z+mv[q+10];pv[v*3+2]=mv[q+2]*x+mv[q+5]*y+mv[q+8]*z+mv[q+11];}
+  const R0=K.rest,D=K.dyn,cv=K.cv;
+  for(let c=0;c<K.nc;c++){const v=cv[c],q=v*12,o=c*13;D[o]=pv[v*3];D[o+1]=pv[v*3+1];D[o+2]=pv[v*3+2];
+    for(const s of[3,10]){const x=R0[o+s],y=R0[o+s+1],z=R0[o+s+2];let a=mv[q]*x+mv[q+3]*y+mv[q+6]*z,b=mv[q+1]*x+mv[q+4]*y+mv[q+7]*z,e=mv[q+2]*x+mv[q+5]*y+mv[q+8]*z;const l=hypot(a,b,e)||1;D[o+s]=a/l;D[o+s+1]=b/l;D[o+s+2]=e/l;}}
+  gl.bindBuffer(gl.ARRAY_BUFFER,K.m.b);gl.bufferData(gl.ARRAY_BUFFER,D,gl.DYNAMIC_DRAW);}
 const CTHZ=250,CTHSC=1.35;   // the Old One rises far out at sea and is bigger than before
 const CL={sh:[16,29,0],neck:[0,33,-1],wing:[6,31,6.5],hip:[7,-2,0],L1:26,L2:24,eyes:[[-2.9,7.7,-8.36],[2.9,7.7,-8.36]],tip:[0,-6.6,0]};
 // face tentacle roots in head space (two rows, measured on the Blender head)
@@ -70,9 +98,10 @@ function cthPose(u){const P={};const br=sin(R.t*.55);
   P.wing=kf(u,9.5,14);P.flap=sin(R.t*.9)*.05*P.wing+sin(u*9)*.06*kf(u,9.5,11)*(1-kf(u,13,14))+sin(u*7)*.14*kf(u,23,24)*(1-kf(u,26.5,28));   // a great beat of the wings releases the swarm
   P.eyes=kf(u,6,8.5);
   const up=kf(u,14,18.5),down=kf(u,21,25),reach=kf(u,45.5,48.5);P.hand=[];
-  for(const s of[-1,1]){let t=[s*24,-6,-6];t=vLerp(t,[s*30,66,-8],up);t=vLerp(t,[s*38,30,-14],down);t=vLerp(t,[s*20,8,-30],reach);t[1]+=sin(R.t*.7+s)*1.5*up;P.hand.push(t);}
+  const ht=SKN?SKN.ht:{rest:[24,-6,-6],up:[30,66,-8],down:[38,30,-14],reach:[20,8,-30]},hx=(a,s)=>[s*a[0],a[1],a[2]];
+  for(const s of[-1,1]){let t=hx(ht.rest,s);t=vLerp(t,hx(ht.up,s),up);t=vLerp(t,hx(ht.down,s),down);t=vLerp(t,hx(ht.reach,s),reach);t[1]+=sin(R.t*.7+s)*1.5*up;P.hand.push(t);}
   P.curl=[0,1].map(i=>lerp(.35,-.25,up)+sin(R.t*(1.3-i*.2)+i)*.08*up+.5*down*(.5+.5*sin(R.t*.8+i))-.4*reach);return P;}
-function cthMats(P){const yw=P.yaw||0,root=mM(mT(P.x,P.y,P.z),mRy(yw),mS(P.sc,P.sc,P.sc));let T=mM(root,mRx(-P.lean),mS(1+P.br*.018,1+P.br*.012,1+P.br*.02));
+function cthMats(P){if(SKN)return cthMatsS(P);const yw=P.yaw||0,root=mM(mT(P.x,P.y,P.z),mRy(yw),mS(P.sc,P.sc,P.sc));let T=mM(root,mRx(-P.lean),mS(1+P.br*.018,1+P.br*.012,1+P.br*.02));
   let yaw=P.hyaw,pit=P.hpitch;
   if(P.track>0&&FIN.headLook){const hp=mP(T,CL.neck),dw=vSub(FIN.headLook,hp),c_=cos(yw),s_=sin(yw),d=[c_*dw[0]-s_*dw[2],dw[1],s_*dw[0]+c_*dw[2]];yaw=lerp(yaw,clamp(atan2(-d[0],-d[2]),-.9,.9),P.track);pit=lerp(pit,clamp(atan2(-d[1],hypot(d[0],d[2]))+.15,-.4,.95),P.track);}
   const head=mM(T,mT(...CL.neck),mRy(yaw),mRx(-pit));const M={root,T,head,arms:[],wings:[]};const sc=P.sc,SC3=mS(sc,sc,sc);
@@ -83,12 +112,45 @@ function cthMats(P){const yw=P.yaw||0,root=mM(mT(P.x,P.y,P.z),mRy(yw),mS(P.sc,P.
     M.arms.push({s,S,E,W:Wr,U:mM(mBasis(S,vSub(E,S),[0,0,1]),SC3),F:mM(mBasis(E,vSub(Wr,E),[0,0,1]),SC3),H:mM(mBasis(Wr,hdir,back),SC3),curl:P.curl[i]});});
   [-1,1].forEach(s=>{const f=P.wing;M.wings.push({s,m:mM(T,mT(s*CL.wing[0],CL.wing[1],CL.wing[2]),mRy(-s*lerp(1.3,.05,f)),mRz(s*(lerp(-.45,0,f)+P.flap)),mRx(lerp(-.25,0,f)),mS(lerp(.3,1,f),lerp(.72,1,f),1))});});
   return M;}
+// skinned rig: world matrix of every bone (frame at its joint, model axes), then skin matrices W·T(-head)
+function cthMatsS(P){const K=SKN,B=K.B,bi=K.bi,h=n=>B[bi[n]].h,yw=P.yaw||0,sc=P.sc;
+  const root=mM(mT(P.x,P.y,P.z),mRy(yw),mS(sc,sc,sc)),T=mM(root,mRx(-P.lean)),TL=mLin(T),W=new Array(B.length);
+  const fk=(n,...r)=>{const i=bi[n],b=B[i],par=b.p<0?T:W[b.p],ph=b.p<0?[0,0,0]:B[b.p].h;W[i]=mM(par,mT(b.h[0]-ph[0],b.h[1]-ph[1],b.h[2]-ph[2]),...r);return W[i];};
+  const at=(n,p,R)=>{W[bi[n]]=mM(mT(...p),R,TL);};
+  fk('hips',mRx(sin(R.t*.3)*.02));fk('spine',mRx(P.br*.025));
+  // head: idle sway, then tracks the hero (same limits as the part rig)
+  let yaw=P.hyaw,pit=P.hpitch;
+  if(P.track>0&&FIN.headLook){const hp=mP(W[bi.spine],vSub(h('head'),h('spine'))),dw=vSub(FIN.headLook,hp),c_=cos(yw),s_=sin(yw),d=[c_*dw[0]-s_*dw[2],dw[1],s_*dw[0]+c_*dw[2]];
+    yaw=lerp(yaw,clamp(atan2(-d[0],-d[2]),-.9,.9),P.track);pit=lerp(pit,clamp(atan2(-d[1],hypot(d[0],d[2]))+.15,-.4,.95),P.track);}
+  fk('head',mRy(yaw),mRx(-pit));
+  // face tentacles: a three-link chain that writhes, harder while the swarm is out and when it looks down at the body
+  const ag=kf(FIN.u,23,25)*(1-kf(FIN.u,30,34))+kf(FIN.u,46,48);
+  ['tent1','tent2','tent3'].forEach((n,k)=>fk(n,mRx(sin(R.t*(1+ag)+k*.9)*(.09+ag*.14)+(k?.04:0)),mRz(sin(R.t*.8+k*1.3)*(.07+ag*.08))));
+  const M={root,T,head:W[bi.head],arms:[],wings:[],S:null};
+  [-1,1].forEach((s,i)=>{const n=s*K.sx>0?'R':'L',pi=n==='L'?0:1;
+    const Sh=mP(W[bi.spine],vSub(h('uarm_'+n),h('spine'))),tgt=mP(root,P.hand[i]),pole=mP(T,K.pole[pi]);
+    const k=ik2(Sh,tgt,K.L1*sc,K.L2*sc,pole),E=k.e,Wr=k.t,hp=vSub(pole,Sh),hp0=mD(T,vSub(K.pole[pi],h('uarm_'+n)));
+    at('uarm_'+n,Sh,rotFT(mD(T,vSub(h('farm_'+n),h('uarm_'+n))),hp0,vSub(E,Sh),hp));
+    at('farm_'+n,E,rotFT(mD(T,vSub(h('hand_'+n),h('farm_'+n))),hp0,vSub(Wr,E),hp));
+    const fa=vNorm(vSub(Wr,E)),up=kf(FIN.u,14,18.5),hd=vNorm(vLerp(fa,[0,1,-.15],up*.6*(1-kf(FIN.u,45.5,48.5))));
+    const b=B[bi['hand_'+n]];at('hand_'+n,Wr,mMul(rotFT(mD(T,vSub(b.t,b.h)),hp0,hd,hp),mRx(.25*P.curl[i])));
+    M.arms.push({s,S:Sh,E,W:Wr,curl:P.curl[i]});});
+  // wings: folded back and down until they open, then a slow beat (and the great beat that releases the swarm)
+  ['L','R'].forEach(n=>{const s=n==='R'?K.sx:-K.sx,f=1-P.wing;
+    const w1=fk('wing1_'+n,mRy(-s*f*.85),mRz(s*(P.flap*1.6-f*.25)));fk('wing2_'+n,mRz(-s*f*.45),mRy(-s*f*.3));fk('wing3_'+n,mRz(-s*f*.3));
+    M.wings.push({s,m:w1});});
+  for(const n of['thigh_L','shin_L','foot_L','thigh_R','shin_R','foot_R'])fk(n,P.sit&&n.startsWith('thigh')?mRx(-.35):I4);
+  M.S=W.map((w,i)=>mMul(w,mT(-B[i].h[0],-B[i].h[1],-B[i].h[2])));M.W=W;return M;}
+function drawCthulhuS(P,M){const K=SKN;sknSkin(K,M.S);draw(K.m,I4,.3,1,5);
+  // no glowing eye meshes on this model (they did not sit in its sockets) — only the red light from the face
+  if(P.eyes>.02){const hh=K.B[K.bi.head].h;
+    const ep=mP(M.head,vSub([0,41,-27],hh));light(ep[0],ep[1],ep[2],60*P.eyes,[.95*P.eyes,.12*P.eyes,.05*P.eyes]);}}
 // hand frame: local -Y along the fingers, local -Z = palm. Thumb sits on the +s edge (lateral with the palm forward,
 // medial once the arm is raised) — it used to be on the wrong edge, which made the hands look twisted.
 function drawHand(a){const H_=a.H;draw(CTH.palm,H_,.25,1,5);const kn=[-2.5,-.85,.85,2.5];
   kn.forEach((x,i)=>{const sp=(i-1.5)*.13*(1-clamp(a.curl,0,1)*.6);let m=mM(H_,mT(x,-5.3,.2),mRz(sp),mRx(a.curl*.95+abs(i-1.5)*.05));draw(CTH.fa,m,.22,1,5);m=mM(m,mT(0,-3.7,0),mRx(a.curl*1.1+.12));draw(CTH.fb,m,.2,1,5);});
   let t=mM(H_,mT(a.s*3.4,-1.6,-.6),mRz(a.s*(.95-a.curl*.4)),mRx(.3+a.curl*.6),mS(.92,.85,.92));draw(CTH.fa,t,.22,1,5);t=mM(t,mT(0,-3.7,0),mRx(a.curl*.8));draw(CTH.fb,t,.2,1,5);}
-function drawCthulhu(){const P=FIN.pose;if(!P)return;const M=FIN.M;
+function drawCthulhu(){const P=FIN.pose;if(!P)return;const M=FIN.M;if(M.S)return drawCthulhuS(P,M);
   draw(CTH.torso,M.T,.3,1,5);for(const s of[-1,1])draw(CTH.thigh,mM(M.root,mT(s*CL.hip[0],CL.hip[1],CL.hip[2]),mRx(P.sit?-1.35:sin(R.t*.3+s)*.08-.1)),.3,1,5);
   draw(CTH.head,M.head,.3,1,5);
   for(const w of M.wings)draw(w.s<0?CTH.wingL:CTH.wingR,w.m,.25,1,5);
