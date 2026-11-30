@@ -51,33 +51,30 @@ function wingFb(g,s){const A=[0,0,0],B=[s*8,-16,4],T=[[s*22,46,12],[s*42,30,16],
   for(let k=0;k<3;k++){g.tri(A,pts[k],pts[k+1],CTHC.m);g.tri(A,pts[k+1],pts[k],CTHC.m);}
   for(const t of T){const d=vSub(t,A),len=vLen(d);g.at(mM(mT(0,0,0),mAlignY(d)),()=>g.cyl(0,0,0,1.6,.15,len*1.04,5,CTHC.b));}}
 // ---- skinned Ктулху: one Tripo model 'cth_full' (tools/tripo_cthulhu.py) with 24 bones and 3 weights per vertex.
-// Skinning runs on the CPU into a dynamic buffer; without the model the part rig above is used.
+// Skinning runs in the vertex shader; without the model the part rig above is used.
 function rotBasis(d,h){const y=vNorm(d);let z=vSub(h,vSc(y,vDot(h,y)));z=vLen(z)<1e-4?vNorm(vCross([1,0,0],y)):vNorm(z);const x=vCross(y,z);return[x[0],x[1],x[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,0,0,0,1];}
 const mTr3=m=>[m[0],m[4],m[8],0,m[1],m[5],m[9],0,m[2],m[6],m[10],0,0,0,0,1],mLin=m=>{const o=m.slice();o[12]=o[13]=o[14]=0;return o;};
 const rotFT=(d0,h0,d1,h1)=>mMul(rotBasis(d1,h1),mTr3(rotBasis(d0,h0)));   // turns the (d0,h0) frame into (d1,h1)
 const SKN=(()=>{const D=typeof MODELS!=='undefined'&&MODELS.cth_full,M=D&&D.w&&getModel('cth_full');if(!M)return null;
   const P=M.pos,nv=P.length/3,ix=M.idx,nt=ix.length/3,bn=D.bn,bi={};bn.forEach((n,i)=>bi[n]=i);
   const B=bn.map(n=>({n,p:D.b[n].p?bi[D.b[n].p]:-1,h:D.b[n].h,t:D.b[n].t}));
-  const g=new Geo(0);g.grow(nt*39);const cv=new Int32Array(nt*3);let nc=0;
-  for(let t=0;t<nt;t++){const a=ix[t*3],b=ix[t*3+1],c=ix[t*3+2],col=M.pal[M.tc[t]],k=1+(rnd()-.5)*.08;
-    const A=[P[a*3],P[a*3+1],P[a*3+2]];let n=vCross(vSub([P[b*3],P[b*3+1],P[b*3+2]],A),vSub([P[c*3],P[c*3+1],P[c*3+2]],A));const l=vLen(n);n=l<1e-12?[0,1,0]:vSc(n,1/l);
-    for(const v of[a,b,c]){const o=M.ao[v]/255*.62+.38,sn=vNorm([M.sn[v*3],M.sn[v*3+1],M.sn[v*3+2]]);g.vert([P[v*3],P[v*3+1],P[v*3+2]],n,[col[0]*k*o,col[1]*k*o,col[2]*k*o,col[3]],sn);cv[nc++]=v;}}
-  smoothNormals(g.v,g.n);const rest=g.v.slice(0,g.n),dyn=rest.slice(),buf=gl.createBuffer();
+  // static vertex data (rest pose) + bone indices/weights per corner; the vertex shader does the skinning
+  const g=new Geo(0);g.grow(nt*39);const VC=D.vc&&b64(D.vc,Uint8Array),W=b64(D.w,Uint8Array),sd=new Float32Array(nt*18);let nc=0;
+  const sn=new Float32Array(nv*3);for(let v=0;v<nv;v++)sn.set(vNorm([M.sn[v*3],M.sn[v*3+1],M.sn[v*3+2]]),v*3);
+  for(let t=0;t<nt;t++){const f=[ix[t*3],ix[t*3+1],ix[t*3+2]];
+    for(const v of f){const o=M.ao[v]/255*.62+.38,n=[sn[v*3],sn[v*3+1],sn[v*3+2]],col=VC?[VC[v*3]/255,VC[v*3+1]/255,VC[v*3+2]/255]:M.pal[M.tc[t]];
+      g.vert([P[v*3],P[v*3+1],P[v*3+2]],n,[col[0]*o,col[1]*o,col[2]*o,0],n);for(let k=0;k<3;k++){sd[nc*6+k]=W[v*6+k];sd[nc*6+3+k]=W[v*6+3+k]/255;}nc++;}}
+  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,g.v.subarray(0,g.n),gl.STATIC_DRAW);
+  const sb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,sd,gl.STATIC_DRAW);
   const h=n=>B[bi[n]].h,L1=vLen(vSub(h('farm_L'),h('uarm_L'))),L2=vLen(vSub(h('hand_L'),h('farm_L')));
   // rest pole of each elbow (model space): pushed out along the elbow's own bend so the IK keeps the model's twist
   const pole=['L','R'].map(s=>{const S=h('uarm_'+s),E=h('farm_'+s),W=h('hand_'+s),m=vSc(vAdd(S,W),.5);return vAdd(E,vSc(vSub(E,m),3));});
   const sx=h('uarm_R')[0]>0?1:-1;   // side sign of the 'R' bones in game x
-  return{B,bi,nv,nc,cv,w:b64(D.w,Uint8Array),pos:P,rest,dyn,mv:new Float32Array(nv*12),pv:new Float32Array(nv*3),m:{b:buf,n:nc},L1,L2,pole,sx,
-    // hand (wrist) targets relative to the root: at rest, raised over the head, spread with claws bared, reaching for the hero
-    ht:{rest:[20,17,-22.5],up:[22,58,-10],down:[34,30,-16],reach:[12,16,-40]}};})();
-function sknSkin(K,S){const W=K.w,mv=K.mv,P=K.pos,pv=K.pv,J=[0,1,2,4,5,6,8,9,10,12,13,14];
-  for(let v=0;v<K.nv;v++){const o=v*6,w0=W[o+3]/255,w1=W[o+4]/255,w2=W[o+5]/255,A=S[W[o]],Bm=S[W[o+1]],Cm=S[W[o+2]],q=v*12;
-    for(let j=0;j<12;j++){const e=J[j];mv[q+j]=A[e]*w0+Bm[e]*w1+Cm[e]*w2;}
-    const x=P[v*3],y=P[v*3+1],z=P[v*3+2];pv[v*3]=mv[q]*x+mv[q+3]*y+mv[q+6]*z+mv[q+9];pv[v*3+1]=mv[q+1]*x+mv[q+4]*y+mv[q+7]*z+mv[q+10];pv[v*3+2]=mv[q+2]*x+mv[q+5]*y+mv[q+8]*z+mv[q+11];}
-  const R0=K.rest,D=K.dyn,cv=K.cv;
-  for(let c=0;c<K.nc;c++){const v=cv[c],q=v*12,o=c*13;D[o]=pv[v*3];D[o+1]=pv[v*3+1];D[o+2]=pv[v*3+2];
-    for(const s of[3,10]){const x=R0[o+s],y=R0[o+s+1],z=R0[o+s+2];let a=mv[q]*x+mv[q+3]*y+mv[q+6]*z,b=mv[q+1]*x+mv[q+4]*y+mv[q+7]*z,e=mv[q+2]*x+mv[q+5]*y+mv[q+8]*z;const l=hypot(a,b,e)||1;D[o+s]=a/l;D[o+s+1]=b/l;D[o+s+2]=e/l;}}
-  gl.bindBuffer(gl.ARRAY_BUFFER,K.m.b);gl.bufferData(gl.ARRAY_BUFFER,D,gl.DYNAMIC_DRAW);}
+  return{B,bi,nv,nc,m:{b:buf,n:nc,sk:sb,bones:new Float32Array(B.length*12)},L1,L2,pole,sx,
+    // hand (wrist) targets relative to the root: at rest, raised, spread, reaching. Kept close to rest: the arms are fused with
+    // the tentacles and wings, and a long swing drags that skin into thin stretched strips
+    ht:{rest:[20,17,-22.5],up:[22,27,-20],down:[23,21,-20],reach:[17,17,-28]}};})();
+function sknSkin(K,S){const U=K.m.bones;for(let i=0;i<S.length;i++){const m=S[i];for(let r=0;r<3;r++){const o=i*12+r*4;U[o]=m[r];U[o+1]=m[4+r];U[o+2]=m[8+r];U[o+3]=m[12+r];}}}
 const CTHZ=250,CTHSC=1.35;   // the Old One rises far out at sea and is bigger than before
 const CL={sh:[16,29,0],neck:[0,33,-1],wing:[6,31,6.5],hip:[7,-2,0],L1:26,L2:24,eyes:[[-2.9,7.7,-8.36],[2.9,7.7,-8.36]],tip:[0,-6.6,0]};
 // face tentacle roots in head space (two rows, measured on the Blender head)

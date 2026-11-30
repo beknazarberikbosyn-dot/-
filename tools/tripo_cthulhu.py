@@ -10,12 +10,13 @@
 import bpy, bmesh, math, json, base64, struct, random
 from mathutils import Vector, Matrix
 from mathutils.bvhtree import BVHTree
+from mathutils.kdtree import KDTree
 
 C = Vector((-0.8693, -0.01, -0.3255))  # центр рамки модели после поворота и упрощения
 G = 0.05                               # клетка сетки, м
 GAME = 100.0                           # игровых единиц на метр Blender
-DARK = 0.62                            # затемнение цветов текстуры под ночную сцену
-TRIS = 0.005                           # доля треугольников после Decimate (4.7M -> ~24k)
+DARK = 0.72                            # затемнение цветов текстуры под ночную сцену
+TRIS = 0.019                           # доля треугольников после Decimate (4.7M -> ~90k)
 
 def g(x, y, z): return C + Vector((x, y, z))*G
 
@@ -44,14 +45,23 @@ def prepare():
     src = next(o for o in bpy.data.objects if o.name.startswith('tripo_node'))
     if 'cth_tripo' in bpy.data.objects: return bpy.data.objects['cth_tripo']
     src.rotation_mode = 'XYZ'; src.rotation_euler = (0, 0, -math.pi/2)
+    bpy.context.view_layer.update()
     me = src.data.copy(); o = bpy.data.objects.new('cth_tripo', me); bpy.context.scene.collection.objects.link(o)
     o.matrix_world = src.matrix_world.copy(); src.hide_set(True); src.hide_render = True
+    # сетка Tripo разрезана по швам развёртки (вершины продублированы): без склейки швы расходятся трещинами
+    bm = bmesh.new(); bm.from_mesh(me); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=2e-5); bm.to_mesh(me); bm.free(); me.update()
     m = o.modifiers.new('dec', 'DECIMATE'); m.ratio = TRIS; m.use_collapse_triangulate = True
     bpy.context.view_layer.objects.active = o
     for ob in bpy.context.selected_objects: ob.select_set(False)
     o.select_set(True)
     bpy.ops.object.modifier_apply(modifier='dec'); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    for p in o.data.polygons: p.use_smooth = False
+    # мягкое выравнивание: убирает рябь и острые заусенцы после Decimate, силуэт не меняет
+    m = o.modifiers.new('sm', 'SMOOTH'); m.factor = 0.5; m.iterations = 3
+    bpy.ops.object.modifier_apply(modifier='sm')
+    co = [v.co for v in o.data.vertices]   # центр рамки -> C, чтобы суставы совпадали, где бы ни стоял импорт
+    mid = Vector([(min(c[i] for c in co)+max(c[i] for c in co))/2 for i in range(3)])
+    o.data.transform(Matrix.Translation(C-mid)); o.data.update()
+    for p in o.data.polygons: p.use_smooth = True
     return o
 
 def rig():
@@ -73,11 +83,35 @@ def rig():
         if par:
             b.parent = E[par]; b.use_connect = (E[par].tail - b.head).length < 1e-4
     bpy.ops.object.mode_set(mode='OBJECT')
+    # bone heat не решается на плотной сетке: веса считаем на облегчённой копии (~24k) и переносим на ближайшие вершины
+    lo = o.copy(); lo.data = o.data.copy(); lo.name = 'cth_proxy'; bpy.context.scene.collection.objects.link(lo)
     for ob in bpy.context.selected_objects: ob.select_set(False)
-    o.select_set(True); ar.select_set(True); bpy.context.view_layer.objects.active = ar
+    lo.select_set(True); bpy.context.view_layer.objects.active = lo
+    m = lo.modifiers.new('dec', 'DECIMATE'); m.ratio = min(1.0, 23600/max(1, len(lo.data.polygons))); bpy.ops.object.modifier_apply(modifier='dec')
+    # в масштабе 1 м решатель не сходится: копию сетки и арматуры увеличиваем в 100 раз и сшиваем почти совпавшие вершины
+    K = 100.0
+    bm = bmesh.new(); bm.from_mesh(lo.data); bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=0.001)
+    bmesh.ops.dissolve_degenerate(bm, dist=0.001, edges=bm.edges); bm.to_mesh(lo.data); bm.free()
+    big = ar.copy(); big.data = ar.data.copy(); bpy.context.scene.collection.objects.link(big)
+    lo.data.transform(Matrix.Scale(K, 4)); big.data.transform(Matrix.Scale(K, 4))
+    lo.select_set(True); big.select_set(True); bpy.context.view_layer.objects.active = big
     bpy.ops.object.parent_set(type='ARMATURE_AUTO')
+    heat_missed = sum(1 for v in lo.data.vertices if not v.groups)
+    kd = KDTree(len(lo.data.vertices))
+    for v in lo.data.vertices:
+        if v.groups: kd.insert(v.co, v.index)
+    kd.balance()
+    names = {g_.index: g_.name for g_ in lo.vertex_groups}
+    for b in ad.bones: o.vertex_groups.new(name=b.name)
+    for v in o.data.vertices:
+        co, i, dist = kd.find(v.co*K)
+        if i is None: continue
+        for x in lo.data.vertices[i].groups:
+            if x.weight > 1e-4: o.vertex_groups[names[x.group]].add([v.index], x.weight, 'REPLACE')
+    bpy.data.objects.remove(lo); bpy.data.objects.remove(big)
+    md = o.modifiers.new('Armature', 'ARMATURE'); md.object = ar; o.parent = ar; o.matrix_parent_inverse = ar.matrix_world.inverted()
     unw = sum(1 for v in o.data.vertices if not v.groups)
-    return {'bones': len(ad.bones), 'unweighted': unw, 'verts': len(o.data.vertices)}
+    return {'bones': len(ad.bones), 'unweighted': unw, 'heat_missed': heat_missed, 'verts': len(o.data.vertices)}
 
 def fill_weights(iters=30):
     """Вершины без весов (тонкие перепонки, где не сработал bone heat) берут веса соседей."""
@@ -132,7 +166,27 @@ def palette(cols, k=40, it=12):
             if m.any(): cen[j] = cols[m].mean(0)
     d = ((cols[:, None, :]-cen[None, :, :])**2).sum(-1); return cen, d.argmin(1)
 
-def bake_ao(verts, faces, rays=18):
+def vertex_colors(smooth=0):
+    """Цвет каждой вершины из текстуры (плавные переходы вместо одноцветных треугольников)."""
+    import numpy as np
+    o = bpy.data.objects['cth_tripo']; me = o.data
+    img = next(i for i in bpy.data.images if i.name.startswith('Color_'))
+    W_, H_ = img.size; px = np.empty(W_*H_*4, dtype=np.float32); img.pixels.foreach_get(px)
+    px = px.reshape(H_, W_, 4)[:, :, :3]
+    px = px[:H_//4*4, :W_//4*4].reshape(H_//4, 4, W_//4, 4, 3).mean((1, 3))   # 1024x1024: без зерна
+    h, w = px.shape[:2]; uv = me.uv_layers.active.data
+    acc = np.zeros((len(me.vertices), 3)); cnt = np.zeros(len(me.vertices))
+    for lp in me.loops:
+        u = uv[lp.index].uv; acc[lp.vertex_index] += px[int(u.y % 1*(h-1)), int(u.x % 1*(w-1))]; cnt[lp.vertex_index] += 1
+    col = acc/np.maximum(cnt, 1)[:, None]
+    e = np.array([ed.vertices[:] for ed in me.edges])
+    for _ in range(smooth):
+        s = col*2; n = np.full(len(col), 2.0)
+        for a, b in ((0, 1), (1, 0)): np.add.at(s, e[:, a], col[e[:, b]]); np.add.at(n, e[:, a], 1)
+        col = s/n[:, None]
+    return col
+
+def bake_ao(verts, faces, rays=40):
     vs = [Vector(p) for p in verts]; tree = BVHTree.FromPolygons(vs, faces, epsilon=0.0)
     nrm = [Vector() for _ in vs]
     for f in faces:
@@ -181,7 +235,8 @@ def export(path, root=(0, 1.5, -1.2)):
     D = {'p': base64.b64encode(struct.pack('<%dh' % len(qv), *qv)).decode(), 's': [round(s, 5)]+[round(c, 5) for c in oc],
          'i': base64.b64encode(ib).decode(), 'c': base64.b64encode(bytes(int(x) for x in lab)).decode(),
          'a': base64.b64encode(bytes(ao)).decode(), 'pal': pal, 'n': ['tripo%02d' % i for i in range(len(pal))],
-         'w': base64.b64encode(bytes(wb)).decode(), 'b': bo, 'bn': names}
+         'w': base64.b64encode(bytes(wb)).decode(), 'b': bo, 'bn': names,
+         'vc': base64.b64encode(bytes(max(0, min(255, int(round(float(x)*DARK*255)))) for c in vertex_colors() for x in c)).decode()}
     json.dump({'cth_full': D}, open(path, 'w'), separators=(',', ':'))
     return {'verts': nv, 'tris': len(faces), 'bytes': len(json.dumps(D))}
 
@@ -265,7 +320,7 @@ def weights_dist(p=4.0, smooth=6, keep=4):
             if x/s > 1e-3: vg[n].add([i], x/s, 'REPLACE')
     return {r: reg.count(r) for r in set(reg)}
 
-def weights_hybrid(p=4.0, smooth=4, keep=4):
+def weights_hybrid(p=4.0, smooth=24, keep=4):
     """Тело — веса bone heat из rig() (без костей крыльев и щупалец), крылья — по расстоянию до своей цепочки,
     щупальца — цепочка по высоте; потом сглаживание по всем рёбрам, чтобы на стыках сетка тянулась, а не рвалась."""
     o = bpy.data.objects['cth_tripo']; me = o.data; ar = bpy.data.objects['cth_rig']

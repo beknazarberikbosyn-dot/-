@@ -44,8 +44,30 @@ const HUMS={hero_body:{skin:'#c9a183',sl:'#8a7450',cf:'#6f5c3e',tr:'#3a3530',w:'
   cult_body:{skin:'#8f8f7a',sl:'#4d1d22',cf:'#32131a',k:1.05,robe:1,noLeg:1,w:'wpn_torch'},
   wom_body_0:{skin:'#c9a183',sl:'#5a4a5a',st:'#2a2624',k:.9,f:1},wom_body_1:{skin:'#c9a183',sl:'#6a5a44',st:'#3a3430',k:.9,f:1},wom_body_2:{skin:'#c9a183',sl:'#3a3a3e',st:'#1e1e20',k:.9,f:1},
   kid_body_0:{skin:'#c9a183',sl:'#4a5a6a',tr:'#3a3836',k:.74,kz:.66},kid_body_1:{skin:'#c9a183',sl:'#7a4a44',st:'#5a4a40',k:.74,kz:.66,f:1},
-  doc_body:{skin:'#c4a088',sl:'#cfcab8',cf:'#b8b3a2',tr:'#2a2a2e'},
-  paul_body:{skin:'#bfa08a',sl:'#1e1a1c',cf:'#141214',st:'#141214',k:.95,cass:1},matt_body:{skin:'#c8a68c',sl:'#16161a',cf:'#101014',st:'#101014',cass:1}};
+  doc_body:{skin:'#c4a088',sl:'#cfcab8',cf:'#b8b3a2',tr:'#2a2a2e',k:.93,kz:1.03,shw:.94},
+  paul_body:{skin:'#bfa08a',sl:'#1e1a1c',cf:'#141214',st:'#141214',k:.9,kz:.96,shw:.9,cass:1},matt_body:{skin:'#c8a68c',sl:'#17171c',cf:'#101014',st:'#101014',k:1.07,kz:1.04,shw:1.09,cass:1},
+  // townsfolk (tools/zov_lib.py TOWNSFOLK: build and clothes of each; rig_row() prints these rows)
+  vill_motel:{skin:'#c2a48c',sl:'#c8bfa6',k:.9,kz:1.05,shw:.9,tr:'#2a2422',w:'wpn_club'},
+  vill_redhead:{skin:'#d2aa8c',sl:'#3f6048',k:1,kz:.99,shw:1.06,tr:'#4a3c2c',w:'wpn_club'},
+  vill_patch:{skin:'#b08e74',sl:'#3a281c',k:1.13,kz:1.04,shw:1.14,tr:'#1e1c1c',w:'wpn_club'},
+  vill_oldbench:{skin:'#c4ac98',sl:'#7a6446',k:.95,kz:.94,shw:.93,tr:'#3a3026',w:'wpn_club'},
+  vill_well:{skin:'#a89c86',sl:'#262a34',k:1,kz:1.02,tr:'#201e22',w:'wpn_club'},
+  vill_oil:{skin:'#c89a7c',sl:'#c89a1e',k:1.08,kz:.99,shw:1.1,tr:'#4a4a30',w:'wpn_club'},
+  vill_young:{skin:'#d4b092',sl:'#34587a',k:.9,kz:1,shw:.98,tr:'#5a4a34',w:'wpn_club'},
+  vill_bald:{skin:'#c89880',sl:'#8a7a62',k:1.17,kz:.97,tr:'#3a3228',w:'wpn_club'},
+  vill_cook:{skin:'#d0a488',sl:'#b8c0c4',k:1.12,kz:.98,tr:'#34383c',w:'wpn_club'},
+  vill_suit:{skin:'#c0ac9c',sl:'#2c2e38',k:.92,kz:1.06,shw:.98,tr:'#22222a',w:'wpn_club'},
+  vill_passer:{skin:'#b89c84',sl:'#5a5e34',k:.98,kz:1.01,tr:'#33302a',w:'wpn_club'},
+  vill_loader:{skin:'#a87c62',sl:'#7a7e80',k:1.14,kz:1.03,shw:1.24,tr:'#3a4250',w:'wpn_club'},
+  vill_sexton:{skin:'#b4a894',sl:'#4c3c2e',k:.9,kz:.93,shw:.88,tr:'#2e261e',w:'wpn_club'},
+  wom_merch:{skin:'#d4a68a',sl:'#4a6a44',k:1.06,kz:.97,f:1,st:'#2a2422'},
+  wom_young:{skin:'#d8b49a',sl:'#7a2630',k:.86,kz:1.02,shw:.96,f:1,st:'#2a2422'},
+  wom_teacher:{skin:'#c8a48c',sl:'#24304c',k:.87,kz:1.04,shw:.92,f:1,st:'#2a2422'},
+  wom_granny:{skin:'#c4ac9c',sl:'#6a4a30',k:.92,kz:.91,shw:.9,f:1,st:'#2a2422'},
+  wom_mother:{skin:'#cea084',sl:'#3c6a8a',k:.93,kz:1,f:1,st:'#2a2422'},
+  wom_widow:{skin:'#c4b4ac',sl:'#18141a',k:.84,kz:1.03,shw:.9,f:1,st:'#2a2422'},
+  kid_curly:{skin:'#d6ac90',sl:'#c0a468',k:.72,kz:.64,tr:'#4a3a5a'},
+  kid_pale:{skin:'#d8c0b4',sl:'#787c80',k:.7,kz:.62,f:1,st:'#2a2422'}};
 let SEGN=0;
 function partSet(prefix,fb,opt={}){const bn=opt.bodyName||prefix+'_body',h=HUMS[bn];
   if(!h||!getModel(bn)||!getModel(bn+'_head')||!getModel('arm_up'))return oldPartSet(prefix,fb,opt);
@@ -56,7 +78,7 @@ function partSet(prefix,fb,opt={}){const bn=opt.bodyName||prefix+'_body',h=HUMS[
   return{seg:true,model:true,sd:SEGN++,bn,body:modelMesh(bn,{pal:bp}),head:modelMesh(bn+'_head',hp),jaw:modelMesh(bn+'_jaw',hp),lids:modelMesh(bn+'_lids',hp),
     arm:{up:segM(h.robe?'robe_up':'arm_up',ar),lo:segM(h.robe?'robe_lo':'arm_lo',ar)},hand:[segM('hand_R',hs),segM('hand_L',hs)],fing:[segM('fing_R',hs),segM('fing_L',hs)],fist:[segM('fist_R',hs),segM('fist_L',hs)],
     leg:h.noLeg?null:h.f||h.cass?{up:null,lo:segM('stock_lo',{stock:H(h.st)}),foot:segM(h.cass?'foot':'shoe')}:{up:segM('leg_up',{trousers:tr}),lo:segM('leg_lo',{trousers:tr}),foot:segM('foot')},
-    wpn:h.w?segM(h.w):null,sh:[.185*k,1.4*kz],hip:[.092*k,.9*kz],neck:(RIG.headZ-.12)*kz,kz,w:clamp(k,.75,1.12),f:!!h.f,skirt:!!(h.f||h.cass)};}
+    wpn:h.w?segM(h.w):null,sh:[.185*k*(h.shw||1),1.4*kz],hip:[.092*k,.9*kz],neck:(RIG.headZ-.12)*kz,kz,w:clamp(k,.75,1.12),f:!!h.f,skirt:!!(h.f||h.cass)};}
 // who is talking: the nearest non-hero person to the camera while an NPC line is being spoken (the lower lip follows the syllables)
 const TK={on:false,open:0,cand:null,cd:1e9,cur:null};
 function talkTick(dt){let tg=0;TK.on=false;
