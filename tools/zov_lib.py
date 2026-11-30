@@ -200,8 +200,26 @@ def subsurf(a, levels=1):
     dg = bpy.context.evaluated_depsgraph_get(); me2 = bpy.data.meshes.new_from_object(ob.evaluated_get(dg))
     nb = bmesh.new(); nb.from_mesh(me2); bm.free(); a.bm = nb
     bpy.data.objects.remove(ob); bpy.data.meshes.remove(me); bpy.data.meshes.remove(me2)
+def round_tess(a, alpha=.75):
+    """Split every triangle into four and push the new points onto the curved surface (Phong tessellation).
+    Original vertices stay put, so faces keep their eyes and the jaw keeps its seam; sharp edges, colour borders and 'fd_' details stay straight."""
+    bm = a.bm; bm.normal_update(); bm.verts.index_update(); bm.edges.index_update()
+    lim = math.radians(SUBD_CREASE); verts = [v.co.copy() for v in bm.verts]; mid = {}
+    for e in bm.edges:
+        p, q = e.verts; m = (p.co+q.co)/2; lf = e.link_faces
+        if len(lf) == 2 and lf[0].material_index == lf[1].material_index and not a.ml[lf[0].material_index][0].startswith('fd_') and e.calc_face_angle(0.0) < lim:
+            pp = m-p.normal*(m-p.co).dot(p.normal); pq = m-q.normal*(m-q.co).dot(q.normal); m = m.lerp((pp+pq)/2, alpha)
+        mid[e.index] = len(verts); verts.append(m)
+    nb = bmesh.new(); bv = [nb.verts.new(p) for p in verts]
+    for f in bm.faces:
+        a0, b0, c0 = (l.vert.index for l in f.loops); ab, bc, ca = (mid[l.edge.index] for l in f.loops)
+        for t in ((a0, ab, ca), (ab, b0, bc), (ca, bc, c0), (ab, bc, ca)):
+            try: nf = nb.faces.new([bv[i] for i in t])
+            except ValueError: continue
+            nf.material_index = f.material_index
+    bm.free(); a.bm = nb
 def finalize(a):
-    if a.name in SUBD: subsurf(a)
+    if a.name in SUBD and not getattr(a, 'done', False): subsurf(a, 2 if a.name in SUBD2 else 1)
     bm = a.bm
     bmesh.ops.triangulate(bm, faces=bm.faces)
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-4)
@@ -209,6 +227,8 @@ def finalize(a):
         if f.calc_area() < 1e-9: bm.faces.remove(f)
     for v in list(bm.verts):
         if not v.link_faces: bm.verts.remove(v)
+    if a.name in ROUND:
+        a.bm = bm; round_tess(a); bm = a.bm
     bm.verts.index_update(); bm.faces.index_update(); bm.verts.ensure_lookup_table(); bm.faces.ensure_lookup_table(); bm.normal_update()
     return bm
 def bake_ao(a, bm, rays=18):
@@ -237,7 +257,7 @@ def bake_ao(a, bm, rays=18):
         out.append(max(0, min(255, int(round((1-occ)*255)))))
     return out
 def export_asset(a, store):
-    bm = finalize(a); ao = bake_ao(a, bm)
+    bm = finalize(a); ao = bake_ao(a, bm, 48 if a.name in PEOPLE else 18)   # more rays on people: no blotches on the dense mesh
     pts = []
     for v in bm.verts:
         x, y, z = v.co
@@ -1192,19 +1212,32 @@ def cband(a, bvh, C, top, bot, mat, off, side=0):
     def pr(p):
         loc, n, i_, d_ = bvh.ray_cast(org(p), ax, 1.2)
         return None if loc is None else bm.verts.new(loc + n*off)
-    T = [pr(p) for p in top]; B = [pr(p) for p in bot]
-    for i in range(len(T)-1):
-        for tri in ((T[i], T[i+1], B[i+1]), (T[i], B[i+1], B[i])):
-            if None in tri or len(set(tri)) < 3: continue
-            try: bm.faces.new(tri)
-            except ValueError: pass
+    # resample both edges and the span between them, so wide decals (shirt, lapel, pocket) hug the curve instead of cutting through it
+    step = .012
+    t2, b2 = [], []
+    for i in range(len(top)-1):
+        d = max(hypot(top[i+1][0]-top[i][0], top[i+1][1]-top[i][1]), hypot(bot[i+1][0]-bot[i][0], bot[i+1][1]-bot[i][1]))
+        k = max(1, int(d/step+.999))
+        for j in range(k):
+            u = j/k
+            t2.append((top[i][0]+(top[i+1][0]-top[i][0])*u, top[i][1]+(top[i+1][1]-top[i][1])*u))
+            b2.append((bot[i][0]+(bot[i+1][0]-bot[i][0])*u, bot[i][1]+(bot[i+1][1]-bot[i][1])*u))
+    t2.append(top[-1]); b2.append(bot[-1])
+    m = max(1, int(max(hypot(t[0]-q[0], t[1]-q[1]) for t, q in zip(t2, b2))/step+.999))
+    G = [[pr((t[0]+(q[0]-t[0])*j/m, t[1]+(q[1]-t[1])*j/m)) for j in range(m+1)] for t, q in zip(t2, b2)]
+    for i in range(len(G)-1):
+        for j in range(m):
+            for tri in ((G[i][j], G[i+1][j], G[i+1][j+1]), (G[i][j], G[i+1][j+1], G[i][j+1])):
+                if None in tri or len(set(tri)) < 3: continue
+                try: bm.faces.new(tri)
+                except ValueError: pass
     bm.normal_update()
     for f in bm.faces:
         if f.normal.dot(ax) > 0: f.normal_flip()
     a.add(bm, mat)
 def clumps(a, name, col):
     m1 = a.m(name, col); m2 = a.m(name+'2', mix(col, '#000000', .14)); m3 = a.m(name+'3', mix(col, '#ffffff', .08))
-    return lambda f: (m1, m1, m2, m3)[int(abs(f.calc_center_median().x*977+f.calc_center_median().z*613+f.calc_center_median().y*331)) % 4]
+    return lambda f: m1   # one tone: shades picked per polygon read as a checkerboard on hair and beards
 def shell(a, src, C, inreg, thick, mat, jit=0.0, seed=0, post=None):
     """hair / beard grown out of the skin: the faces of src selected by inreg are lifted along their normals into a closed-edge shell"""
     rr = random.Random(seed); src.normal_update()
@@ -1274,15 +1307,64 @@ def head_geo(C, st):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.normal_update()
     return bm
 def ang_(d): return abs(atan2(d.x, -d.y))
+def phong(bm, alpha=.75, lim=72):
+    """split every face into triangles x4 and push new points onto the curved surface; original points stay"""
+    bmesh.ops.triangulate(bm, faces=bm.faces); bm.normal_update(); bm.verts.index_update(); bm.edges.index_update()
+    L = math.radians(lim); verts = [v.co.copy() for v in bm.verts]; mid = {}
+    for e in bm.edges:
+        p, q = e.verts; m = (p.co+q.co)/2
+        if len(e.link_faces) == 2 and e.calc_face_angle(0.0) < L:
+            pp = m-p.normal*(m-p.co).dot(p.normal); pq = m-q.normal*(m-q.co).dot(q.normal); m = m.lerp((pp+pq)/2, alpha)
+        mid[e.index] = len(verts); verts.append(m)
+    nb = bmesh.new(); bv = [nb.verts.new(p) for p in verts]
+    for f in bm.faces:
+        a0, b0, c0 = (l.vert.index for l in f.loops); ab, bc, ca = (mid[l.edge.index] for l in f.loops)
+        for t in ((a0, ab, ca), (ab, b0, bc), (ca, bc, c0), (ab, bc, ca)):
+            try: nb.faces.new([bv[i] for i in t])
+            except ValueError: pass
+    bm.free(); nb.normal_update(); return nb
+def strands(a, faces, count, flow, length, mats, seed=1, width=.0009, lift=.28):
+    """thin tapered hairs growing out of the given faces; flow(point, normal) -> direction of growth. Lighter, darker and
+    skin-tinted ones mixed, so edges read as individual hairs (a see-through fringe) rather than a solid block"""
+    if not faces: return
+    rr = random.Random(seed); area = [max(f.calc_area(), 1e-12) for f in faces]
+    picks = rr.choices(range(len(faces)), weights=area, k=count); bm = bmesh.new(); mi = []
+    data = [([v.co.copy() for v in f.verts], f.normal.copy()) for f in faces]
+    for i in picks:
+        vs, n = data[i]; u, v = rr.random(), rr.random()
+        if u+v > 1: u, v = 1-u, 1-v
+        p = vs[0]+(vs[1]-vs[0])*u+(vs[-1]-vs[0])*v
+        d = flow(p, n); d = d - n*d.dot(n)
+        if d.length < 1e-5: continue
+        d = (d.normalized()+V((rr.uniform(-.35, .35), rr.uniform(-.2, .2), rr.uniform(-.25, .25)))).normalized()
+        L = length*rr.uniform(.55, 1.35); p = p+n*.0007; tip = p+d*L+n*L*lift
+        side = n.cross(d)
+        if side.length < 1e-5: continue
+        side = side.normalized()*width*rr.uniform(.7, 1.25)
+        m = mats[rr.randrange(len(mats))]
+        # one face, turned outwards (a second, mirrored face would be merged with it on export and could win)
+        bm.faces.new([bm.verts.new(q) for q in (p+side, p-side, tip)]); mi.append(m)
+    bm.faces.index_update(); k = iter(mi)
+    a.add(bm, lambda f: next(k))
+def hair_mats(a, key, col, skin):
+    return [a.m('fd_%sl' % key, mix(col, '#e8dcc4', .17)), a.m('fd_%sd' % key, mix(col, '#000000', .3)),
+            a.m('fd_%sm' % key, col), a.m('fd_%ss' % key, mix(col, skin, .38))]
+def last_faces(a, n0):
+    a.bm.faces.ensure_lookup_table(); a.bm.normal_update()
+    return [a.bm.faces[i] for i in range(n0, len(a.bm.faces))]
+EYE_SHAPES = {  # ew, eh, tilt add, lid add, top exponent, bottom exponent
+ 'almond': (1.05, .95, .09, 0., .62, .75), 'round': (.95, 1.25, 0., -.12, .42, .48), 'narrow': (1.1, .74, .03, .05, .6, .7),
+ 'wide': (1.1, 1.22, .02, -.08, .5, .6), 'droop': (1.0, .95, -.17, .08, .55, .65), 'hooded': (1.02, .9, -.02, .13, .55, .65)}
 def head(a, C, skin, st, part='head'):
     """part: 'head' (everything static), 'jaw' (lower lip + chin cover), 'lids' (closed eyelids for blinking)"""
     C = V(C); fl = st.get('fl', 1.); hv = st.get('hv', .012); hair_c = st.get('hair', '#3a2a1e')
-    sk = a.m('skin', skin); skd = a.m('skin2', mix(skin, '#000000', .14))
-    bm = head_geo(C, st); bvh = BVHTree.FromBMesh(bm)
-    ez = .03 + st.get('ey', 0.); es = st.get('es', .04); ew = st.get('ew', .021); eh = st.get('eh', .0098); tilt = st.get('tilt', .04)
+    sk = a.m('skin', skin); skd = a.m('skin2', mix(skin, '#000000', .06))
+    bm = phong(head_geo(C, st)); bvh = BVHTree.FromBMesh(bm)
+    shp = EYE_SHAPES.get(st.get('eshape'), (1, 1, 0, 0, .55, .65))
+    ez = .03 + st.get('ey', 0.); es = st.get('es', .04); ew = st.get('ew', .021)*shp[0]; eh = max(.0095, st.get('eh', .0108))*shp[1]; tilt = st.get('tilt', .04)+shp[2]
     mz = .03 - .082*fl + st.get('my', 0.); mw = st.get('mw', .02); lu = st.get('lu', .004); ll = st.get('ll', .0055); sm = st.get('smile', 0.)
     nbz = .03 - .045*fl*st.get('nl', 1.)   # nose base
-    eyes = st.get('eyes', 'normal'); lidh = st.get('lid', .2); age = st.get('age', .2)
+    eyes = st.get('eyes', 'normal'); lidh = max(0., min(.26, st.get('lid', .2)*.55+shp[3])); age = st.get('age', .2)
     lid_c = mix(skin, '#000000', .07); lash_c = mix(st.get('brow_c', hair_c), '#000000', .45)
     lip_c = st.get('lip_c', mix(skin, '#8a3a34', .38))
     def mouth_y(u): return mz + sm*u*u
@@ -1291,11 +1373,11 @@ def head(a, C, skin, st, part='head'):
     def EP(s, u, v, sc=1.0):
         X = u*ew*s*sc; Z = v*eh; an = s*tilt
         return (s*es + X*cos(an) - Z*sin(an), ez + X*sin(an) + Z*cos(an))
-    def etop(u): return .95*(1-u*u)**.55*(1-.18*u)
-    def ebot(u): return -.8*(1-u*u)**.65*(1+.2*u)
+    def etop(u): return 1.02*(1-u*u)**shp[4]*(1-.18*u)
+    def ebot(u): return -.86*(1-u*u)**shp[5]*(1+.2*u)
     if part == 'jaw':
         cband(a, bvh, C, [(u*mw, mouth_y(u)-.0002) for u in us], [(u*mw*1.02, lo_lip(u)) for u in us], a.m('fd_lip', lip_c), .0034)
-        cband(a, bvh, C, [(u*mw*1.15, lo_lip(u)+.001) for u in us], [(u*mw*1.25, mz-.027) for u in us], a.m('fd_chin', skin), .0026)
+        cband(a, bvh, C, [(u*mw*1.15, lo_lip(u)+.001) for u in us], [(u*mw*1.04, mz-.0215+.0045*u*u) for u in us], a.m('fd_chin', skin), .0036)
         bm.free(); return
     if part == 'lids':
         lm = a.m('fd_lidc', lid_c); lk = a.m('fd_lash', lash_c)
@@ -1308,14 +1390,21 @@ def head(a, C, skin, st, part='head'):
         bm.free(); return
     # ---- skin materials: shadow under the jaw, blush, stubble
     stub = st.get('stubble', 0.); blush = st.get('blush', 0.)
-    stm = a.m('stubble', mix(skin, '#2a2420', .5*stub)) if stub else sk; chm = a.m('skin_ch', mix(skin, '#b85a48', blush)) if blush else sk
+    stm = sk; chm = sk   # no blush patch: painted per polygon it showed up as squares on the cheeks
     def hmat(f):
         c = f.calc_center_median()-C; at = ang_(c); n = f.normal
         if n.z < -.55 or (c.z < .03-.13*fl and at < 2.4): return skd
         if stub and c.z < nbz-.004 and c.z > .03-.14*fl and at < 1.7 and not (at < .9 and c.z > mz-.012 and abs(c.x) < mw+.006 and c.z < mz+.008): return stm
         if blush and -.045 < c.z < .012 and .5 < at < 1.25: return chm
         return sk
-    keep = bm.copy(); a.add(bm, hmat)
+    keep = bm.copy(); n0 = len(a.bm.faces); a.add(bm, hmat)
+    if stub:
+        sf_ = []
+        for f in last_faces(a, n0):
+            d = f.calc_center_median()-C; at = ang_(d)
+            if d.z < nbz-.006 and d.z > .03-.15*fl and at < 1.6 and not (abs(d.x) < mw*1.15 and mz-ll-.006 < d.z < mz+lu+.004): sf_.append(f)
+        strands(a, sf_, int(260+520*stub), lambda p, n: V(((p.x-C.x)*2, 0, -1)), .0036,
+                [a.m('fd_stub1', mix(skin, '#241c18', .62)), a.m('fd_stub2', mix(skin, '#241c18', .45))], seed=51, width=.0006, lift=.12)
     # ---- nose: faceted wedge built on the face surface
     def S(x, z):
         loc, n, i_, d_ = bvh.ray_cast(C+V((x, -.45, z)), V((0, 1, 0)), 1.2); return loc if loc is not None else C+V((x, -.1, z))
@@ -1342,7 +1431,7 @@ def head(a, C, skin, st, part='head'):
             a.add(f_loft([C+V((ex, .01, .038*ek)), C+V((ex+s*(.012+eo), .02, .006)), C+V((ex+s*(.004+eo*.6), .016, -.03*ek))], [(.005, .017*ek), (.007, .021*ek), (.005, .012*ek)], ref=(s, 0, 0), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), skd)
     # ---- eyes: socket, white, iris, pupil, glint, lash line, upper lid, crease, lower lid, bags; brows
     big = eyes == 'bulge'; esc = 1.35 if big else 1.0
-    m_sock = a.m('fd_socket', mix(skin, '#000000', .07*st.get('socket', 1.))); m_ew = a.m('fd_eyewhite', st.get('white', '#e2dccb'))
+    m_sock = a.m('fd_socket', mix(skin, '#000000', .04*st.get('socket', 1.))); m_ew = a.m('fd_eyewhite', st.get('white', '#d3cbb6'))
     m_ir = a.m('fd_iris', st.get('iris', '#3a2a1c')); m_pu = a.m('fd_pupil', '#120d0a'); m_gl = a.m('fd_glint', '#f4efe2', .3)
     m_lk = a.m('fd_lash', lash_c); m_ld = a.m('fd_lid', lid_c); m_cr = a.m('fd_crease', mix(skin, '#000000', .22)); m_ll = a.m('fd_lidl', mix(skin, '#000000', .03))
     m_bg = a.m('fd_bag', mix(skin, '#3a2a30', .2)); m_bw = a.m('fd_brow', st.get('brow_c', hair_c)); m_wr = a.m('fd_wrinkle', mix(skin, '#000000', .2))
@@ -1352,21 +1441,21 @@ def head(a, C, skin, st, part='head'):
             r = .35
             cband(a, bvh, C, [EP(s, cos(t)*r*eh/ew, sin(t)*r) for t in [k/6*pi for k in range(7)]], [EP(s, cos(t)*r*eh/ew, -sin(t)*r) for t in [k/6*pi for k in range(7)]], a.m('fd_glow', '#ffd27a', .8), .003)
         else:
-            if not big: cband(a, bvh, C, [EP(s, u*1.3, etop(u)*1.6*esc+.25) for u in us], [EP(s, u*1.3, ebot(u)*1.5*esc-.15) for u in us], m_sock, .0015)
-            cband(a, bvh, C, [EP(s, u, etop(u)*esc) for u in us], [EP(s, u, ebot(u)*esc) for u in us], m_ew, .0025)
-            ri = (.42 if big else .78); uc = -.04 + st.get('look', 0.)
+            if not big: cband(a, bvh, C, [EP(s, u*1.3, etop(u)*1.6*esc+.25) for u in us], [EP(s, u*1.3, ebot(u)*1.5*esc-.15) for u in us], m_sock, .0012)
+            cband(a, bvh, C, [EP(s, u, etop(u)*esc) for u in us], [EP(s, u, ebot(u)*esc) for u in us], m_ew, .0034)
+            ri = (.66 if big else .92); uc = -.04 + st.get('look', 0.)
             ring_ = [k/6*pi for k in range(7)]
-            cband(a, bvh, C, [EP(s, uc+cos(t)*ri*eh/ew, sin(t)*ri) for t in ring_], [EP(s, uc+cos(t)*ri*eh/ew, -sin(t)*ri) for t in ring_], m_ir, .0034)
+            cband(a, bvh, C, [EP(s, uc+cos(t)*ri*eh/ew, sin(t)*ri) for t in ring_], [EP(s, uc+cos(t)*ri*eh/ew, -sin(t)*ri) for t in ring_], m_ir, .0044)
             rp = ri*.45
-            cband(a, bvh, C, [EP(s, uc+cos(t)*rp*eh/ew, sin(t)*rp) for t in ring_], [EP(s, uc+cos(t)*rp*eh/ew, -sin(t)*rp) for t in ring_], m_pu, .0038)
+            cband(a, bvh, C, [EP(s, uc+cos(t)*rp*eh/ew, sin(t)*rp) for t in ring_], [EP(s, uc+cos(t)*rp*eh/ew, -sin(t)*rp) for t in ring_], m_pu, .0049)
             g = ri*.22; gu = uc+ri*.35*eh/ew
-            cband(a, bvh, C, [EP(s, gu-g*eh/ew, .3), EP(s, gu, .3+g), EP(s, gu+g*eh/ew, .3)], [EP(s, gu-g*eh/ew, .3), EP(s, gu, .3-g), EP(s, gu+g*eh/ew, .3)], m_gl, .0043)
+            cband(a, bvh, C, [EP(s, gu-g*eh/ew, .3), EP(s, gu, .3+g), EP(s, gu+g*eh/ew, .3)], [EP(s, gu-g*eh/ew, .3), EP(s, gu, .3-g), EP(s, gu+g*eh/ew, .3)], m_gl, .0055)
             lo_ = lambda u: etop(u)*esc - lidh*(etop(u)-ebot(u))*esc*.5
-            cband(a, bvh, C, [EP(s, u*1.05, lo_(u)+.12) for u in us], [EP(s, u*1.05, lo_(u)-.16) for u in us], m_lk, .0042)
-            cband(a, bvh, C, [EP(s, u*1.08, etop(u)*1.45*esc+.15) for u in us], [EP(s, u*1.05, lo_(u)) for u in us], m_ld, .0045)
+            cband(a, bvh, C, [EP(s, u*1.05, lo_(u)+.12) for u in us], [EP(s, u*1.05, lo_(u)-.16) for u in us], m_lk, .0054)
+            cband(a, bvh, C, [EP(s, u*1.08, etop(u)*1.3*esc+.12) for u in us], [EP(s, u*1.05, lo_(u)+.04) for u in us], m_ld, .0058)
             cu = [u*.85 for u in us]
-            if not big and age > .3: cband(a, bvh, C, [EP(s, u, etop(u)*1.55*esc+.36+lidh*.2) for u in cu], [EP(s, u, etop(u)*1.55*esc+.2+lidh*.2) for u in cu], m_cr, .0047)
-            cband(a, bvh, C, [EP(s, u*1.02, ebot(u)*esc+.08) for u in us], [EP(s, u*1.02, ebot(u)*1.22*esc-.12) for u in us], m_ll, .003)
+            if not big and age > .3: cband(a, bvh, C, [EP(s, u, etop(u)*1.55*esc+.36+lidh*.2) for u in cu], [EP(s, u, etop(u)*1.55*esc+.2+lidh*.2) for u in cu], m_cr, .006)
+            cband(a, bvh, C, [EP(s, u*1.02, ebot(u)*esc+.08) for u in us], [EP(s, u*1.02, ebot(u)*1.22*esc-.12) for u in us], m_ll, .0042)
             if age > .35:
                 cband(a, bvh, C, [EP(s, u*.8, ebot(u)*1.45-.18) for u in us], [EP(s, u*.8, ebot(u)*1.45-.18-.25*age) for u in us], m_bg, .002)
             if age > .5:
@@ -1378,9 +1467,12 @@ def head(a, C, skin, st, part='head'):
             bu = [-1.1+2.15*i/7 for i in range(8)]
             cen = lambda u: by + barc*(1-u*u) - bang*u
             th = lambda u: bt*(1-.45*(u+1.1)/2.15)
-            cband(a, bvh, C, [EP(s, u*1.12, cen(u)+th(u)*.5) for u in bu], [EP(s, u*1.12, cen(u)-th(u)*.5) for u in bu], m_bw, .0062)
+            n0 = len(a.bm.faces)
+            cband(a, bvh, C, [EP(s, u*1.12, cen(u)+th(u)*.5) for u in bu], [EP(s, u*1.12, cen(u)-th(u)*.5) for u in bu], m_bw, .0068)
+            strands(a, last_faces(a, n0), int(26+st.get('bt', .0045)*5000), lambda p, n, s=s: V((s, 0, .35)), st.get('bt', .0045)*1.6,
+                    hair_mats(a, 'w', st.get('brow_c', hair_c), skin), seed=31+s, width=.0006, lift=.2)
     # ---- mouth: dark interior, teeth, upper lip, shadow under the lower lip
-    cband(a, bvh, C, [(u*mw*.96, mouth_y(u)+lu*.18) for u in us], [(u*mw*.92, mz-.024) for u in us], a.m('fd_mouth', '#2a1414'), .0016)
+    cband(a, bvh, C, [(u*mw*.9, mouth_y(u)+lu*.18) for u in us], [(u*mw*.82, mz-.016+.005*u*u) for u in us], a.m('fd_mouth', '#2a1414'), .0016)
     cband(a, bvh, C, [(u*mw*.62, mouth_y(u*.62)+lu*.18) for u in us], [(u*mw*.62, mouth_y(u*.62)-.0012) for u in us], a.m('fd_teeth', '#d6cfbd'), .0022)
     def up_lip(u): return mz + lu*(.25+.75*(1-u*u)**.5)*(1-.3*G_(u, .22)) + sm*u*u
     cband(a, bvh, C, [(u*mw, up_lip(u)) for u in us], [(u*mw, mouth_y(u)+.0002) for u in us], a.m('fd_lip', lip_c), .0034)
@@ -1406,26 +1498,53 @@ def head(a, C, skin, st, part='head'):
     # ---- hair grown from the scalp
     hs = st.get('hair_style', 'short'); hat = st.get('hat'); hr = a.m('hair', hair_c); hrc = clumps(a, 'hair', hair_c)
     part_ = st.get('part', 0.); rec = st.get('recede', 0.); tous = st.get('tousle', 0.)
-    if hs in ('short', 'side', 'bun', 'braids', 'long', 'tousled', 'kerchief', 'slick'):
+    if hs in ('short', 'side', 'bun', 'braids', 'long', 'tousled', 'kerchief', 'slick', 'curly', 'ponytail', 'tightbun', 'fringe', 'wavy'):
         kerch = hs == 'kerchief'
         if kerch: xs, zs = [0, .6, 1.2, 1.6, 2.2, pi], [.072, .06, -.02, -.07, -.12, -.12]
         else:
             hf = .088 + rec*.022; ht = .072 + rec*.045
             xs, zs = [0, .6, 1.0, 1.35, 1.75, 2.2, pi], [hf, ht, (ht+.035)/2, .035, .02, -.1, -.11]
-        def inreg(d):
+        def hlim(d):
             at = ang_(d); lim = pw_(xs, zs, at)
-            if not kerch and at < .9: lim -= part_*.014*(1 if d.x > 0 else -1)*(1-at/.9)
+            if not kerch and at < .9: lim -= part_*.014*max(-1., min(1., d.x/.035))*(1-at/.9)
+            return lim
+        def snap(p_, d, b, rr):
+            if b and ang_(d) < 1.35 and abs(d.z-hlim(d)) < .014: p_ = p_ + V((0, 0, hlim(d)-d.z))
+            return p_
+        def inreg(d):
+            at = ang_(d); lim = hlim(d)
+            if hs == 'fringe': return d.z > lim-.01 and at > 1.15 and d.z < .082   # bald crown: hair only round the sides and back
             return d.z > lim
         crown = lambda d: max(0, min(1, (d.z-.05)/.09))
         if kerch:
             sc_ = st.get('scarf', '#6a3a34'); col = a.m('kerchief', sc_); k2 = a.m('kerchief2', mix(sc_, '#e8dcc0', .3)); k3 = a.m('kerchief3', mix(sc_, '#000000', .25))
-            kpat = lambda f: (col, k2, col, k3)[(int((f.calc_center_median().x+1)*70)+int((f.calc_center_median().z+1)*70)) % 4]   # printed cotton
-            shell(a, keep, C, inreg, lambda d, b: .009 if b else .016+.004*crown(d), kpat, jit=.0015, seed=3)
+            shell(a, keep, C, inreg, lambda d, b: .009 if b else .016+.004*crown(d), lambda f: col, jit=.0008, seed=3, post=snap)
             a.add(f_loft([C+V((0, .09, -.06)), C+V((0, .13, -.14)), C+V((0, .1, -.2))], [(.04, .012), (.035, .01), (.012, .006)], ref=(0, 1, 0), kind='oct', cap0='flat', cap1='chamfer', smooth=0), col)
         else:
-            th0 = {'slick': .007, 'tousled': .016, 'side': .013}.get(hs, hv)
+            th0 = {'slick': .007, 'tousled': .016, 'side': .013, 'curly': .017, 'fringe': .008, 'tightbun': .008, 'wavy': .016}.get(hs, hv)
+            n0 = len(a.bm.faces)
             sw_ = lambda d: .006*max(0, 1-ang_(d)/.9)*(1 if d.x*part_ < 0 else 0)*min(1, abs(part_)*2) if part_ else 0
-            shell(a, keep, C, inreg, lambda d, b: .0015 if b else th0*(1+.35*crown(d))+sw_(d), hrc, jit=.0025*(tous+.3 if hs != 'slick' else 0), seed=5)
+            shell(a, keep, C, inreg, lambda d, b: .0015 if b else th0*(1+.35*crown(d))+sw_(d), hrc, jit=.0018*(tous+.3 if hs != 'slick' else 0), seed=5, post=snap)
+            edge_ = [f for f in last_faces(a, n0) if (lambda d: ang_(d) < 1.3 and d.z-hlim(d) < .014 and f.normal.dot(d) > 0)(f.calc_center_median()-C)]
+            strands(a, edge_, 150, lambda p, n: V((part_*.7+(p.x-C.x)*3, -.1, -1)), .013, hair_mats(a, 'h', hair_c, skin), seed=23, width=.0007, lift=.1)
+            hf_ = [f for f in last_faces(a, n0) if f.normal.dot(f.calc_center_median()-C) > 0]
+            comb = (lambda p, n: V((part_*.9+(p.x-C.x)*5, .35, -1))) if hs != 'slick' else (lambda p, n: V((0, 1, -.15)))
+            hm_ = hair_mats(a, 'h', hair_c, skin)
+            strands(a, hf_, 420, comb, .017 if hs != 'slick' else .026, hm_, seed=21, width=.0008, lift=.22)
+            if hs in ('curly', 'wavy'):   # locks: small knots over the shell
+                rr = random.Random(4); pool = [(f.calc_center_median().copy(), f.normal.copy()) for f in hf_]
+                for c_, n_ in rr.choices(pool, k=150 if hs == 'curly' else 55):
+                    r_ = rr.uniform(.0055, .0085); u_ = n_.orthogonal().normalized(); w_ = n_.cross(u_); t0_ = rr.uniform(0, 2*pi)
+                    ring = [c_+(u_*cos(t0_+t)+w_*sin(t0_+t))*r_*(1-t/16)+n_*(.001+t*.0007) for t in [k*1.1 for k in range(6)]]
+                    a.add(tube(ring, [.0025*(1-k/8) for k in range(6)], 3, True, True), hm_[(0, 2, 2, 1)[rr.randrange(4)]])
+        if hs == 'tightbun': a.add(f_loft([C+V((0, .08, .095)), C+V((0, .108, .118)), C+V((0, .128, .118))], [.028, .036, .022], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=2), hr)
+        elif hs in ('ponytail', 'wavy'):
+            L_ = .24 if hs == 'wavy' else .19
+            for dx in ((-.05, 0, .05) if hs == 'wavy' else (0,)):
+                n0 = len(a.bm.faces)
+                a.add(f_loft([C+V((dx, .095, .035)), C+V((dx*1.2, .135, .0)), C+V((dx*1.3, .128, -.08)), C+V((dx*1.2, .118, -L_+.04))], [.026, .034, .026, .004], ref=(1, 0, 0), kind='oct', cap0='chamfer', cap1='point', smooth=3), hr)
+                strands(a, last_faces(a, n0), 150, lambda p, n: V((0, .05, -1)), .028, hair_mats(a, 'h', hair_c, skin), seed=40+int(dx*100), width=.0008, lift=.18)
+            if hs == 'ponytail': a.add(f_loft([C+V((0, .112, .025)), C+V((0, .128, .012))], [.024, .024], kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), a.m('ribbon', st.get('ribbon', '#7a2a2a')))
         if hs == 'bun': a.add(f_loft([C+V((0, .085, .07)), C+V((0, .115, .085)), C+V((0, .135, .08))], [.03, .042, .03], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), hr)
         elif hs == 'braids':
             for s in (-1, 1):
@@ -1433,31 +1552,55 @@ def head(a, C, skin, st, part='head'):
                 a.add(f_loft(pts, [.018, .021, .016, .02, .015, .01], kind='oct', cap0='chamfer', cap1='point', smooth=0), hr)
                 a.add(f_loft([C+V((s*.096, .01, -.24)), C+V((s*.096, .01, -.27))], [.014, .014], kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), a.m('ribbon', st.get('ribbon', '#7a2a2a')))
         elif hs == 'long': a.add(f_loft([C+V((0, .075, .03)), C+V((0, .09, -.12)), C+V((0, .075, -.22))], [(.085, .03), (.09, .03), (.07, .02)], ref=(0, 1, 0), kind='oct', cap0='flat', cap1='chamfer', smooth=0), hr)
-    # ---- beards grown from the jaw
-    beard = st.get('beard'); bcol = clumps(a, 'beard', st.get('beard_c', hair_c))
-    if beard in ('full', 'goatee', 'chops', 'mustache'):
+    # ---- facial hair
+    beard = st.get('beard'); bc_ = st.get('beard_c', hair_c); bcol = clumps(a, 'beard', bc_)
+    mus_style = st.get('mus') or {'full': 'walrus', 'goatee': 'mustache', 'mustache': 'mustache', 'walrus': 'walrus', 'handlebar': 'handlebar', 'pencil': 'pencil', 'chevron': 'chevron'}.get(beard)
+    if beard in ('full', 'goatee', 'chops', 'chinstrap'):
         bl = st.get('blen', .03)
-        def mus(d): return abs(d.x) < mw+.012 and mz+lu*.6 < d.z < nbz-.002 and ang_(d) < .8
-        def hole(d): return abs(d.x) < mw*1.05 and mz-ll-.004 < d.z < mz+lu*.6
+        def hole(d): return abs(d.x) < mw*1.2 and mz-ll-.006 < d.z < nbz+.004 and ang_(d) < .9
         if beard == 'full':
-            bxs, bzs = [0, .35, .7, 1.0, 1.35, 1.6, 1.8], [nbz-.002, nbz-.005, mz-.002, -.012, .012, .035, .035]
+            bxs, bzs = [0, .35, .7, 1.0, 1.35, 1.6, 1.8], [mz-ll-.004, mz-ll-.002, mz+.002, -.012, .012, .035, .035]
             def inb(d): at = ang_(d); return at < 1.8 and -.16 < d.z < pw_(bxs, bzs, at) and not hole(d)
         elif beard == 'goatee':
-            def inb(d): return (mus(d) or (ang_(d) < .5 and -.15 < d.z < mz-ll-.002)) and not hole(d)
+            def inb(d): return ang_(d) < .52 and -.15 < d.z < mz-ll-.004
         elif beard == 'chops':
-            def inb(d): return (mus(d) or (1.0 < ang_(d) < 1.75 and -.08 < d.z < .035)) and not hole(d)
-        else: inb = lambda d: mus(d) and not hole(d)
+            def inb(d): return .95 < ang_(d) < 1.75 and -.09 < d.z < .04
+        else:
+            def inb(d): at = ang_(d); return at < 1.7 and pw_([0, .6, 1.2, 1.7], [-.128, -.115, -.075, -.01], at) < d.z < pw_([0, .5, 1.0, 1.35, 1.7], [-.075, -.07, -.045, -.008, .034], at) and not hole(d)
         def bth(d, b):
             if b: return .0015
-            near = max(0, 1-(abs(d.x)/(mw*2.2))**2-((d.z-mz)/.022)**2)
-            return (.005 + .016*max(0, min(1, (-.03-d.z)/.08))*(beard in ('full', 'goatee')))*(1-.75*near)
+            return .0065 + .013*max(0, min(1, (-.045-d.z)/.07))*(beard in ('full', 'goatee'))
         def bpost(p, d, b, rr):
             at = ang_(d)
             if not b and d.z < -.075 and at < 1.25 and beard in ('full', 'goatee'):
-                drop = bl*(1-at/1.25)*(.55+.45*rr.random()); p = p + V((0, -drop*.3, -drop))
-            if mus(d) and abs(d.x) > mw*.8: p = p + V((0, 0, -.006))
+                drop = bl*(1-at/1.25)*(.7+.3*rr.random()); p = p + V((0, -drop*.3, -drop))
+            if b and beard in ('full', 'chinstrap'):   # outline points slide onto the drawn curve: no stair-steps
+                if beard == 'full': curves = [pw_(bxs, bzs, at)]
+                else: curves = [pw_([0, .5, 1.0, 1.35, 1.7], [-.075, -.07, -.045, -.008, .034], at), pw_([0, .6, 1.2, 1.7], [-.128, -.115, -.075, -.01], at)]
+                for zc_ in curves:
+                    if abs(d.z-zc_) < .013: p = p + V((0, 0, zc_-d.z)); break
             return p
-        shell(a, keep, C, inb, bth, bcol, jit=.0045, seed=9, post=bpost)
+        n0 = len(a.bm.faces)
+        shell(a, keep, C, inb, bth, bcol, jit=.0022, seed=9, post=bpost)
+        bf_ = [f for f in last_faces(a, n0) if f.normal.dot(f.calc_center_median()-C) > 0]
+        strands(a, bf_, int(300+len(bf_)*.5) if beard != 'chinstrap' else 280, lambda p, n: V(((p.x-C.x)*3, -.15, -1)), .019 if beard != 'chinstrap' else .012,
+                hair_mats(a, 'b', bc_, skin), seed=13, width=.00085, lift=.34)
+    if mus_style:
+        th, ext, droop, curl = {'mustache': (.0062, 1.5, .012, 0), 'walrus': (.0085, 1.45, .021, 0), 'handlebar': (.0058, 1.75, .008, .019),
+                                'pencil': (.0024, 1.2, .004, 0), 'chevron': (.0075, 1.22, .006, 0)}[mus_style]
+        mc = a.m('beard', bc_); zc = mz+lu+th*.85
+        for sd in (-1, 1):
+            pts = []
+            for f_ in (.03, .22, .46, .68, .86, 1.0):
+                x = sd*f_*ext*mw
+                z = zc - droop*f_**2 + (curl*max(0, f_-.62)/.38 if curl else 0) - (th*.35 if mus_style == 'walrus' else 0)*f_
+                pts.append(V((C.x+x, S(x, z).y-th*(.55 if f_ < .9 else .35), C.z+z)))
+            rad = [(th*.8, th*.62), (th*1.12, th*.85), (th*1.05, th*.8), (th*.78, th*.6), (th*.45, th*.36), (th*.1, th*.1)]
+            n0 = len(a.bm.faces)
+            a.add(f_loft(pts, rad, ref=(0, -1, 0), kind='oct', cap0='chamfer', cap1='point', smooth=3), mc)
+            fc_ = [f for f in last_faces(a, n0) if f.normal.y < .35]
+            strands(a, fc_, 90 if mus_style == 'pencil' else 230, lambda p, n, sd=sd: V((sd*.85, -.05, -.62 if not curl else -.2)),
+                    th*(1.7 if mus_style != 'pencil' else 1.4), hair_mats(a, 'b', bc_, skin), seed=17+sd, width=.00075, lift=.2)
     keep.free()
     # ---- hats (sized from the head, sit over the hair)
     hwk = st.get('hw', 1.); sx = .097*hwk + hv + .006; sy = .101*st.get('hd', 1.) + hv + .006
@@ -1484,17 +1627,68 @@ def head(a, C, skin, st, part='head'):
     elif hat == 'flatcap':
         a.add(f_loft([C+V((0, .008, hz-.008)), C+V((0, -.004, hz+.026)), C+V((0, -.012, hz+.044))], [(sx*1.0, sy*1.0), (sx*1.02, sy*1.06), (sx*.82, sy*.92)], n=12, cap0='flat', cap1='flat', smooth=0), hc)
         a.add(f_loft([C+V((0, -sy*.82, hz-.004)), C+V((0, -sy*1.32, hz-.016))], [(sx*.78, .006), (sx*.62, .005)], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), hc)
+    elif hat == 'souwester':
+        br_ = f_loft([C+V((0, .012, hz-.004)), C+V((0, .012, hz+.006))], [(sx*1.5, sy*1.55), (sx*1.42, sy*1.46)], n=20, cap0='flat', cap1='flat', smooth=0)
+        for v in br_.verts:
+            q = v.co - C; r_ = hypot(q.x/sx, (q.y-.012)/sy)
+            if r_ > 1.2: v.co.z -= .022*max(0, q.y)/(sy*1.5)+.008; v.co.y += .03*max(0, q.y)/(sy*1.5)
+        a.add(br_, hc)
+        a.add(f_loft([C+V((0, .008, hz)), C+V((0, .008, hz+.045)), C+V((0, .01, hz+.078)), C+V((0, .012, hz+.088))], [(sx*1.06, sy*1.06), (sx*.96, sy*.98), (sx*.6, sy*.64), (sx*.15, sy*.16)], n=16, cap0='flat', cap1='flat', smooth=0), hc)
+    elif hat == 'bowler':
+        a.add(f_loft([C+V((0, .004, hz+.006)), C+V((0, .004, hz+.017))], [(sx*1.34, sy*1.32), (sx*1.3, sy*1.28)], n=20, cap0='flat', cap1='flat', smooth=0), hc)
+        a.add(f_loft([C+V((0, .004, hz+.012)), C+V((0, .004, hz+.055)), C+V((0, .006, hz+.09)), C+V((0, .008, hz+.106))], [(sx*1.02, sy*1.0), (sx*1.0, sy*.98), (sx*.76, sy*.74), (sx*.3, sy*.3)], n=18, cap0='flat', cap1='flat', smooth=0), hc)
+        a.add(f_loft([C+V((0, .004, hz+.017)), C+V((0, .004, hz+.032))], [(sx*1.045, sy*1.025), (sx*1.04, sy*1.02)], n=18, cap0=None, cap1=None, smooth=0), hb_)
+    elif hat in ('straw', 'sunhat'):
+        wide = 1.72 if hat == 'straw' else 1.95
+        br_ = f_loft([C+V((0, .006, hz+.012)), C+V((0, .006, hz+.019))], [(sx*wide, sy*wide*.96), (sx*wide*.96, sy*wide*.92)], n=22, cap0='flat', cap1='flat', smooth=0)
+        for v in br_.verts:
+            q = v.co - C
+            if hypot(q.x/sx, q.y/sy) > 1.3: v.co.z -= .012 if hat == 'sunhat' else .002; v.co.z += .01*sin(atan2(q.y, q.x)*3)
+        a.add(br_, hc)
+        a.add(f_loft([C+V((0, .006, hz+.015)), C+V((0, .006, hz+.062)), C+V((0, .008, hz+.075))], [(sx*1.04, sy*1.02), (sx*.93, sy*.9), (sx*.66, sy*.62)], n=18, cap0='flat', cap1='flat', smooth=0), hc)
+        a.add(f_loft([C+V((0, .006, hz+.019)), C+V((0, .006, hz+.037))], [(sx*1.07, sy*1.05), (sx*1.035, sy*1.015)], n=18, cap0=None, cap1=None, smooth=0), hb_)
+    elif hat == 'beret':
+        a.add(f_loft([C+V((0, .006, hz-.004)), C+V((.012, .008, hz+.016)), C+V((.02, .012, hz+.042)), C+V((.018, .012, hz+.055))], [(sx*1.02, sy*1.02), (sx*1.28, sy*1.2), (sx*1.12, sy*1.06), (sx*.4, sy*.4)], n=18, cap0='flat', cap1='flat', smooth=0), hc)
+    # ---- face accessories
+    if st.get('eyepatch'):
+        e_ = st['eyepatch']; pm = a.m('fd_patch', '#17120f'); cu_ = [-1+k/4 for k in range(9)]
+        cband(a, bvh, C, [EP(e_, u*1.55, 2.7*(1-u*u)**.5+.15) for u in cu_], [EP(e_, u*1.55, -2.3*(1-u*u)**.5-.15) for u in cu_], pm, .0095)
+        xs_ = [-.086+.172*k/12 for k in range(13)]; zl = lambda x: ez+.006+e_*x*.3
+        cband(a, bvh, C, [(x, zl(x)+.0032) for x in xs_], [(x, zl(x)-.0032) for x in xs_], pm, .009)
+    if st.get('scar'):
+        sm_ = a.m('fd_scar', mix(skin, '#e8a8a0', .6)); e_ = st['scar']
+        cband(a, bvh, C, [(e_*.052, .008), (e_*.044, -.018), (e_*.05, -.045)], [(e_*.0555, .006), (e_*.0475, -.019), (e_*.0525, -.045)], sm_, .0036)
+    if st.get('mole'):
+        mm_ = a.m('fd_mole', mix(skin, '#2a1410', .7)); x_ = .028*st['mole']; z_ = mz+.006; q_ = .0027
+        cband(a, bvh, C, [(x_-q_, z_), (x_, z_+q_), (x_+q_, z_)], [(x_-q_, z_), (x_, z_-q_), (x_+q_, z_)], mm_, .0042)
+    if st.get('earring'):
+        gm_ = a.m('fd_gold', '#d6ac48', .25)
+        for e_ in (-1, 1):
+            loc, n, i_, d_ = bvh.ray_cast(C+V((e_*.4, .014, -.025)), V((-e_, 0, 0)), 1.0); ex = (loc.x if loc else e_*.095)+e_*.006
+            a.add(tube([V((ex, C.y+.014+sin(t)*.009, C.z-.044+cos(t)*.011)) for t in [k/12*2*pi for k in range(13)]], .0018, 5, False, False), gm_)
     if st.get('pipe'):
         x0 = mw*.8
         a.add(f_loft([C+V((x0, -.1, mz-.002)), C+V((x0+.025, -.15, mz-.016))], [.0045, .0045], kind='n', n=6, cap0='chamfer', cap1=None, smooth=0), a.m('pipe', '#3a2a1e'))
         a.add(f_loft([C+V((x0+.026, -.155, mz-.028)), C+V((x0+.026, -.155, mz+.0))], [.009, .011], kind='n', n=7, cap0='flat', cap1=None, smooth=0), a.m('pipe', '#3a2a1e'))
     if st.get('glasses'):
-        fr = a.m('fd_frames', '#2a2a2a')
-        for s in (-1, 1):
-            loc, n, i_, d_ = bvh.ray_cast(C+V((s*es, -.45, ez)), V((0, 1, 0)), 1.2); gy = (loc.y if loc else C.y-.1) - .007
-            a.add(tube([V((C.x+s*es+cos(t)*ew*1.2, gy, C.z+ez+sin(t)*eh*1.9)) for t in [k/8*2*pi for k in range(9)]], .0025, 3, False, False), fr)
-            a.add(tube([V((C.x+s*(es+ew*1.2), gy, C.z+ez+.002)), V((C.x+s*(.1*hwk+.002), C.y+.02, C.z+ez+.004))], .0022, 3, False, False), fr)
-        a.add(tube([V((C.x-es+ew*1.2, C.y-.112, C.z+ez+.004)), V((C.x+es-ew*1.2, C.y-.112, C.z+ez+.004))], .0022, 3, False, False), fr)
+        fr = a.m('fd_frames', st.get('frame_c', '#2a2622'))
+        lw_ = max(ew*1.34, .0235); lh_ = max(eh*1.85, .0165); sq = st.get('glasses') == 'square'
+        if not sq: lh_ = max(lh_, lw_*.82)
+        ys = []
+        for sd in (-1, 1):
+            for dx_, dz_ in ((0, 0), (-lw_, 0), (lw_, 0), (0, lh_), (0, -lh_)):
+                loc, n, i_, d_ = bvh.ray_cast(C+V((sd*es+dx_, -.45, ez+dz_)), V((0, 1, 0)), 1.2)
+                if loc: ys.append(loc.y)
+        gy = min(ys)-.0085 if ys else C.y-.11
+        ex_ = es+lw_
+        for sd in (-1, 1):
+            e_ = .45 if sq else 1.0
+            ring = [V((C.x+sd*es+copysign(abs(cos(t))**e_, cos(t))*lw_, gy, C.z+ez+copysign(abs(sin(t))**e_, sin(t))*lh_)) for t in [k/28*2*pi for k in range(29)]]
+            a.add(tube(ring, .0017, 5, False, False), fr)
+            loc, n, i_, d_ = bvh.ray_cast(C+V((sd*.45, -.045, ez+.006)), V((-sd, 0, 0)), 1.0); tx = max(abs(loc.x) if loc else .09, ex_+.002)+.0075
+            loc, n, i_, d_ = bvh.ray_cast(C+V((sd*.45, .012, ez+.004)), V((-sd, 0, 0)), 1.0); ox = (abs(loc.x) if loc else .095)+.0085
+            a.add(tube([V((C.x+sd*ex_, gy, C.z+ez+.004)), V((C.x+sd*tx, gy+.03, C.z+ez+.006)), V((C.x+sd*ox, C.y+.012, C.z+ez+.008)), V((C.x+sd*(ox-.006), C.y+.034, C.z+ez-.016))], .0017, 5, True, True), fr)
+        a.add(tube([V((C.x-es+lw_, gy, C.z+ez+.005)), V((C.x, gy-.003, C.z+ez+.011)), V((C.x+es-lw_, gy, C.z+ez+.005))], .0017, 5, True, True), fr)
     if st.get('hood'):   # faceted hood shell with a front opening, dark inside
         rb2 = a.m('robe2', '#32131a'); inn = a.m('hood_in', '#0c0708')
         lv = [(-.22, .2, .16, .2, .03), (-.13, .155, .15, .175, .02), (-.03, .148, .155, .165, .0), (.06, .14, .15, .158, -.01), (.13, .12, .12, .145, -.01), (.19, .085, .07, .11, .0), (.225, .035, .02, .06, .02)]
@@ -1528,6 +1722,9 @@ def tlevels(cfg):
     out = []
     for (z, rx, ry, yo) in L:
         if fat: b = fat*G_(z-1.02, .16); rx += b*.035; ry += b*.055; yo -= b*.04
+        rx *= 1+(cfg.get('shw', 1.)-1)*G_(z-1.37, .13)+(cfg.get('hipw', 1.)-1)*G_(z-.86, .13)
+        ry *= 1+cfg.get('chest', 0.)*G_(z-1.26, .1)
+        yo += cfg.get('hunch', 0.)*.05*G_(z-1.38, .12)
         out.append((z*kz, rx*k, ry*k*kd, yo*k))
     return out
 def tring(z, rx, ry, yo, n=16, grow=0.0, fold=0.0):
@@ -1536,7 +1733,7 @@ def tring(z, rx, ry, yo, n=16, grow=0.0, fold=0.0):
         t = 2*pi*i/n; c, s = cos(t), sin(t); g = grow*(1+fold*sin(t*7+z*5))
         pts.append(V((copysign(abs(c)**.7, c)*(rx+g), copysign(abs(s)**.7, s)*(ry+g)+yo, z)))
     return pts
-def tring_at(cfg, z, grow=0.0, n=16, fold=0.0):
+def tring_at(cfg, z, grow=0.0, n=48, fold=0.0):
     L = tlevels(cfg)
     if z <= L[0][0]: q = L[0]
     elif z >= L[-1][0]: q = L[-1]
@@ -1548,15 +1745,46 @@ def tring_at(cfg, z, grow=0.0, n=16, fold=0.0):
 def torso(a, cfg):
     kz = cfg.get('kz', 1.); cm = a.m('cloth', cfg['cloth']); c2 = a.m('cloth2', cfg.get('cloth2', mix(cfg['cloth'], '#000000', .2)))
     sk = a.m('skin', cfg['skin']); tr = a.m('trousers', cfg.get('trousers', '#33302c'))
-    rings = [tring(z, rx, ry, yo) for (z, rx, ry, yo) in tlevels(cfg)]
+    rings = [tring(z, rx, ry, yo, 24) for (z, rx, ry, yo) in tlevels(cfg)]
     bm = loft(rings, True, True); female = cfg.get('sex') == 'f'
     a.add(bm, lambda f: sk if f.calc_center_median().z > 1.505*kz else (tr if f.calc_center_median().z < .94*kz and not female and not cfg.get('robe') else cm))
+    subsurf(a, 1); a.done = True
     if not female and not cfg.get('nobelt'):
-        a.add(loft([tring_at(cfg, .935*kz, .008), tring_at(cfg, .975*kz, .008)], False, False), a.m('belt', cfg.get('belt', '#3a2e22')))
+        a.add(loft([tring_at(cfg, .935*kz, .01), tring_at(cfg, .975*kz, .01)], False, False), a.m('belt', cfg.get('belt', '#3a2e22')))
     return cm, c2
+def dense(zs, vals, k=3):
+    zz, vv = [], []
+    for i in range(len(zs)-1):
+        for j in range(k):
+            u = j/k; zz.append(zs[i]+(zs[i+1]-zs[i])*u); vv.append(vals[i]+(vals[i+1]-vals[i])*u)
+    return zz+[zs[-1]], vv+[vals[-1]]
+def at_z(zs, vals, z):
+    """zs descending"""
+    if z >= zs[0]: return vals[0]
+    for i in range(len(zs)-1):
+        if z >= zs[i+1]: t = (zs[i]-z)/(zs[i]-zs[i+1]); return vals[i]+(vals[i+1]-vals[i])*t
+    return vals[-1]
+def garment(a, cfg, zs, grows, mat, halfw, front=False, fold=0.0, n=44):
+    """a cloth sheet with straight clean edges: front=False — wraps around the back leaving a front opening of half-width halfw(z);
+    front=True — a front panel (apron) that wide. Double sided."""
+    zz, gg = dense(zs, grows, 4); rows = []; bm = bmesh.new()
+    for z, g in zip(zz, gg):
+        ref = tring_at(cfg, z, g, 4); rx = abs(ref[0].x); w = min(max(halfw(z), 0.0), rx*.93)
+        phi = math.asin(min(1.0, (w/rx)**(1/.7))) if w > 0 else 0.0
+        t0, t1 = (1.5*pi-phi, 1.5*pi+phi) if front else (1.5*pi+phi, 3.5*pi-phi)
+        yo = (ref[1].y+ref[3].y)/2; ry = (ref[1].y-ref[3].y)/2; row = []
+        for i in range(n+1):
+            t = t0+(t1-t0)*i/n; c, s_ = cos(t), sin(t); f = 1+fold*sin(t*7+z*5)*.5
+            gx = rx-g; gy = ry-g
+            row.append(bm.verts.new((copysign(abs(c)**.7, c)*(gx+g*f), copysign(abs(s_)**.7, s_)*(gy+g*f)+yo, z)))
+        rows.append(row)
+    for j in range(len(rows)-1):
+        for i in range(n): bm.faces.new((rows[j+1][i], rows[j+1][i+1], rows[j][i+1], rows[j][i]))
+    a.add(dbl(bm), mat)
 def skirtl(a, cfg, zs, grows, mat, fold=.0, cut=None, inner=None):
     """a garment hanging from the torso: rings offset from the body at heights zs (top -> bottom), open, double sided"""
-    rings = [tring_at(cfg, z, g, 16, fold) for z, g in zip(zs, grows)]
+    zz, gg = dense(zs, grows)
+    rings = [tring_at(cfg, z, g, 48, fold) for z, g in zip(zz, gg)]
     bm = loft(list(reversed(rings)), False, False)
     if cut: bmesh.ops.delete(bm, geom=[f for f in bm.faces if cut(f.calc_center_median())], context='FACES')
     a.add(dbl(bm), mat)
@@ -1604,8 +1832,11 @@ HEADS = {
     'matt_body': ('#c8a68c', 1., {'hair_style': 'side', 'part': .6, 'hair': '#4a3626', 'fl': 1.0, 'hw': .98, 'jw': 1.0, 'cheek': .6, 'chin': .2, 'eh': .0105, 'lid': .15, 'tilt': .02,
                'iris': '#4a6a7a', 'nl': 1.0, 'np': .02, 'mw': .021, 'lu': .004, 'll': .0055, 'smile': .002, 'age': .35, 'bt': .004, 'barc': .35, 'blush': .08}),
 }
-def head_kz(n): return {'kid_body_0': .66, 'kid_body_1': .66, 'vill_body_2': 1.05}.get(n, 1.)
+def head_kz(n):
+    if n in TOWNSFOLK: return TOWNSFOLK[n][2].get('kz', 1.)
+    return {'kid_body_0': .66, 'kid_body_1': .66, 'vill_body_2': 1.05, 'doc_body': 1.03, 'paul_body': .96, 'matt_body': 1.04}.get(n, 1.)
 HEAD_Z = 1.725
+TOWNSFOLK = {}
 def head_asset(name, part):
     skin, k, st = HEADS[name]
     def fn(a): head(a, (0, -.005, HEAD_Z*head_kz(name)), skin, st, part)
@@ -1653,7 +1884,10 @@ def _(a):
     cfg = {'cloth': '#77705f', 'skin': '#b8987e', 'k': 1.16, 'kd': 1.05, 'fat': 1.0, 'trousers': '#33302c'}
     cm, c2 = torso(a, cfg)
     ap = a.m('apron', '#b9b4a4')
-    skirtl(a, cfg, [1.36, 1.1, .95, .62], [.012, .012, .02, .06], ap, cut=lambda c: c.y > -.02)
+    garment(a, cfg, [1.0, .84, .62], [.026, .038, .068], ap, lambda z: .17, front=True)
+    garment(a, cfg, [1.36, 1.18, 1.0], [.012, .014, .026], ap, lambda z: .105, front=True)
+    for s_ in (-1, 1): cord(a, [(s_*.095, 1.355), (s_*.08, 1.43), (s_*.055, 1.49)], .007, ap)
+    apron_trim(a, '#b9b4a4', 1., .62)
     a.add(loft([tring_at(cfg, 1.035, .016), tring_at(cfg, 1.06, .016)], False, False), ap)
     collar(a, cfg, 1.49, 1.54, .014, c2)
 @asset('cult_body')
@@ -1668,25 +1902,29 @@ def _(a):
     a.add(tube([V((cos(t)*.255, sin(t)*.255, .98)) for t in [k/16*2*pi for k in range(17)]], .018, 4, False, False), rope)
     for s in (-1, 1): a.add(tube([(s*.06, -.25, .97), (s*.08, -.29, .7), (s*.07, -.31, .5)], [.014, .013, .02], 4), rope)
     a.add(cyl(.045, .045, .012, 10, T=Tr(0, -.215, 1.26) @ Rx(pi/2+.25)), rope); a.add(box(.06, .016, .012, (0, -.224, 1.265)), sig); a.add(box(.012, .016, .06, (0, -.224, 1.265)), sig)
-def woman(a, cloth, skirt_col, apron=None, shawl=None):
-    cfg = {'cloth': cloth, 'skin': NSKIN, 'k': .9, 'kd': .95, 'sex': 'f'}
-    cm, c2 = torso(a, cfg); sm = a.m('skirt', skirt_col)
-    skirtl(a, cfg, [1.0, .85, .6, .3, .07], [.008, .05, .09, .125, .145], sm, fold=.25)
-    a.add(loft([tring_at(cfg, .98, .01), tring_at(cfg, 1.02, .012)], False, False), sm)
+def woman(a, cloth, skirt_col, apron=None, shawl=None, shape=None):
+    cfg = {'cloth': cloth, 'skin': NSKIN, 'k': .9, 'kd': .95, 'sex': 'f'}; cfg.update(shape or {})
+    cm, c2 = torso(a, cfg); sm = a.m('skirt', skirt_col); kz = cfg.get('kz', 1.); wd = cfg.get('skirtw', 1.)
+    zs = [z*kz for z in (1.0, .85, .6, .3, .07)]; gs = [g*wd for g in (.008, .05, .09, .125, .145)]
+    skirtl(a, cfg, zs, gs, sm, fold=.1 if apron else .25)
+    a.add(loft([tring_at(cfg, .975*kz, .016), tring_at(cfg, 1.02*kz, .016)], False, False), sm)
     if apron:
-        skirtl(a, cfg, [1.0, .8, .5, .2], [.022, .07, .115, .15], a.m('apron', apron), cut=lambda c: c.y > -.06 or abs(c.x) > .16)
-        skirtl(a, cfg, [1.32, 1.1, 1.0], [.006, .008, .014], a.m('apron', apron), cut=lambda c: c.y > -.04 or abs(c.x) > .11)
+        am = a.m('apron', apron)
+        az = [z*kz for z in (1.0, .85, .6, .42, .22)]
+        garment(a, cfg, az, [at_z(zs, gs, z)*1.14+.012 for z in az], am, lambda z: .135, front=True)
+        garment(a, cfg, [z*kz for z in (1.3, 1.15, 1.0)], [.01, .012, .021], am, lambda z: .085, front=True)
+        apron_trim(a, apron, kz, .22)
     if shawl:
         sw = a.m('shawl', shawl)
-        skirtl(a, cfg, [1.52, 1.47, 1.38, 1.24], [.02, .03, .03, .028], sw, fold=.3)
-        a.add(dbl(tri_fan([V((-.16, .105, 1.42)), V((.16, .105, 1.42)), V((0, .14, 1.02))])), sw)
-    collar(a, cfg, 1.5, 1.53, .01, c2)
+        skirtl(a, cfg, [z*kz for z in (1.52, 1.47, 1.38, 1.24)], [.022, .032, .034, .032], sw, fold=.2)
+    collar(a, cfg, 1.5*kz, 1.53*kz, .012, c2)
+    return cfg
 @asset('wom_body_0')
-def _(a): woman(a, '#5a4a5a', '#3a3440', shawl='#7a6a58')
+def _(a): woman(a, '#5a4a5a', '#3a3440', shawl='#7a6a58', shape={'shw': .94, 'hipw': 1.06})
 @asset('wom_body_1')
-def _(a): woman(a, '#6a5a44', '#4a3a2e', apron='#cfc8b4')
+def _(a): woman(a, '#6a5a44', '#4a3a2e', apron='#cfc8b4', shape={'k': .94, 'fat': .45, 'chest': .08})
 @asset('wom_body_2')
-def _(a): woman(a, '#3a3a3e', '#2a2a2e', shawl='#4a4a46')
+def _(a): woman(a, '#3a3a3e', '#2a2a2e', shawl='#4a4a46', shape={'k': .86, 'hunch': .7, 'skirtw': .85})
 @asset('kid_body_0')
 def _(a):
     cfg = {'cloth': '#4a5a6a', 'skin': NSKIN, 'k': .74, 'kz': .66, 'trousers': '#3a3836'}
@@ -1698,50 +1936,90 @@ def _(a):
     cm, c2 = torso(a, cfg); dm = a.m('skirt', '#6a3e3a')
     skirtl(a, cfg, [.66, .55, .42, .32], [.006, .04, .075, .09], dm, fold=.25)
     collar(a, cfg, .99, 1.01, .012, a.m('collar', '#d8d0c0'))
+def apron_trim(a, col, kz, hem_z):
+    bv = body_bvh(a); O = V((0, 0, 0)); d = a.m('aprontrim', mix(col, '#000000', .28))
+    cband(a, bv, O, [(-.115, (hem_z+.035)*kz), (0, (hem_z+.035)*kz), (.115, (hem_z+.035)*kz)], [(-.115, (hem_z+.015)*kz), (0, (hem_z+.015)*kz), (.115, (hem_z+.015)*kz)], d, .004)
+    for x0, x1, z0, z1 in ((-.075, .075, .815, .825), (-.075, -.067, .73, .82), (.067, .075, .73, .82), (-.075, .075, .725, .735), (-.13, .13, .985, 1.005)):
+        cband(a, bv, O, [(x0, z1*kz), (x1, z1*kz)], [(x0, z0*kz), (x1, z0*kz)], d, .006)
+def onb(bv, x, z, off=.006):
+    loc, n, i_, d_ = bv.ray_cast(V((x, -.6, z)), V((0, 1, 0)), 1.2); return (loc+n*off) if loc else V((x, -.12-off, z))
+def cord(a, pts2, r, mat, off=.007):
+    """a cord or chain lying on the body: 2D points (x, z) densified and dropped onto the front surface"""
+    bv = body_bvh(a); P_ = []
+    for (x0, z0), (x1, z1) in zip(pts2, pts2[1:]):
+        k = max(1, int(hypot(x1-x0, z1-z0)/.02))
+        P_ += [onb(bv, x0+(x1-x0)*j/k, z0+(z1-z0)*j/k, off) for j in range(k)]
+    P_.append(onb(bv, *pts2[-1], off)); a.add(tube(P_, r, 5, True, True), mat)
+def coat(a, cfg, mat, trim, zs, grows, openw, lapel=True, fold=.08):
+    kz = cfg.get('kz', 1.); zk = [z*kz for z in zs]
+    garment(a, cfg, zk, grows, mat, lambda z: at_z(zk, openw, z), fold=fold)
+    if lapel and openw[0] > .02:
+        bv = body_bvh(a); O = V((0, 0, 0))
+        lz = [1.485, 1.43, 1.36, 1.27, 1.18]; lw_ = [.045, .07, .052, .03, .002]
+        for s_ in (-1, 1):
+            cband(a, bv, O, [(s_*(at_z(zk, openw, z*kz)+.002), z*kz) for z in lz], [(s_*(at_z(zk, openw, z*kz)+.002+w), z*kz) for z, w in zip(lz, lw_)], trim, .0045)
+def shirt_front(a, cfg, shirt, tie=None, w=.075, low=1.26):
+    kz = cfg.get('kz', 1.); bv = body_bvh(a); O = V((0, 0, 0))
+    cband(a, bv, O, [(-w, 1.49*kz), (0, 1.49*kz), (w, 1.49*kz)], [(-.004, low*kz), (0, (low-.01)*kz), (.004, low*kz)], shirt, .0028)
+    if tie is not None:
+        bv = body_bvh(a)
+        cband(a, bv, O, [(-.016, 1.47*kz), (0, 1.475*kz), (.016, 1.47*kz)], [(-.012, 1.445*kz), (0, 1.44*kz), (.012, 1.445*kz)], tie, .005)
+        cband(a, bv, O, [(-.009, 1.445*kz), (.009, 1.445*kz)], [(-.017, (low+.04)*kz), (.017, (low+.04)*kz)], tie, .005)
+        cband(a, bv, O, [(-.017, (low+.04)*kz), (0, (low+.04)*kz), (.017, (low+.04)*kz)], [(-.001, (low+.005)*kz), (0, low*kz), (.001, (low+.005)*kz)], tie, .005)
+def patch_pocket(a, cfg, mat, edge, x0, x1, z0, z1):
+    bv = body_bvh(a); O = V((0, 0, 0))
+    for s_ in (-1, 1):
+        cband(a, bv, O, [(s_*x0, z1), (s_*x1, z1)], [(s_*x0, z0), (s_*x1, z0)], mat, .004)
+        cband(a, bv, O, [(s_*x0, z1+.006), (s_*x1, z1+.006)], [(s_*x0, z1-.008), (s_*x1, z1-.008)], edge, .007)
 @asset('doc_body')
 def _(a):
-    cfg = {'cloth': '#2e3034', 'cloth2': '#202226', 'skin': '#c4a088', 'trousers': '#2a2a2e'}
-    cm, c2 = torso(a, cfg)
+    cfg = {'cloth': '#2e3034', 'cloth2': '#202226', 'skin': '#c4a088', 'trousers': '#2a2a2e', 'k': .93, 'kz': 1.03, 'shw': .94, 'chest': -.04}
+    cm, c2 = torso(a, cfg); kz = cfg['kz']
+    shirt_front(a, cfg, a.m('shirt', '#d8d2c2'), a.m('tie', '#1e3a3a'), w=.08, low=1.12)
+    co = a.m('labcoat', '#cfcab8'); co2 = a.m('labcoat2', '#bbb6a4')
+    zs = [1.485, 1.44, 1.3, 1.12, .95, .75, .5]
+    coat(a, cfg, co, co2, zs, [.014, .022, .024, .028, .036, .052, .07], [.07, .072, .056, .028, .022, .03, .05])
+    collar(a, cfg, 1.5*kz, 1.545*kz, .018, co2)
+    patch_pocket(a, cfg, co2, a.m('labseam', '#9c9788'), .07, .15, .78*kz, .87*kz)
     bv = body_bvh(a); O = V((0, 0, 0))
-    shirt = a.m('shirt', '#d8d2c2'); tie = a.m('tie', '#1e2a2a'); coat = a.m('labcoat', '#cfcab8'); coat2 = a.m('labcoat2', '#b8b3a2')
-    cband(a, bv, O, [(-.07, 1.47), (0, 1.47), (.07, 1.47)], [(-.0, 1.28), (0, 1.27), (.0, 1.28)], shirt, .003)
-    cband(a, bv, O, [(-.015, 1.45), (0, 1.455), (.015, 1.45)], [(-.006, 1.3), (0, 1.285), (.006, 1.3)], tie, .005)
-    skirtl(a, cfg, [1.49, 1.44, 1.3, 1.1, .95, .75, .5], [.012, .024, .026, .03, .036, .055, .075], coat, fold=.15, cut=lambda c: c.y < -.06 and abs(c.x) < (.075 if c.z > 1.2 else .05))
-    collar(a, cfg, 1.49, 1.55, .02, coat2)
-    for s in (-1, 1): a.add(dbl(tri_fan([V((s*.075, -.15, 1.47)), V((s*.15, -.11, 1.47)), V((s*.06, -.16, 1.22))])), coat2)
-    for s in (-1, 1): a.add(box(.08, .02, .1, (s*.16, -.175, .85)), coat2)
-    a.add(box(.012, .03, .1, (.13, -.17, 1.33)), a.m('pen', '#2a2a2a'))
+    cband(a, bv, O, [(.115, 1.34*kz), (.123, 1.34*kz)], [(.115, 1.25*kz), (.123, 1.25*kz)], a.m('pen', '#2a2a2a'), .007)
+    cband(a, bv, O, [(.098, 1.285*kz), (.152, 1.285*kz)], [(.098, 1.272*kz), (.152, 1.272*kz)], a.m('labseam', '#9c9788'), .009)
+    buttons(a, body_bvh(a), [(-.05, z*kz) for z in (1.1, 1.0, .9)], a.m('button', '#4a463c'), r=.009, off=.007)
 
-def cassock(a, cloth, skin, k=1.0):
-    cfg = {'cloth': cloth, 'skin': skin, 'k': k, 'robe': 1, 'nobelt': 1}
-    cm, c2 = torso(a, cfg)
-    skirtl(a, cfg, [.99, .8, .5, .25, .07], [.01, .04, .07, .09, .1], cm, fold=.15)
+def cassock(a, cloth, skin, k=1.0, shape=None):
+    cfg = {'cloth': cloth, 'skin': skin, 'k': k, 'robe': 1, 'nobelt': 1}; cfg.update(shape or {})
+    cm, c2 = torso(a, cfg); kz = cfg.get('kz', 1.)
+    skirtl(a, cfg, [z*kz for z in (.99, .8, .5, .25, .07)], [.012, .042, .072, .092, .102], cm, fold=.15)
     return cfg, cm, c2
 @asset('paul_body')
 def _(a):
-    cfg, cm, c2 = cassock(a, '#1e1a1c', '#bfa08a', .95)
-    collar(a, cfg, 1.47, 1.56, .016, c2)
-    a.add(loft([tring_at(cfg, .94, .016), tring_at(cfg, .97, .016)], False, False), a.m('rope', '#7a6a4a'))
-    for s in (-1, 1): a.add(tube([(s*.05, -.13, .95), (s*.07, -.15, .7), (s*.06, -.17, .5)], [.01, .009, .014], 4), a.m('rope', '#7a6a4a'))
+    cfg, cm, c2 = cassock(a, '#1e1a1c', '#bfa08a', .9, {'kz': .96, 'shw': .9, 'hunch': 1., 'hipw': 1.04}); kz = .96
+    collar(a, cfg, 1.47*kz, 1.56*kz, .018, c2)
+    rope = a.m('rope', '#8a784e')
+    a.add(loft([tring_at(cfg, .93*kz, .024), tring_at(cfg, .965*kz, .024)], False, False), rope)
+    for s_ in (-1, 1): cord(a, [(s_*.05, .93*kz), (s_*.075, .72*kz), (s_*.062, .5*kz)], .01, rope, .012)
+    ch = a.m('chain', '#8a8272', .1)
+    for s_ in (-1, 1): cord(a, [(s_*.085, 1.47*kz), (s_*.05, 1.38*kz), (0, 1.31*kz)], .0045, ch)
     bv = body_bvh(a); O = V((0, 0, 0))
-    a.add(tube([V((cos(t)*.075, sin(t)*.07-.005, 1.53)) for t in [k_/10*2*pi for k_ in range(11)]], .005, 3, False, False), a.m('chain', '#6a6458', .1))
-    for (x0, z0) in ((-.05, 1.5), (.05, 1.5)): a.add(tube([V((x0, -.11, z0)), V((0, -.135, 1.3))], .004, 3, False, False), a.m('chain', '#6a6458', .1))
-    cband(a, bv, O, [(-.028, 1.3), (0, 1.33), (.028, 1.3)], [(-.028, 1.27), (0, 1.24), (.028, 1.27)], a.m('amulet', '#2a4a44', .2), .012)
-    cband(a, bv, O, [(-.016, 1.296), (0, 1.315), (.016, 1.296)], [(-.016, 1.276), (0, 1.256), (.016, 1.276)], a.m('sigil', '#5fd6c0', .7), .016)
-    buttons(a, bv, [(0, z) for z in (1.42, 1.34, 1.18, 1.1, 1.02)], a.m('button', '#0e0c0c'), r=.007)
+    cband(a, bv, O, [(-.03, 1.3*kz), (0, 1.33*kz), (.03, 1.3*kz)], [(-.03, 1.265*kz), (0, 1.232*kz), (.03, 1.265*kz)], a.m('amulet', '#2a4a44', .2), .014)
+    cband(a, body_bvh(a), O, [(-.016, 1.296*kz), (0, 1.314*kz), (.016, 1.296*kz)], [(-.016, 1.27*kz), (0, 1.25*kz), (.016, 1.27*kz)], a.m('sigil', '#5fd6c0', .7), .005)
+    buttons(a, body_bvh(a), [(0, z*kz) for z in (1.42, 1.18, 1.1, 1.02)], a.m('button', '#4a4038'), r=.0075, off=.005)
+    skirtl(a, cfg, [z*kz for z in (1.53, 1.45, 1.36)], [.024, .036, .034], a.m('mantle', '#2c2224'), fold=.25, cut=lambda c: c.y < -.07 and abs(c.x) < .06)
 @asset('matt_body')
 def _(a):
-    cfg, cm, c2 = cassock(a, '#16161a', '#c8a68c')
+    cfg, cm, c2 = cassock(a, '#17171c', '#c8a68c', 1.07, {'kz': 1.04, 'shw': 1.09, 'chest': .05}); kz = 1.04
     wc = a.m('whitecollar', '#e8e4d8')
-    collar(a, cfg, 1.49, 1.56, .014, cm)
-    a.add(loft([tring_at(cfg, 1.555, .02), tring_at(cfg, 1.585, .018)], False, False), wc)
+    collar(a, cfg, 1.49*kz, 1.552*kz, .015, cm)
+    a.add(loft([tring_at(cfg, 1.553*kz, .022), tring_at(cfg, 1.58*kz, .02)], False, False), wc)
+    sash = a.m('sash', '#3a2a52')
+    a.add(loft([tring_at(cfg, .99*kz, .022), tring_at(cfg, 1.07*kz, .022)], False, False), sash)
+    garment(a, cfg, [.99*kz, .75*kz, .55*kz], [.03, .062, .084], sash, lambda z: .035, front=True, n=10)
+    sv = a.m('silver', '#c4c8cc', .15)
+    for s_ in (-1, 1): cord(a, [(s_*.075, 1.48*kz), (s_*.04, 1.41*kz), (0, 1.365*kz)], .0033, sv)
     bv = body_bvh(a); O = V((0, 0, 0))
-    cband(a, bv, O, [(-.014, 1.56), (.014, 1.56)], [(-.014, 1.53), (.014, 1.53)], wc, .03)
-    sv = a.m('silver', '#b8bcc0', .15)
-    a.add(tube([V((cos(t)*.07, sin(t)*.065-.004, 1.52)) for t in [k_/10*2*pi for k_ in range(11)]], .0035, 3, False, False), sv)
-    cband(a, bv, O, [(-.004, 1.36), (.004, 1.36)], [(-.004, 1.26), (.004, 1.26)], sv, .012)
-    cband(a, bv, O, [(-.022, 1.33), (.022, 1.33)], [(-.022, 1.32), (.022, 1.32)], sv, .012)
-    buttons(a, bv, [(0, z) for z in (1.44, 1.36, 1.2, 1.12, 1.04, .96)], a.m('button', '#0a0a0c'), r=.0065)
+    cband(a, bv, O, [(-.006, 1.37*kz), (.006, 1.37*kz)], [(-.006, 1.26*kz), (.006, 1.26*kz)], sv, .009)
+    cband(a, body_bvh(a), O, [(-.027, 1.34*kz), (.027, 1.34*kz)], [(-.027, 1.325*kz), (.027, 1.325*kz)], sv, .006)
+    buttons(a, body_bvh(a), [(0, z*kz) for z in (1.2, 1.15, 1.1)], a.m('button', '#6a6a74'), r=.007, off=.005)
 # ---------------------------------------------------------------- limb segments
 def seg_loft(pts, sizes, kind='oct', n=8, c0='chamfer', c1='chamfer'):
     return f_loft([V(p) for p in pts], sizes, ref=(0, -1, 0), kind=kind, n=n, cap0=c0, cap1=c1, smooth=0)
@@ -2155,6 +2433,176 @@ def place(a, fn, T, recol=None):
 for _i in (1, 2, 3, 4):
     BUILDERS['deep_%d' % _i] = ((lambda st: (lambda a: deep_one(a, st)))(_i), {'ao': .8})
 DEEP = ['deep_1', 'deep_2', 'deep_3', 'deep_4']
+# ---------------------------------------------------------------- townsfolk: every one with their own build, face and clothes
+HEADS['vill_body_0'][2].update({'iris': '#7a8a2c', 'bt': .0035})
+HEADS['vill_body_1'][2].update({'eshape': 'hooded', 'iris': '#5a86a8'})
+HEADS['vill_body_2'][2].update({'eshape': 'droop', 'iris': '#8a7a3a'})
+HEADS['vill_body_3'][2].update({'glasses': 'round', 'frame_c': '#7a5a2a', 'beard': 'handlebar', 'beard_c': '#4a2e1e', 'eshape': 'narrow', 'iris': '#4a2c14', 'bt': .0065})
+HEADS['wom_body_0'][2].update({'eshape': 'almond', 'iris': '#6a4020'})
+HEADS['wom_body_1'][2].update({'eshape': 'round', 'iris': '#4a7a3a'})
+HEADS['wom_body_2'][2].update({'eshape': 'hooded', 'iris': '#6a7880'})
+HEADS['kid_body_0'][2].update({'eshape': 'wide', 'iris': '#5a3418'})
+HEADS['kid_body_1'][2].update({'eshape': 'round', 'iris': '#3a6a9a'})
+HEADS['hero_body'][2].update({'iris': '#4a6a86'})
+HEADS['doc_body'][2].update({'glasses': 'square', 'frame_c': '#14120f', 'eshape': 'narrow', 'iris': '#6a8a98', 'eyes': 'normal', 'socket': 1.3, 'fl': 1.12, 'hw': .91, 'jw': .9, 'chin': .35})
+HEADS['paul_body'][2].update({'hair_style': 'fringe', 'eshape': 'hooded', 'iris': '#9a8a38', 'blen': .075, 'mus': 'walrus', 'beard_c': '#c4c0b6', 'mole': -1})
+HEADS['matt_body'][2].update({'hair_style': 'curly', 'hair': '#9a6c36', 'recede': 0., 'eshape': 'round', 'iris': '#3f8a5a', 'fl': .93, 'hw': 1.07, 'jw': 1.1, 'cheek': .2, 'fat': .25, 'age': .15, 'brow_c': '#7a5428'})
+
+def person(a, B_):
+    cfg = {k: B_[k] for k in ('cloth', 'skin', 'k', 'kd', 'kz', 'fat', 'shw', 'hipw', 'chest', 'hunch', 'sex', 'skirtw', 'trousers', 'nobelt', 'belt') if k in B_}
+    kz = cfg.get('kz', 1.); fem = cfg.get('sex') == 'f'; zk = lambda *zz: [z*kz for z in zz]; O = V((0, 0, 0))
+    cm, c2 = torso(a, cfg)
+    if fem:
+        sk_ = a.m('skirt', B_['skirt']); zs = zk(1.0, .85, .6, .3, B_.get('hem', .07)); wd = cfg.get('skirtw', 1.)
+        gs = [g*wd for g in (.008, .05, .09, .125, .145)]; skirtl(a, cfg, zs, gs, sk_, fold=B_.get('pleat', .1 if any(i[0] == 'apron' for i in B_.get('wear', [])) else .25))
+        a.add(loft([tring_at(cfg, .975*kz, .016), tring_at(cfg, 1.02*kz, .016)], False, False), a.m('sash', B_.get('sash', B_['skirt'])))
+    for it in B_.get('wear', []):
+        t, col = it[0], it[1]; m = a.m(t+'_'+col.lstrip('#'), col); dk = a.m(t+'2_'+col.lstrip('#'), mix(col, '#000000', .22))
+        if t == 'coat':
+            bot, op = it[2], it[3]
+            zs = [1.485, 1.44, 1.3, 1.12, .95, (.95+bot)/2, bot]
+            ow = [op, op*1.02, op*.8, op*.42, op*.34, op*.42, op*.62] if op > 0 else [0]*7
+            coat(a, cfg, m, dk, zs, [.014, .022, .024, .027, .034, .046, .062], ow, lapel=op > .02)
+            collar(a, cfg, 1.5*kz, 1.545*kz, .018, dk)
+        elif t == 'vest':
+            zs = zk(1.46, 1.38, 1.25, 1.12, .95); ow = [.085, .062, .03, .003, .003]
+            garment(a, cfg, zs, [.008, .011, .011, .012, .018], m, lambda z, zs=zs, ow=ow: at_z(zs, ow, z))
+            buttons(a, body_bvh(a), [(.016, z*kz) for z in (1.16, 1.09, 1.02)], dk, r=.007, off=.005)
+        elif t == 'shirt': shirt_front(a, cfg, m, a.m('tie', it[2]) if len(it) > 2 else None, low=1.14)
+        elif t == 'stripes':
+            for z in it[2]: a.add(loft([tring_at(cfg, (z-.016)*kz, .006), tring_at(cfg, (z+.016)*kz, .006)], False, False), m)
+        elif t == 'collar': collar(a, cfg, 1.49*kz, 1.55*kz, it[2] if len(it) > 2 else .018, m)
+        elif t == 'whitecollar':
+            collar(a, cfg, 1.5*kz, 1.535*kz, .016, m); bv = body_bvh(a)
+            for s_ in (-1, 1): cband(a, bv, O, [(s_*.004, 1.51*kz), (s_*.085, 1.5*kz)], [(s_*.03, 1.43*kz), (s_*.08, 1.46*kz)], m, .007)
+        elif t == 'scarf':
+            collar(a, cfg, 1.475*kz, 1.56*kz, .034, m)
+            cord(a, [(.035, 1.48*kz), (.062, 1.36*kz), (.055, 1.17*kz)], [.022]*0 or .02, m, .03)
+        elif t == 'bow':
+            bv = body_bvh(a)
+            for s_ in (-1, 1): cband(a, bv, O, [(s_*.006, 1.475*kz), (s_*.052, 1.5*kz)], [(s_*.006, 1.455*kz), (s_*.052, 1.432*kz)], m, .02)
+            cband(a, bv, O, [(-.011, 1.478*kz), (.011, 1.478*kz)], [(-.011, 1.45*kz), (.011, 1.45*kz)], dk, .024)
+        elif t == 'suspenders':
+            bv = body_bvh(a)
+            for s_ in (-1, 1): cband(a, bv, O, [(s_*.095, 1.49*kz), (s_*.082, 1.25*kz), (s_*.075, .97*kz)], [(s_*.122, 1.48*kz), (s_*.108, 1.25*kz), (s_*.1, .97*kz)], m, .007)
+            buttons(a, body_bvh(a), [(s_*.087, .985*kz) for s_ in (-1, 1)], a.m('brass', '#b08d3c', .1), r=.012, off=.006)
+        elif t == 'apron':
+            az = zk(1.0, .85, .66, .5)
+            if fem: gs_ = [at_z(zs, gs, z)*1.14+.012 for z in az]
+            else: gs_ = [.03, .036, .05, .066]
+            garment(a, cfg, az, gs_, m, lambda z: .135, front=True)
+            garment(a, cfg, zk(1.32, 1.16, 1.0), [.012, .014, .024], m, lambda z: .09, front=True)
+            for s_ in (-1, 1): cord(a, [(s_*.082, 1.315*kz), (s_*.07, 1.42*kz), (s_*.05, 1.49*kz)], .006, m)
+            apron_trim(a, col, kz, .5)
+        elif t == 'buttons': buttons(a, body_bvh(a), [(it[2], z*kz) for z in it[3]], m, r=.0095, off=.0065)
+        elif t == 'toggles':
+            bv = body_bvh(a)
+            for z in (1.38, 1.24, 1.1, .96): cband(a, bv, O, [(-.035, (z+.011)*kz), (.035, (z+.011)*kz)], [(-.035, (z-.011)*kz), (.035, (z-.011)*kz)], m, .0075)
+        elif t == 'pockets': patch_pocket(a, cfg, m, dk, .065, .15, it[2]*kz, (it[2]+.085)*kz)
+        elif t == 'belt': a.add(loft([tring_at(cfg, .935*kz, .04), tring_at(cfg, .985*kz, .038)], False, False), m)
+        elif t == 'rope':
+            a.add(loft([tring_at(cfg, .93*kz, .04), tring_at(cfg, .962*kz, .04)], False, False), m)
+            for s_ in (-1, 1): cord(a, [(s_*.04, .93*kz), (s_*.062, .74*kz), (s_*.05, .56*kz)], .009, m, .012)
+        elif t == 'necklace':
+            for s_ in (-1, 1): cord(a, [(s_*.062, 1.5*kz), (s_*.036, 1.43*kz), (0, 1.395*kz)], .0036, m)
+            buttons(a, body_bvh(a), [(0, 1.38*kz)], m, r=.018, off=.012)
+        elif t == 'shawl': skirtl(a, cfg, zk(1.52, 1.47, 1.38, 1.22), [.024, .036, .04, .038], m, fold=.2, cut=lambda c: c.y < -.06 and abs(c.x) < .035)
+        elif t == 'patch':
+            bv = body_bvh(a); x, z = it[2], it[3]*kz
+            cband(a, bv, O, [(x-.035, z+.034), (x+.032, z+.04)], [(x-.032, z-.036), (x+.036, z-.03)], m, .0075)
+        elif t == 'strap':
+            cord(a, [(-.14, 1.46*kz), (-.04, 1.3*kz), (.07, 1.13*kz), (.17, .99*kz)], .014, m, .02)
+            a.add(box(.1, .08, .15, (.235*cfg.get('k', 1.), -.05, .87*kz)), m); a.add(box(.104, .084, .045, (.235*cfg.get('k', 1.), -.05, .93*kz)), dk)
+
+def folk(skin, head_st, body):
+    body = dict(body); body['skin'] = skin; return (skin, head_st, body)
+M_ = {'nl': 1.0}
+TOWNSFOLK = {
+ # ---- men
+ 'vill_motel': folk('#c2a48c', {'hair_style': 'fringe', 'hair': '#6a5848', 'beard': 'pencil', 'beard_c': '#3a2a20', 'eshape': 'narrow', 'iris': '#8a9298', 'hw': .88, 'fl': 1.14, 'jw': .84, 'cr': 1.06,
+   'hollow': 1.0, 'cheek': 1.0, 'nl': 1.18, 'np': .027, 'nw': .011, 'bt': .0038, 'bang': .22, 'lu': .0026, 'll': .0034, 'smile': -.002, 'age': .65},
+   {'cloth': '#c8bfa6', 'k': .9, 'kz': 1.05, 'shw': .9, 'trousers': '#2a2422', 'wear': [('shirt', '#d6cdb4', '#5a1e22'), ('vest', '#2c4034'), ('pockets', '#24342a', 1.06)]}),
+ 'vill_redhead': folk('#d2aa8c', {'hair_style': 'curly', 'hair': '#a8481c', 'eshape': 'wide', 'iris': '#4a8a4a', 'freckles': 1, 'hw': 1.02, 'fl': .93, 'jw': 1.02, 'nl': .86, 'np': .017, 'nup': 1.,
+   'nw': .015, 'age': .1, 'bt': .0042, 'barc': .4, 'ear': 1.15, 'eo': .008},
+   {'cloth': '#3f6048', 'k': 1.0, 'kz': .99, 'shw': 1.06, 'trousers': '#4a3c2c', 'wear': [('stripes', '#b8a878', [1.14, 1.24, 1.34]), ('collar', '#2e4636', .024)]}),
+ 'vill_patch': folk('#b08e74', {'hair_style': 'long', 'hair': '#17120e', 'beard': 'chinstrap', 'beard_c': '#201812', 'stubble': .8, 'eyepatch': -1, 'scar': 1, 'eshape': 'narrow', 'iris': '#c08a28',
+   'hw': 1.1, 'fl': 1.05, 'jw': 1.22, 'jc': 1.3, 'chin': .5, 'nl': 1.1, 'hump': .006, 'bt': .0072, 'bang': -.25, 'age': .5},
+   {'cloth': '#4a3424', 'k': 1.13, 'kz': 1.04, 'shw': 1.14, 'chest': .06, 'trousers': '#1e1c1c', 'wear': [('shirt', '#8a7a68'), ('coat', '#3a281c', .8, .075), ('belt', '#171210'), ('buttons', '#a89058', -.085, [1.1, 1.0])]}),
+ 'vill_oldbench': folk('#c4ac98', {'hat': 'bowler', 'hat_col': '#4a3c30', 'band': '#1e1814', 'hair_style': 'fringe', 'hair': '#d8d4cc', 'beard': 'chops', 'beard_c': '#e2ded6', 'brow_c': '#d0ccc2',
+   'glasses': 'round', 'frame_c': '#8a6a2a', 'eshape': 'droop', 'iris': '#7aa0c0', 'hw': .98, 'fl': .98, 'nl': 1.14, 'np': .028, 'nw': .018, 'ear': 1.3, 'eo': .008, 'age': 1., 'bt': .0062, 'barc': .35, 'smile': .002, 'mole': 1},
+   {'cloth': '#7a6446', 'k': .95, 'kz': .94, 'shw': .93, 'hunch': 1., 'trousers': '#3a3026', 'wear': [('shirt', '#cfc6b0'), ('coat', '#7a6446', .6, .06), ('scarf', '#8a3a2a'), ('patch', '#5a4630', .1, 1.0)]}),
+ 'vill_well': folk('#a89c86', {'hat': 'beanie', 'hat_col': '#7a2e24', 'band': '#561e18', 'beard': 'full', 'beard_c': '#161210', 'hair': '#181310', 'blen': .035, 'eshape': 'almond', 'iris': '#2a1608',
+   'eh': .012, 'hw': .96, 'fl': 1.04, 'nl': 1.2, 'np': .024, 'nw': .011, 'gills': 1, 'age': .45, 'bt': .0075, 'bang': .1},
+   {'cloth': '#262a34', 'k': 1.0, 'kz': 1.02, 'trousers': '#201e22', 'wear': [('coat', '#262a34', .55, 0.), ('scarf', '#8a8470'), ('toggles', '#8a6a40'), ('pockets', '#1c2028', .74)]}),
+ 'vill_oil': folk('#c89a7c', {'hat': 'souwester', 'hat_col': '#c89a1e', 'band': '#8a6a14', 'hair': '#b05a1e', 'beard': 'walrus', 'beard_c': '#bc6420', 'eshape': 'round', 'iris': '#1e72b8',
+   'hw': 1.06, 'jw': 1.14, 'fl': .98, 'nl': .98, 'np': .025, 'nw': .02, 'blush': .2, 'age': .55, 'bt': .0058, 'stubble': .6},
+   {'cloth': '#c89a1e', 'k': 1.08, 'kz': .99, 'shw': 1.1, 'trousers': '#4a4a30', 'wear': [('coat', '#c89a1e', .5, 0.), ('toggles', '#2a2620'), ('collar', '#a87e14', .036), ('pockets', '#b0861a', .76)]}),
+ 'vill_young': folk('#d4b092', {'hair_style': 'side', 'part': -.7, 'hair': '#d2aa52', 'tousle': .5, 'eshape': 'almond', 'iris': '#58a8c8', 'hw': .94, 'fl': .94, 'jw': .94, 'chin': .25, 'nl': .94, 'np': .018,
+   'nw': .011, 'age': 0., 'bt': .0036, 'brow_c': '#a8823a', 'smile': .003},
+   {'cloth': '#34587a', 'k': .9, 'kz': 1.0, 'shw': .98, 'trousers': '#5a4a34', 'wear': [('collar', '#26425c', .022), ('suspenders', '#7a4a24'), ('stripes', '#d8d0bc', [1.3])]}),
+ 'vill_bald': folk('#c89880', {'hair_style': 'none', 'hair': '#8a8680', 'beard': 'chinstrap', 'beard_c': '#9a958c', 'brow_c': '#8a857c', 'eshape': 'droop', 'iris': '#8a6a2c', 'hw': 1.14, 'fl': .9, 'jw': 1.24,
+   'fat': 1., 'cr': .98, 'cheek': 0., 'nl': .9, 'np': .022, 'nw': .021, 'ear': 1.25, 'eo': .014, 'age': .55, 'bt': .0048, 'lu': .0045, 'll': .007},
+   {'cloth': '#8a7a62', 'k': 1.17, 'kd': 1.08, 'fat': .85, 'kz': .97, 'trousers': '#3a3228', 'wear': [('vest', '#6a2e28'), ('belt', '#2a1e14')]}),
+ 'vill_cook': folk('#d0a488', {'hat': 'straw', 'hat_col': '#c4a458', 'band': '#7a2a24', 'hair': '#1c1410', 'beard': 'handlebar', 'beard_c': '#18100c', 'eshape': 'round', 'iris': '#3a1e0c', 'hw': 1.1, 'fl': .91,
+   'jw': 1.16, 'fat': .8, 'cheek': .1, 'nl': .88, 'np': .02, 'nw': .019, 'nup': 1., 'blush': .3, 'age': .4, 'bt': .0058, 'barc': .45, 'smile': .004},
+   {'cloth': '#b8c0c4', 'k': 1.12, 'fat': .7, 'kz': .98, 'trousers': '#34383c', 'wear': [('stripes', '#4a6a8a', [1.08, 1.18, 1.28, 1.38]), ('apron', '#e4dcc8'), ('collar', '#9aa4ac', .016)]}),
+ 'vill_suit': folk('#c0ac9c', {'hat': 'bowler', 'hat_col': '#16161a', 'band': '#3a3a44', 'hair_style': 'slick', 'hair': '#22181a', 'beard': 'pencil', 'beard_c': '#1a1214', 'eshape': 'narrow', 'iris': '#4a8a60',
+   'hw': .9, 'fl': 1.1, 'jw': .9, 'chin': .35, 'cheek': 1.0, 'hollow': .6, 'nl': 1.16, 'np': .025, 'nw': .01, 'age': .35, 'bt': .0034, 'barc': .45},
+   {'cloth': '#2c2e38', 'k': .92, 'kz': 1.06, 'shw': .98, 'trousers': '#22222a', 'wear': [('shirt', '#e6e2d6', '#5a2452'), ('coat', '#2c2e38', .68, .07), ('whitecollar', '#e6e2d6'), ('buttons', '#8a8a90', .06, [1.08, .98])]}),
+ 'vill_passer': folk('#b89c84', {'hair_style': 'tousled', 'tousle': 1., 'hair': '#4a2e1a', 'beard': 'goatee', 'beard_c': '#54341c', 'eshape': 'almond', 'iris': '#6a7a30', 'hw': 1.0, 'fl': 1.02, 'jw': 1.0,
+   'chin': .15, 'nl': 1.04, 'np': .023, 'hump': .003, 'age': .3, 'bt': .005, 'bang': .15, 'stubble': .35},
+   {'cloth': '#5a5e34', 'k': .98, 'kz': 1.01, 'trousers': '#33302a', 'wear': [('shirt', '#b8ae94'), ('coat', '#5a5e34', .58, .055), ('scarf', '#b03a28'), ('strap', '#5a3a20')]}),
+ 'vill_loader': folk('#a87c62', {'hair_style': 'none', 'hair': '#2a1c14', 'beard': 'chevron', 'beard_c': '#241810', 'brow_c': '#241810', 'stubble': .7, 'eshape': 'hooded', 'iris': '#54607a', 'mole': 1, 'hw': 1.05,
+   'fl': 1.0, 'jw': 1.28, 'jc': 1.4, 'chin': .6, 'cr': .94, 'nl': .96, 'np': .021, 'nw': .02, 'ear': 1.1, 'age': .35, 'bt': .0075, 'bang': -.1},
+   {'cloth': '#7a7e80', 'k': 1.14, 'kz': 1.03, 'shw': 1.24, 'chest': .1, 'hipw': .94, 'trousers': '#3a4250', 'wear': [('suspenders', '#4a2a16'), ('patch', '#5c6062', -.09, 1.18), ('belt', '#2a1c12')]}),
+ 'vill_sexton': folk('#b4a894', {'hair_style': 'long', 'hair': '#b8b4ac', 'recede': .8, 'beard': 'full', 'blen': .1, 'mus': 'walrus', 'beard_c': '#c4c0b8', 'brow_c': '#aaa69e', 'eshape': 'hooded', 'iris': '#a8b0a8',
+   'eyes': 'sunken', 'socket': 1.4, 'hw': .9, 'fl': 1.1, 'jw': .86, 'hollow': 1.3, 'cheek': 1.2, 'nl': 1.22, 'np': .028, 'hump': .005, 'age': 1., 'bt': .0068, 'bang': .3},
+   {'cloth': '#4c3c2e', 'k': .9, 'kz': .93, 'shw': .88, 'hunch': 1.3, 'trousers': '#2e261e', 'wear': [('coat', '#4c3c2e', .3, 0.), ('rope', '#a08c5c'), ('collar', '#382c22', .03), ('patch', '#6a5a40', .1, 1.2)]}),
+ # ---- women
+ 'wom_merch': folk('#d4a68a', {'hair_style': 'bun', 'hair': '#9a3c1c', 'eshape': 'wide', 'iris': '#7a5a1c', 'hw': 1.08, 'fl': .93, 'jw': 1.1, 'fat': .75, 'cheek': .2, 'nl': .86, 'np': .017, 'nw': .015, 'blush': .35,
+   'age': .45, 'bt': .0036, 'barc': .45, 'lip_c': '#a84a44', 'lu': .005, 'll': .0068, 'smile': .003, 'earring': 1},
+   {'sex': 'f', 'cloth': '#4a6a44', 'skirt': '#36503a', 'k': 1.06, 'kd': 1.06, 'fat': .8, 'kz': .97, 'chest': .14, 'hipw': 1.12, 'skirtw': 1.08, 'wear': [('apron', '#d8ccae'), ('stripes', '#c8b88c', [1.4])]}),
+ 'wom_young': folk('#d8b49a', {'hair_style': 'wavy', 'hair': '#140e10', 'eshape': 'almond', 'iris': '#2a7a70', 'eh': .012, 'ew': .023, 'hw': .92, 'fl': .93, 'jw': .84, 'chin': .15, 'cheek': .8, 'nl': .86, 'np': .015,
+   'nw': .01, 'age': 0., 'bt': .0032, 'barc': .5, 'lip_c': '#9a3436', 'lu': .005, 'll': .0064},
+   {'sex': 'f', 'cloth': '#7a2630', 'skirt': '#5c1c26', 'sash': '#2a1014', 'k': .86, 'kz': 1.02, 'shw': .96, 'hipw': 1.02, 'wear': [('necklace', '#d6ac48'), ('collar', '#4a141c', .012)]}),
+ 'wom_teacher': folk('#c8a48c', {'hair_style': 'tightbun', 'hair': '#5c3a22', 'glasses': 'square', 'frame_c': '#2a1a14', 'eshape': 'narrow', 'iris': '#5a4a8a', 'hw': .9, 'fl': 1.08, 'jw': .86, 'chin': .35, 'cheek': 1.0,
+   'nl': 1.08, 'np': .022, 'nw': .01, 'age': .3, 'bt': .0034, 'barc': .15, 'bang': .12, 'lip_c': '#8a4a48', 'lu': .003, 'll': .0042},
+   {'sex': 'f', 'cloth': '#24304c', 'skirt': '#1c2640', 'k': .87, 'kz': 1.04, 'shw': .92, 'skirtw': .78, 'pleat': .1, 'wear': [('whitecollar', '#e4e0d4'), ('buttons', '#d8d0bc', 0., [1.38, 1.3, 1.22, 1.14])]}),
+ 'wom_granny': folk('#c4ac9c', {'hair_style': 'tightbun', 'hair': '#e4e0da', 'brow_c': '#bcb8b0', 'eshape': 'hooded', 'iris': '#6a4a2c', 'hw': 1.02, 'fl': .9, 'jw': .96, 'hollow': .5, 'nl': 1.05, 'np': .021, 'nw': .016,
+   'age': 1., 'mole': -1, 'bt': .003, 'lu': .0022, 'll': .003, 'smile': .001, 'ear': 1.1},
+   {'sex': 'f', 'cloth': '#6a4a30', 'skirt': '#4c3424', 'k': .92, 'kz': .91, 'shw': .9, 'hunch': 1.5, 'hipw': 1.08, 'wear': [('shawl', '#9a948a'), ('necklace', '#8a6a3a')]}),
+ 'wom_mother': folk('#cea084', {'hair_style': 'ponytail', 'hair': '#7a3018', 'ribbon': '#d0a030', 'eshape': 'round', 'iris': '#3a5430', 'hw': .98, 'fl': .98, 'jw': .94, 'cheek': .5, 'nl': .94, 'np': .019, 'age': .2,
+   'bt': .0038, 'barc': .35, 'freckles': 1, 'earring': 1, 'lip_c': '#a4564c'},
+   {'sex': 'f', 'cloth': '#3c6a8a', 'skirt': '#2e5470', 'k': .93, 'kz': 1.0, 'chest': .08, 'hipw': 1.08, 'wear': [('apron', '#e8dec6'), ('whitecollar', '#e8dec6')]}),
+ 'wom_widow': folk('#c4b4ac', {'hat': 'sunhat', 'hat_col': '#121014', 'band': '#3a2a3e', 'hair_style': 'long', 'hair': '#2a2226', 'eshape': 'droop', 'iris': '#9aa4ac', 'hw': .9, 'fl': 1.06, 'jw': .84, 'hollow': 1.0,
+   'cheek': 1.1, 'nl': 1.06, 'np': .021, 'nw': .01, 'age': .5, 'bt': .0028, 'bang': .35, 'lip_c': '#7a4a52'},
+   {'sex': 'f', 'cloth': '#18141a', 'skirt': '#121014', 'k': .84, 'kz': 1.03, 'shw': .9, 'skirtw': .9, 'hem': .05, 'wear': [('shawl', '#2c2432'), ('necklace', '#b8bcc4')]}),
+ # ---- children
+ 'kid_curly': folk('#d6ac90', {'hair_style': 'curly', 'hair': '#c0621c', 'eshape': 'round', 'iris': '#6a8a2a', 'eh': .013, 'ew': .024, 'es': .039, 'hw': 1.04, 'fl': .8, 'cr': 1.06, 'jw': .86, 'nl': .66, 'np': .011,
+   'nw': .011, 'nup': 1., 'mw': .016, 'age': 0., 'freckles': 1, 'ear': 1.25, 'eo': .012, 'bt': .0034, 'smile': .004},
+   {'cloth': '#c0a468', 'k': .72, 'kz': .64, 'trousers': '#4a3a5a', 'wear': [('suspenders', '#7a3a24'), ('stripes', '#8a5a3a', [1.22]), ('patch', '#8a7444', .08, 1.06)]}),
+ 'kid_pale': folk('#d8c0b4', {'hair_style': 'long', 'hair': '#0e0a0c', 'eshape': 'wide', 'iris': '#8a9aa8', 'eh': .0135, 'ew': .0245, 'es': .04, 'hw': .96, 'fl': .78, 'jw': .8, 'nl': .66, 'np': .01, 'nw': .01, 'nup': 1.,
+   'mw': .014, 'age': 0., 'bt': .0026, 'barc': .2, 'lu': .0036, 'll': .0046},
+   {'sex': 'f', 'cloth': '#787c80', 'skirt': '#585c64', 'k': .7, 'kz': .62, 'hem': .3, 'wear': [('whitecollar', '#e8e6e0'), ('bow', '#7a1e2a')]}),
+}
+def town_asset(name):
+    def fn(a): person(a, TOWNSFOLK[name][2])
+    return fn
+def rig_row(name):
+    """parameters the game's rig needs for this person (HUMS in src/3-game.js)"""
+    skin, st, B_ = TOWNSFOLK[name]; r = {'skin': skin, 'sl': B_['cloth'], 'k': B_.get('k', 1.), 'kz': B_.get('kz', 1.)}
+    for it in B_.get('wear', []):
+        if it[0] == 'coat': r['sl'] = it[1]
+    if B_.get('shw', 1.) != 1.: r['shw'] = B_['shw']
+    if B_.get('sex') == 'f': r['f'] = 1; r['st'] = '#2a2422'
+    else: r['tr'] = B_.get('trousers', '#33302c')
+    if name.startswith('vill'): r['w'] = 'wpn_club'
+    return r
+for _n, (_sk, _st, _b) in TOWNSFOLK.items():
+    HEADS[_n] = (_sk, _b.get('kz', 1.), _st)
+    for _p in ('head', 'jaw', 'lids'):
+        BUILDERS[_n+'_'+_p] = (head_asset(_n, _p), {'ao': .8 if _p == 'head' else 0.})
+    BUILDERS[_n] = (town_asset(_n), {})
 PEOPLE = list(HEADS) + [n+'_'+p for n in HEADS for p in ('head', 'jaw', 'lids')]
 PEOPLE += ['arm_up', 'arm_lo', 'robe_up', 'robe_lo', 'hand_R', 'hand_L', 'fing_R', 'fing_L', 'fist_R', 'fist_L', 'leg_up', 'leg_lo', 'foot', 'shoe', 'stock_lo', 'wpn_crowbar', 'wpn_club', 'wpn_torch', 'flame']
 TOWNPROPS = ['stall', 'schooner']
@@ -2565,6 +3013,9 @@ CTHULHU = ['cth_torso', 'cth_head', 'cth_eye', 'cth_tent', 'cth_uarm', 'cth_farm
 
 # faces (head, jaw, eyelids) keep their exact plates: subdividing them swallows the eyes and opens a seam at the jaw; engine smooth normals round them
 SUBD = set(n for n in NATURE + PEOPLE + CTHULHU if not n.endswith(('_head', '_jaw', '_lids')))
+# people get a second subdivision level (many small polygons, no visible facets); heads are tessellated without shrinking
+SUBD2 = set(n for n in PEOPLE if n in SUBD and not n.startswith('wpn_') and n not in ('flame', 'foot', 'shoe'))
+ROUND = set()   # heads are tessellated inside head(), before the face details are laid on
 ALL = [('nature.json', NATURE), ('props.json', PROPS+TOWNPROPS), ('buildings.json', BUILDINGS), ('people.json', PEOPLE), ('cthulhu.json', CTHULHU)]
 def build_all():
     out = {}

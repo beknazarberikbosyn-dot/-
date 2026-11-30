@@ -71,7 +71,7 @@ class Geo{
     const P=M.pos,N=M.sn,ix=M.idx,ao=M.ao,tc=M.tc,nt=ix.length/3,sw=opt.sway||0,ht=M.h||1;const fdm=(M.names||[]).map(nm=>nm.startsWith('fd_'));this.grow(nt*39);
     const wp=new Float32Array(P.length),wn=new Float32Array(N.length);for(let i=0;i<P.length;i+=3){const p=mP(m,[P[i],P[i+1],P[i+2]]),n=vNorm(mD(m,[N[i],N[i+1],N[i+2]]));wp[i]=p[0];wp[i+1]=p[1];wp[i+2]=p[2];wn[i]=n[0];wn[i+1]=n[1];wn[i+2]=n[2];}
     const det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]),flip=det<0;
-    for(let t=0;t<nt;t++){let a=ix[t*3],b=ix[t*3+1],c=ix[t*3+2];if(flip){const q=b;b=c;c=q;}const col=pal[tc[t]],k=1+(rnd()-.5)*2*(opt.j!=null?opt.j:.04);
+    for(let t=0;t<nt;t++){let a=ix[t*3],b=ix[t*3+1],c=ix[t*3+2];if(flip){const q=b;b=c;c=q;}const col=pal[tc[t]],k=1+(rnd()-.5)*2*(opt.j||0);
       const A=[wp[a*3],wp[a*3+1],wp[a*3+2]],B=[wp[b*3],wp[b*3+1],wp[b*3+2]],C=[wp[c*3],wp[c*3+1],wp[c*3+2]];let n=vCross(vSub(B,A),vSub(C,A));const l=vLen(n);if(l<1e-12)continue;n=vSc(n,1/l);
       const nf=fdm[tc[t]];   // 'fd_' face details: no outline shell, so eyes and lips are not ringed in black
       for(const v of[a,b,c]){const o=nf?1:ao[v]/255*.62+.38,cc=[col[0]*k*o,col[1]*k*o,col[2]*k*o,sw?sw*clamp(P[v*3+1]/ht,0,1):col[3]];this.vert([wp[v*3],wp[v*3+1],wp[v*3+2]],n,cc,nf?[0,0,0]:[wn[v*3],wn[v*3+1],wn[v*3+2]]);}}
@@ -87,7 +87,9 @@ function getModel(name){if(MODEL_CACHE[name]!==undefined)return MODEL_CACHE[name
   let hy=0;for(let i=1;i<pos.length;i+=3)hy=max(hy,pos[i]);
   return MODEL_CACHE[name]={pos,idx,tc,ao,sn,pal:D.pal,names:D.n||[],h:hy};}
 const hasModel=n=>!!getModel(n);
-function modelMesh(name,opt){const g=new Geo(0);if(!g.model(name,opt||{}))return null;return mesh(g);}
+// people and creatures are organic: normals blend across much sharper turns than on buildings, so no facets show
+const SOFT=/^(hero|vill|cult|wom|kid|doc|paul|matt|arm|leg|robe|hand|fing|fist|foot|shoe|stock|imp|cth)_?/;
+function modelMesh(name,opt){const g=new Geo(0);if(SOFT.test(name))g.cs=.2;if(!g.model(name,opt||{}))return null;return mesh(g);}
 
 // --- WebGL
 const cv=$('gl');const gl=cv.getContext('webgl',{antialias:true,alpha:false,preserveDrawingBuffer:false});
@@ -95,12 +97,23 @@ if(!gl){$('err').style.display='flex';throw new Error('no webgl');}
 const NL=12;
 const WAVE=`float wv(vec2 p,float t,float a){return a*(sin(p.x*.11+t*.8)*.55+sin(p.y*.19-t*1.15+p.x*.06)*.38+sin((p.x+p.y)*.33+t*1.9)*.16+sin((p.x*.7-p.y)*.61-t*2.7)*.09*(.3+uWave));}
 float wh(vec2 p){float t=uTime,a=(.1+uWave*1.1)*mix(.35,1.,smoothstep(48.,62.,p.y));float h=wv(p,t,a);float d=distance(p,uRip.xy);h+=uRip.z*sin(d*.21-t*2.6)*exp(-d*.018)*smoothstep(uRip.w*30.+20.,uRip.w*30.,d);return h;}`;
+// GPU skinning (variant SKIN of the vertex shaders): 3 bones per vertex, each bone = 3 rows of a 3x4 matrix in uB
+const SKG=`#ifdef SKIN
+attribute vec3 aBi,aBw;uniform vec4 uB[72];
+vec4 skr(float r){return uB[int(aBi.x*3.+r+.5)]*aBw.x+uB[int(aBi.y*3.+r+.5)]*aBw.y+uB[int(aBi.z*3.+r+.5)]*aBw.z;}
+#endif`;
 const VS=`attribute vec3 aP,aN,aO;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uOut,uTime,uMat,uWave;uniform vec2 uWind;uniform vec4 uRip;varying vec3 vW,vN;varying vec4 vC;
 ${WAVE}
-void main(){vec4 w=uM*vec4(aP,1.);vec3 n=mat3(uM)*aN;vec4 c=aC;
+${SKG}
+void main(){vec3 p=aP,nl=aN,ol=aO;
+#ifdef SKIN
+ vec4 r0=skr(0.),r1=skr(1.),r2=skr(2.),h=vec4(aP,1.);p=vec3(dot(r0,h),dot(r1,h),dot(r2,h));
+ nl=vec3(dot(r0.xyz,aN),dot(r1.xyz,aN),dot(r2.xyz,aN));ol=vec3(dot(r0.xyz,aO),dot(r1.xyz,aO),dot(r2.xyz,aO));
+#endif
+ vec4 w=uM*vec4(p,1.);vec3 n=mat3(uM)*nl;vec4 c=aC;
  if(uMat>1.5&&uMat<2.5){float h=wh(w.xz);w.y+=h;n=normalize(vec3(h-wh(w.xz+vec2(.6,0.)),.6,h-wh(w.xz+vec2(0.,.6))));c.a=h;}
  if(uMat>2.5&&uMat<3.5){float k=c.a;float ph=dot(w.xz,vec2(.31,.23));w.xz+=uWind*(sin(uTime*2.1+ph)*.45+.55+sin(uTime*5.3+ph*2.)*.15)*k*.35;c.a=0.;}
- vec3 o=mat3(uM)*aO;w.xyz+=normalize(o+vec3(1e-5))*uOut;vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
+ vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
 const FS=`precision highp float;varying vec3 vW,vN;varying vec4 vC;uniform sampler2D uNz;
 uniform vec3 uFog,uAmb,uSunD,uSunC,uFocus,uCam;uniform float uFogD,uOut,uHatch,uAlpha,uFogMin,uMat,uTime,uFlash,uWet,uFogH;uniform vec4 uL[${NL}];uniform vec3 uLC[${NL}];
 void main(){vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW);
@@ -119,7 +132,6 @@ void main(){vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW
   for(int i=0;i<${NL};i++){vec3 d=uL[i].xyz-vW;float ds=length(d);float a=max(0.,1.-ds/uL[i].w);a*=a;vec3 L=d/max(ds,.001);l+=uLC[i]*a*(.45+.55*max(dot(n,L),0.));
    if(spec>0.)sp+=uLC[i]*a*pow(max(dot(reflect(-L,n),V),0.),18.)*spec;}
   l+=uFlash*vec3(.75,.85,1.)*(.35+.65*max(n.y,0.)+.5*pow(1.-max(dot(n,V),0.),2.));sp+=uFlash*spec*vec3(.8,.9,1.)*pow(max(dot(reflect(vec3(0.,-1.,0.),n),V),0.),10.)*1.5;
-  float ll=max(dot(l,vec3(.33)),.001);l*=mix(1.,(floor(ll*6.+.5)/6.)/ll,.15);
   col=base*l+sp;float lum=dot(col,vec3(.3,.6,.1));
   float h=step(.55,fract((gl_FragCoord.x+gl_FragCoord.y)/7.));float h2=step(.6,fract((gl_FragCoord.x-gl_FragCoord.y)/9.));
   col*=1.-uHatch*(1.-em)*(.34*h*(1.-smoothstep(.05,.2,lum))+.3*h2*(1.-smoothstep(.02,.09,lum)));
@@ -129,7 +141,12 @@ void main(){vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW
 // depth pass: distance from camera packed into 2 bytes
 const DVS=`attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uMat,uTime,uWave;uniform vec4 uRip;varying vec3 vW;
 ${WAVE}
-void main(){vec4 w=uM*vec4(aP,1.);if(uMat>1.5&&uMat<2.5)w.y+=wh(w.xz);vW=w.xyz;gl_Position=uVP*w;}`;
+${SKG}
+void main(){vec3 p=aP;
+#ifdef SKIN
+ vec4 h=vec4(aP,1.);p=vec3(dot(skr(0.),h),dot(skr(1.),h),dot(skr(2.),h));
+#endif
+ vec4 w=uM*vec4(p,1.);if(uMat>1.5&&uMat<2.5)w.y+=wh(w.xz);vW=w.xyz;gl_Position=uVP*w;}`;
 const DFS=`precision highp float;varying vec3 vW;uniform vec3 uCam;void main(){float d=clamp(distance(vW,uCam)/320.,0.,1.)*65535.;float hi=floor(d/256.);gl_FragColor=vec4(hi/255.,(d-hi*256.)/255.,0.,1.);}`;
 // volumetric mist: ray-march a ground-hugging slab of world-anchored noise, lit by the lanterns
 const QVS=`attribute vec2 aQ;varying vec2 vUV;void main(){vUV=aQ*.5+.5;gl_Position=vec4(aQ,0.,1.);}`;
@@ -160,7 +177,7 @@ function sh(t,s){const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShade
 function program(vs,fs){const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,vs));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
   const U={},A={};const nu=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<nu;i++){const n=gl.getActiveUniform(p,i).name.replace(/\[0\]$/,'');U[n]=gl.getUniformLocation(p,n);}
   const na=gl.getProgramParameter(p,gl.ACTIVE_ATTRIBUTES);for(let i=0;i<na;i++){const n=gl.getActiveAttrib(p,i).name;A[n]=gl.getAttribLocation(p,n);}return{p,U,A};}
-const PM=program(VS,FS),PD=program(DVS,DFS),PMI=program(QVS,MFS),PP=program(PVS,PFS);
+const PM=program(VS,FS),PD=program(DVS,DFS),PMS=program('#define SKIN\n'+VS,FS),PDS=program('#define SKIN\n'+DVS,DFS),PMI=program(QVS,MFS),PP=program(PVS,PFS);
 // tileable noise texture: R/G/B = fbm at three scales, A = cellular (scales / cobbles)
 const NZ=(()=>{const S=256,d=new Uint8Array(S*S*4);let s2=7;const r=()=>{s2=(s2*16807)%2147483647;return(s2-1)/2147483646;};
   const lat=P=>{const L=new Float32Array(P*P);for(let i=0;i<L.length;i++)L[i]=r();return L;};
@@ -181,21 +198,22 @@ function depthFB(w,h){if(DF.w===w&&DF.h===h)return;DF.w=w;DF.h=h;if(DF.fb){gl.de
   DF.ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
 // smooth shading: corners that share a position average their face normals, unless the faces meet at a hard edge (> ~48°),
 // so rounded shapes read as smooth surfaces while box corners, roof ridges and walls keep their crisp edges
-function smoothNormals(v,n){const nv=n/13,qx=new Int32Array(nv),qy=new Int32Array(nv),qz=new Int32Array(nv),G=new Map(),cs=.67;
+function smoothNormals(v,n,cs=.67){const nv=n/13,qx=new Int32Array(nv),qy=new Int32Array(nv),qz=new Int32Array(nv),G=new Map();
   for(let i=0;i<nv;i++){const o=i*13;qx[i]=Math.round(v[o]*500);qy[i]=Math.round(v[o+1]*500);qz[i]=Math.round(v[o+2]*500);const h=(qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)|0;let a=G.get(h);if(!a)G.set(h,a=[]);a.push(i);}
   const out=new Float32Array(nv*3);
   for(const a of G.values()){for(const i of a){const o=i*13;let sx=0,sy=0,sz=0;
       for(const j of a){if(qx[j]!==qx[i]||qy[j]!==qy[i]||qz[j]!==qz[i])continue;const p=j*13;if(v[o+3]*v[p+3]+v[o+4]*v[p+4]+v[o+5]*v[p+5]<cs)continue;sx+=v[p+3];sy+=v[p+4];sz+=v[p+5];}
       const l=Math.hypot(sx,sy,sz)||1;out[i*3]=sx/l;out[i*3+1]=sy/l;out[i*3+2]=sz/l;}}
   for(let i=0;i<nv;i++){const o=i*13;v[o+3]=out[i*3];v[o+4]=out[i*3+1];v[o+5]=out[i*3+2];}}
-function mesh(g,flat){if(!flat&&g.n)smoothNormals(g.v,g.n);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,g.v.subarray(0,g.n),gl.STATIC_DRAW);return{b,n:g.n/13};}
-const R={items:[],lights:[],fog:[.075,.15,.165],fogD:1/30,fogMin:0,fogH:.15,focus:[0,0,0],amb:[.36,.47,.5],sunC:[.34,.42,.46],scale:1,outline:true,hatch:true,vp:null,w:1,h:1,
+function mesh(g,flat){if(!flat&&g.n)smoothNormals(g.v,g.n,g.cs);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,g.v.subarray(0,g.n),gl.STATIC_DRAW);return{b,n:g.n/13};}
+const R={items:[],lights:[],fog:[.075,.15,.165],fogD:1/30,fogMin:0,fogH:.15,focus:[0,0,0],amb:[.36,.47,.5],sunC:[.34,.42,.46],scale:1,outline:false,hatch:false,vp:null,w:1,h:1,
   t:0,wind:[1,.35],wave:0,flash:0,wet:0,rip:[0,0,0,0],mist:{on:true,den:1,top:3.4,col:[.32,.44,.45],steps:10,maxD:90},eye:[0,0,0],uw:0};
 const I4=mT(0,0,0);
 // mat: 0 default, 1 ground, 2 water, 3 vegetation (sway), 5 creature skin
 function draw(m,mat,out=.035,alpha=1,mode=0){R.items.push({m,mat:mat||I4,out,alpha,mode});}
 function light(x,y,z,r,c){R.lights.push([x,y,z,r,c[0],c[1],c[2]]);}
 function bindMesh(m,A){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(A.aP,3,gl.FLOAT,false,52,0);if(A.aN!=null&&A.aN>=0)gl.vertexAttribPointer(A.aN,3,gl.FLOAT,false,52,12);if(A.aC!=null&&A.aC>=0)gl.vertexAttribPointer(A.aC,4,gl.FLOAT,false,52,24);if(A.aO!=null&&A.aO>=0)gl.vertexAttribPointer(A.aO,3,gl.FLOAT,false,52,40);}
+function bindSkin(m,P){gl.bindBuffer(gl.ARRAY_BUFFER,m.sk);gl.vertexAttribPointer(P.A.aBi,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(P.A.aBw,3,gl.FLOAT,false,24,12);gl.uniform4fv(P.U.uB,m.bones);}
 function useAttrs(A,list){for(let i=0;i<8;i++)gl.disableVertexAttribArray(i);for(const k of list)if(A[k]!=null&&A[k]>=0)gl.enableVertexAttribArray(A[k]);}
 function resize(){const w=floor(innerWidth*R.scale),h=floor(innerHeight*R.scale);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}R.w=w;R.h=h;const hc=$('hud2d');if(hc.width!==innerWidth||hc.height!==innerHeight){hc.width=innerWidth;hc.height=innerHeight;}}
 function setCommon(U){gl.uniformMatrix4fv(U.uVP,false,R.vp);if(U.uTime)gl.uniform1f(U.uTime,R.t);if(U.uWave)gl.uniform1f(U.uWave,R.wave);if(U.uRip)gl.uniform4fv(U.uRip,R.rip);if(U.uWind)gl.uniform2fv(U.uWind,R.wind);if(U.uCam)gl.uniform3fv(U.uCam,R.eye);}
@@ -208,18 +226,22 @@ function render(eye,tgt,fov,up){
   const mist=R.mist.on&&R.mist.den>0;
   // 1) depth pass for the mist
   if(mist){const dw=max(1,floor(R.w/2)),dh=max(1,floor(R.h/2));depthFB(dw,dh);if(DF.ok){gl.bindFramebuffer(gl.FRAMEBUFFER,DF.fb);gl.viewport(0,0,dw,dh);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.disable(gl.BLEND);gl.useProgram(PD.p);useAttrs(PD.A,['aP']);setCommon(PD.U);
-    for(const it of R.items)if(it.alpha>=1&&it.mode!==3&&!it.nodepth){bindMesh(it.m,PD.A);gl.uniformMatrix4fv(PD.U.uM,false,it.mat);gl.uniform1f(PD.U.uMat,it.mode);gl.drawArrays(gl.TRIANGLES,0,it.m.n);}
+    gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.disable(gl.BLEND);
+    for(const P of[PD,PDS]){const sk=P===PDS;gl.useProgram(P.p);useAttrs(P.A,sk?['aP','aBi','aBw']:['aP']);setCommon(P.U);
+      for(const it of R.items)if(!it.m.sk===!sk&&it.alpha>=1&&it.mode!==3&&!it.nodepth){if(sk)bindSkin(it.m,P);bindMesh(it.m,P.A);gl.uniformMatrix4fv(P.U.uM,false,it.mat);gl.uniform1f(P.U.uMat,it.mode);gl.drawArrays(gl.TRIANGLES,0,it.m.n);}}
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);}}
-  // 2) main pass
+  // 2) main pass: static meshes, then skinned ones
   gl.viewport(0,0,R.w,R.h);const fc=R.fog.map(c=>c*(1+R.flash*.8));gl.clearColor(fc[0],fc[1],fc[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);
-  gl.useProgram(PM.p);useAttrs(PM.A,['aP','aN','aC','aO']);const U=PM.U;setCommon(U);gl.uniform1i(U.uNz,0);
-  gl.uniform3fv(U.uFog,R.fog);gl.uniform3fv(U.uAmb,R.amb);gl.uniform3fv(U.uSunD,vNorm([-.4,.8,.45]));gl.uniform3fv(U.uSunC,R.sunC);
-  gl.uniform3fv(U.uFocus,R.focus);gl.uniform1f(U.uFogD,R.fogD);gl.uniform1f(U.uFogMin,R.fogMin);gl.uniform1f(U.uFogH,R.fogH);gl.uniform1f(U.uHatch,R.hatch?1:0);gl.uniform1f(U.uFlash,R.flash);gl.uniform1f(U.uWet,R.wet);
-  gl.uniform4fv(U.uL,L);gl.uniform3fv(U.uLC,LC);
-  gl.disable(gl.BLEND);gl.depthMask(true);gl.cullFace(gl.BACK);gl.uniform1f(U.uOut,0);gl.uniform1f(U.uAlpha,1);
-  for(const it of R.items)if(it.alpha>=1){if(it.mode===3)gl.disable(gl.CULL_FACE);bindMesh(it.m,PM.A);gl.uniformMatrix4fv(U.uM,false,it.mat);gl.uniform1f(U.uMat,it.mode);gl.drawArrays(gl.TRIANGLES,0,it.m.n);if(it.mode===3)gl.enable(gl.CULL_FACE);}
-  if(R.outline){gl.cullFace(gl.FRONT);for(const it of R.items)if(it.alpha>=1&&it.out>0){bindMesh(it.m,PM.A);gl.uniformMatrix4fv(U.uM,false,it.mat);gl.uniform1f(U.uMat,it.mode);gl.uniform1f(U.uOut,it.out);gl.drawArrays(gl.TRIANGLES,0,it.m.n);}gl.cullFace(gl.BACK);}
+  const scene=(P,list)=>{gl.useProgram(P.p);useAttrs(P.A,list);const U=P.U;setCommon(U);gl.uniform1i(U.uNz,0);
+    gl.uniform3fv(U.uFog,R.fog);gl.uniform3fv(U.uAmb,R.amb);gl.uniform3fv(U.uSunD,vNorm([-.4,.8,.45]));gl.uniform3fv(U.uSunC,R.sunC);
+    gl.uniform3fv(U.uFocus,R.focus);gl.uniform1f(U.uFogD,R.fogD);gl.uniform1f(U.uFogMin,R.fogMin);gl.uniform1f(U.uFogH,R.fogH);gl.uniform1f(U.uHatch,R.hatch?1:0);gl.uniform1f(U.uFlash,R.flash);gl.uniform1f(U.uWet,R.wet);
+    gl.uniform4fv(U.uL,L);gl.uniform3fv(U.uLC,LC);gl.uniform1f(U.uOut,0);gl.uniform1f(U.uAlpha,1);return U;};
+  gl.disable(gl.BLEND);gl.depthMask(true);
+  for(const P of[PMS,PM]){const sk=P===PMS,its=R.items.filter(it=>!it.m.sk===!sk&&it.alpha>=1);if(!its.length&&sk)continue;
+    const U=scene(P,sk?['aP','aN','aC','aO','aBi','aBw']:['aP','aN','aC','aO']),one=it=>{if(sk)bindSkin(it.m,P);bindMesh(it.m,P.A);gl.uniformMatrix4fv(U.uM,false,it.mat);gl.uniform1f(U.uMat,it.mode);gl.drawArrays(gl.TRIANGLES,0,it.m.n);};
+    gl.cullFace(gl.BACK);for(const it of its){if(it.mode===3)gl.disable(gl.CULL_FACE);one(it);if(it.mode===3)gl.enable(gl.CULL_FACE);}
+    if(R.outline){gl.cullFace(gl.FRONT);for(const it of its)if(it.out>0){gl.uniform1f(U.uOut,it.out);one(it);}gl.cullFace(gl.BACK);gl.uniform1f(U.uOut,0);}}
+  const U=PM.U;   // the static program is the last one bound: transparent items follow
   gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.uniform1f(U.uOut,0);
   for(const it of R.items)if(it.alpha<1){bindMesh(it.m,PM.A);gl.uniformMatrix4fv(U.uM,false,it.mat);gl.uniform1f(U.uMat,it.mode);gl.uniform1f(U.uAlpha,it.alpha);gl.drawArrays(gl.TRIANGLES,0,it.m.n);}
   gl.uniform1f(U.uAlpha,1);

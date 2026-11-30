@@ -11,42 +11,43 @@ Object.assign(VO,{doc:{pitch:92},wom:{pitch:168},kid:{pitch:232},sk:{pitch:96}})
 // --- people: women (long skirts, no separate legs), children (own small limbs), the doctor
 function gWoman(c){const g=gVillager(0);return g;}
 const CHF={
-  wom:[['wom_body_0','#5a4a5a'],['wom_body_1','#6a5a44'],['wom_body_2','#3a3a3e']].map(([b,c])=>partSet('wom',()=>gWoman(c),{bodyName:b,arm:'vill_arm',armW:'vill_arm',noLeg:true,armO:{pal:{cloth:H(c)}},sh:[.25,1.47]})),
-  kid:[['kid_body_0','#4a5a6a'],['kid_body_1','#7a4a44']].map(([b,c])=>partSet('kid',()=>gVillager(0),{bodyName:b,arm:'kid_arm',armW:'kid_arm',leg:'kid_leg',armO:{pal:{cloth:H(c)}},sh:[.17,.98],hip:[.075,.6]})),
+  // wom: 0-2 the old three, 3 merchant, 4 young, 5 teacher, 6 granny, 7 mother, 8 widow; kid: 2 curly boy, 3 pale girl
+  wom:[['wom_body_0','#5a4a5a'],['wom_body_1','#6a5a44'],['wom_body_2','#3a3a3e'],['wom_merch','#4a6a44'],['wom_young','#7a2630'],['wom_teacher','#24304c'],['wom_granny','#6a4a30'],['wom_mother','#3c6a8a'],['wom_widow','#18141a']].map(([b,c])=>partSet('wom',()=>gWoman(c),{bodyName:b,arm:'vill_arm',armW:'vill_arm',noLeg:true,armO:{pal:{cloth:H(c)}},sh:[.25,1.47]})),
+  kid:[['kid_body_0','#4a5a6a'],['kid_body_1','#7a4a44'],['kid_curly','#c0a468'],['kid_pale','#787c80']].map(([b,c])=>partSet('kid',()=>gVillager(0),{bodyName:b,arm:'kid_arm',armW:'kid_arm',leg:'kid_leg',armO:{pal:{cloth:H(c)}},sh:[.17,.98],hip:[.075,.6]})),
   doc:partSet('doc',()=>gVillager(3),{bodyName:'doc_body',arm:'doc_arm',armW:'doc_arm',leg:'vill_leg',legO:{pal:{trousers:H('#2a2a2e')}},sh:[.27,1.47]})};
-const FM=[vVar(3,'#a8862a','#2c2a27'),vVar(1,'#3a4a5a','#2a2826'),vVar(0,'#6a5a40','#33302c')];        // fishermen in oilskins and jackets
+const FM=[NP.cook,NP.suit,NP.passer];        // men shared by the church and the vision
 const SKV=[vVar(2,'#2f3632','#262624'),vVar(0,'#36302c','#262420'),vVar(2,'#3a3530','#262624'),vVar(1,'#2e3238','#262420')];   // the cult in ordinary clothes
 
 // --- the townsfolk (stage 1). mode: idle | sit | work | walk (loop of waypoints) | play (children running in circles) | follow
 const CIV=[
- {k:'w',v:1,x:-90.5,z:-2.7,rot:0,mode:'idle',name:'Торговка рыбой',bark:'Свежая треска, мистер! …Берите и уходите поскорее. Пожалуйста.'},
- {k:'m',v:FM[0],x:-96,z:-2.7,rot:0,mode:'idle',name:'Рыбак за прилавком',bark:'*отводит глаза* Рыба как рыба. Ничего особенного у нас тут нет.'},
- {k:'w',v:0,x:-89,z:9.3,rot:PI,mode:'idle',name:'Женщина у прилавка',bark:'*шёпотом* Вы приезжий? Не говорите со мной громко. За нами смотрят.'},
- {k:'w',v:2,x:-94.5,z:4.4,rot:PI/2,mode:'sit',name:'Старушка на скамейке',bark:'Мой сын тоже задавал вопросы. Двенадцать лет назад… *крестится и замолкает*'},
+ {k:'w',v:3,x:-90.5,z:-2.7,rot:0,mode:'idle',name:'Торговка рыбой',bark:'Свежая треска, мистер! …Берите и уходите поскорее. Пожалуйста.'},
+ {k:'m',v:NP.cook,x:-96,z:-2.7,rot:0,mode:'idle',name:'Рыбак за прилавком',bark:'*отводит глаза* Рыба как рыба. Ничего особенного у нас тут нет.'},
+ {k:'w',v:4,x:-89,z:9.3,rot:PI,mode:'idle',name:'Женщина у прилавка',bark:'*шёпотом* Вы приезжий? Не говорите со мной громко. За нами смотрят.'},
+ {k:'w',v:6,x:-94.5,z:4.4,rot:PI/2,mode:'sit',name:'Старушка на скамейке',bark:'Мой сын тоже задавал вопросы. Двенадцать лет назад… *крестится и замолкает*'},
  {k:'w',v:0,mode:'walk',wp:[[-98,-5.8],[-80.4,-5.8],[-80.4,12.2],[-98,12.2]],name:'Женщина с корзиной',bark:'Добрый вечер. Туман сегодня… Лучше не задерживаться на улице.'},
- {k:'k',v:0,mode:'play',c:[-126,14.6],r:2.4,ph:0,name:'Мальчик',bark:'Дяденька, а правда, что у вас камера? Мама говорит, на таких, как вы, нельзя смотреть.'},
+ {k:'k',v:2,mode:'play',c:[-126,14.6],r:2.4,ph:0,name:'Мальчик',bark:'Дяденька, а правда, что у вас камера? Мама говорит, на таких, как вы, нельзя смотреть.'},
  {k:'k',v:1,mode:'play',c:[-126,14.6],r:2.4,ph:2.1,name:'Девочка',bark:'*хихикает и убегает* Водишь!'},
  {k:'k',v:0,mode:'play',c:[-121.4,11.8],r:1.5,ph:4.2,name:'Мальчик'},
- {k:'k',v:1,mode:'play',c:[-121.4,11.8],r:1.5,ph:1,name:'Девочка'},
- {k:'w',v:1,x:-125,z:9.4,rot:PI,mode:'idle',name:'Учительница',bark:'Дети, не подходите к забору! …Простите, мистер. Им нельзя говорить с чужими.'},
- {k:'m',v:FM[1],x:-85.4,z:-10.4,rot:0,mode:'idle',name:'Мужчина у церкви',bark:'Это новая церковь — отец Мэттью выстроил её пять лет назад. В старую часовню у моря, к отцу Полу, теперь почти никто не ходит… *осекается* Мне пора.'},
- {k:'w',v:2,mode:'walk',wp:[[-87,-9.6],[-87,-5.6],[-104,-5.6],[-104,-9.6]],name:'Прихожанка',bark:'Помолитесь за нас, раз уж приехали. Больше за нас молиться некому.'},
- {k:'w',v:0,mode:'walk',wp:[[-60,-6.2],[-122,-6.2]],name:'Прохожая',bark:'*прижимает сумку к груди* Извините, я спешу.'},
- {k:'m',v:FM[2],mode:'walk',wp:[[-26,-7.6],[30,-7.6]],name:'Прохожий',bark:'Хорошая погода для прогулок. *даже не смотрит на небо*'},
- {k:'w',v:1,mode:'walk',wp:[[8,-7.6],[8,42.6],[-64,42.6],[-64,-7.6]],name:'Женщина с дочкой',bark:'Не смотри на него, милая. Дядя скоро уедет.'},
+ {k:'k',v:3,mode:'play',c:[-121.4,11.8],r:1.5,ph:1,name:'Девочка'},
+ {k:'w',v:5,x:-125,z:9.4,rot:PI,mode:'idle',name:'Учительница',bark:'Дети, не подходите к забору! …Простите, мистер. Им нельзя говорить с чужими.'},
+ {k:'m',v:NP.suit,x:-85.4,z:-10.4,rot:0,mode:'idle',name:'Мужчина у церкви',bark:'Это новая церковь — отец Мэттью выстроил её пять лет назад. В старую часовню у моря, к отцу Полу, теперь почти никто не ходит… *осекается* Мне пора.'},
+ {k:'w',v:8,mode:'walk',wp:[[-87,-9.6],[-87,-5.6],[-104,-5.6],[-104,-9.6]],name:'Прихожанка',bark:'Помолитесь за нас, раз уж приехали. Больше за нас молиться некому.'},
+ {k:'w',v:2,mode:'walk',wp:[[-60,-6.2],[-122,-6.2]],name:'Прохожая',bark:'*прижимает сумку к груди* Извините, я спешу.'},
+ {k:'m',v:NP.passer,mode:'walk',wp:[[-26,-7.6],[30,-7.6]],name:'Прохожий',bark:'Хорошая погода для прогулок. *даже не смотрит на небо*'},
+ {k:'w',v:7,mode:'walk',wp:[[8,-7.6],[8,42.6],[-64,42.6],[-64,-7.6]],name:'Женщина с дочкой',bark:'Не смотри на него, милая. Дядя скоро уедет.'},
  {k:'k',v:1,mode:'follow',lead:14,off:[.75,-.35],name:'Девочка',bark:'Мама, а почему у дяди нет жабр?'},
- {k:'m',v:FM[1],mode:'walk',wp:[[-63,-6.6],[-63,42.6],[-101.6,42.6],[-101.6,-6.6]],name:'Прохожий'},
- {k:'m',v:FM[0],x:-80,z:41.4,rot:PI,mode:'work',name:'Рыбак у сетей',bark:'Сети чиню. Ночью снова выходить. *косится на море* Если отпустят.'},
- {k:'m',v:FM[2],x:-118,z:41.6,rot:PI,mode:'work',name:'Рыбак у крана',bark:'Осторожно, мистер, ящики тяжёлые. И смотрите под ноги — тут легко упасть в воду.'},
- {k:'m',v:FM[1],x:-101,z:41.6,rot:PI,mode:'work',name:'Грузчик'},
- {k:'m',v:FM[0],mode:'walk',wp:[[-134,42.6],[-20,42.6]],name:'Рыбак',bark:'Улов хороший. Всегда хороший. Даже слишком.'},
+ {k:'m',v:0,mode:'walk',wp:[[-63,-6.6],[-63,42.6],[-101.6,42.6],[-101.6,-6.6]],name:'Прохожий'},
+ {k:'m',v:NP.loader,x:-80,z:41.4,rot:PI,mode:'work',name:'Рыбак у сетей',bark:'Сети чиню. Ночью снова выходить. *косится на море* Если отпустят.'},
+ {k:'m',v:2,x:-118,z:41.6,rot:PI,mode:'work',name:'Рыбак у крана',bark:'Осторожно, мистер, ящики тяжёлые. И смотрите под ноги — тут легко упасть в воду.'},
+ {k:'m',v:1,x:-101,z:41.6,rot:PI,mode:'work',name:'Грузчик'},
+ {k:'m',v:NP.patch,mode:'walk',wp:[[-134,42.6],[-20,42.6]],name:'Рыбак',bark:'Улов хороший. Всегда хороший. Даже слишком.'},
  {k:'w',v:1,x:-109,z:9.3,rot:PI,mode:'work',name:'Женщина у белья',bark:'*снимает бельё, хотя оно ещё мокрое* Скоро совсем стемнеет. Вам бы под крышу, мистер.'},
  {k:'w',v:2,x:-72,z:9.1,rot:PI,mode:'work',name:'Пожилая женщина'},
  {k:'k',v:0,mode:'play',c:[0,-10.2],r:1.9,ph:0,name:'Мальчик',bark:'А я видел, как дядя Томас ночью ходил на пирс с факелом! *мать уводит его за руку*'},
- {k:'k',v:1,mode:'play',c:[0,-10.2],r:1.9,ph:3,name:'Девочка'},
- {k:'w',v:0,x:3.4,z:-10.2,rot:-PI/2,mode:'idle',name:'Мать',bark:'Дети, домой! Быстро!'},
- {k:'m',v:FM[2],x:-6,z:41.6,rot:PI,mode:'work',name:'Рыбак'},
- {k:'w',v:1,mode:'walk',wp:[[12,-6.6],[50,-6.6]],name:'Прохожая'}];
+ {k:'k',v:3,mode:'play',c:[0,-10.2],r:1.9,ph:3,name:'Девочка'},
+ {k:'w',v:1,x:3.4,z:-10.2,rot:-PI/2,mode:'idle',name:'Мать',bark:'Дети, домой! Быстро!'},
+ {k:'m',v:NP.bald,x:-6,z:41.6,rot:PI,mode:'work',name:'Рыбак'},
+ {k:'w',v:4,mode:'walk',wp:[[12,-6.6],[50,-6.6]],name:'Прохожая'}];
 for(const c of CIV){if(c.wp){c.x=c.wp[0][0];c.z=c.wp[0][1];}if(c.mode==='play'){c.x=c.c[0];c.z=c.c[1];}c.wi=c.wi||0;c.ph=c.ph||rnd()*6;c.rot=c.rot||0;c.mv=0;c.bt=0;c.st=0;c.sp=c.k==='k'?2.4:1.25+rnd()*.25;}
 const civCh=c=>c.k==='w'?CHF.wom[c.v]:c.k==='k'?CHF.kid[c.v]:CH.v[c.v];
 function updCiv(c,dt){c.mv=0;const d=hypot(P.x-c.x,P.z-c.z);
@@ -277,7 +278,7 @@ async function visionEnd(){$('hud').style.display='block';S.vision=null;R.uw=0;S
 
 // --- stage 2: the curfew — the townsfolk are behind locked doors, the cult hunts in the streets
 {const pairs=[[[-100,-6],[-100,40],[-64,42.6],[-64,-6]],[[-130,-7.4],[-64,-7.4]],[[-110,-12],[-110,-30],[-122,-29],[-110,-12]]];
- mkE('c',-100,-6,pairs[0]);mkE('c',-130,-7.4,pairs[1]);const b=mkE('c',-90,8,[[-90,8],[-82,0],[-98,0]]);mkE('c',-89,7,null,{leader:b,off:[1.3,-1.3],grp:b.grp});mkE('v',-110,-12,pairs[2]);}
+ mkE('c',-100,-6,pairs[0]);mkE('c',-130,-7.4,pairs[1]);const b=mkE('c',-90,8,[[-90,8],[-82,0],[-98,0]]);mkE('c',-89,7,null,{leader:b,off:[1.3,-1.3],grp:b.grp});mkE('v',-110,-12,pairs[2],{v:NP.young});}
 function stage2(skip){S.stalk=false;S.curfew=true;S.tailed=false;for(const s of SK)s.on=false;DOC.show=false;
   startHunt();S.escaped=true;S.cp=[-110,-29];S.cpRoom=null;for(let i=0;i<10;i++)alarmLight();
   setObj('Осмотрите второй этаж дома доктора — лестница в кабинете, у входа.');S.mark=[271.4,-29.4,'doc'];
