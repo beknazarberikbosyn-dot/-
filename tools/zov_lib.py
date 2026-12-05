@@ -24,7 +24,7 @@ def Sc(x, y=None, z=None):
 # ---------------------------------------------------------------- asset container
 class A:
     def __init__(s, name, ground=True, flip=False, ao=1.0, aod=None):
-        s.name = name; s.bm = bmesh.new(); s.mats = {}; s.ml = []; s.ground = ground; s.flip = flip; s.aok = ao; s.aod = aod
+        s.name = name; s.bm = bmesh.new(); s.mats = {}; s.ml = []; s.ground = ground; s.flip = flip; s.aok = ao; s.aod = aod; s.tag = None; s.tags = {}
     def m(s, name, color, em=0.0):
         if name not in s.mats:
             s.mats[name] = len(s.ml); s.ml.append([name, hx(color), em])
@@ -35,10 +35,14 @@ class A:
             p = v.co.copy()
             if T is not None: p = T @ p
             vm[v] = s.bm.verts.new(p)
+        lay = None
+        if s.tag is not None:   # region tag of the new faces (deep ones are split into rig parts by it)
+            lay = s.bm.faces.layers.int.get('tag') or s.bm.faces.layers.int.new('tag'); tid = s.tags.setdefault(s.tag, len(s.tags)+1)
         for f in bm2.faces:
             try: nf = s.bm.faces.new([vm[v] for v in f.verts])
             except ValueError: continue
             nf.material_index = mat(f) if callable(mat) else mat
+            if lay is not None: nf[lay] = tid
         bm2.free(); return s
 
 # ---------------------------------------------------------------- primitives (return new bmesh)
@@ -2200,15 +2204,18 @@ def limbL(a, pts, rad, mat): a.add(f_loft([V(p) for p in pts], rad, kind='oct', 
 def deep_hand(a, w, d, s, sk, nail, web, stage):
     """palm faces the body (normal (-s,0,0)); fingers curl a little towards the palm; webs and claws by stage"""
     w = V(w); d = V(d).normalized(); pn = V((-s, 0, 0)); fr = V((0, -1, 0)); k = 1 + .14*max(0, stage-2)
-    a.add(f_loft([w + d*.005, w + d*.05, w + d*.095*k], [(.018, .036), (.021, .042), (.018, .045)], ref=(0, -1, 0), kind='oct', ch=.45, cap0='chamfer', cap1='chamfer', smooth=0), sk)
-    K = w + d*.095*k; tips = []; mids = []; bases = []
+    a.tag = 'hd%d' % s
+    a.add(f_loft([w + d*.005, w + d*.05, w + d*.095], [(.018, .036), (.021, .042), (.018, .045)], ref=(0, -1, 0), kind='oct', ch=.45, cap0='chamfer', cap1='chamfer', smooth=0), sk)
+    K = w + d*.095; tips = []; mids = []; bases = []; a.tag = 'fg%d' % s
     for j, (y, L) in enumerate(((-.031, .07), (-.011, .078), (.011, .073), (.03, .06))):   # y<0: index finger at the front, next to the thumb
         L *= 1 + .3*max(0, stage-2); b = K - fr*y*k; m = b + d*L*.52 + pn*.008; t = b + d*L + pn*.022
         a.add(f_loft([b, m, t], [(.0105, .0095), (.0095, .009), (.007, .007)], ref=(0, -1, 0), kind='n', n=6, cap0='chamfer', cap1='chamfer' if stage < 4 else 2.2, smooth=0), sk)
         if stage >= 3: a.add(f_loft([t - d*.004, t + d*(.018 if stage == 3 else .034) + pn*.012], [(.0065, .006), (.001, .001)], kind='n', n=5, cap0='flat', cap1='point', smooth=0), nail)
         tips.append(t); mids.append(m); bases.append(b)
+    a.tag = 'hd%d' % s
     th = [w + d*.02 + fr*.03 + pn*.01, w + d*.05 + fr*.052 + pn*.025, w + d*.08 + fr*.06 + pn*.035]   # the thumb on the front edge
     a.add(f_loft(th, [(.012, .012), (.011, .011), (.008, .008)], kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), sk)
+    a.tag = 'fg%d' % s
     if stage >= 2:   # webs between the fingers (and the thumb), a little behind the palm line
         reach = {2: .45, 3: .75, 4: .95}[stage]
         for i in range(3):
@@ -2235,18 +2242,20 @@ def deep_one(a, stage):
     nail = a.m('claw', '#2a2620'); shirt_c = '#7a6248'; tr_c = '#34363c'
     clothed_torso = stage <= 2
     cfg = {'cloth': shirt_c if clothed_torso else skin, 'skin': skin, 'k': 1.0 + .08*max(0, stage-2), 'trousers': tr_c if stage < 4 else skin, 'nobelt': stage >= 3}
-    torso(a, cfg)
-    C = V((0, -.005, 1.725)); head(a, C, skin, DEEP_HEAD[stage]); head(a, C, skin, DEEP_HEAD[stage], 'jaw') if stage < 4 else None
+    a.tag = 'body'; torso(a, cfg)
+    C = V((0, -.005, 1.725)); a.tag = 'head'; head(a, C, skin, DEEP_HEAD[stage]); a.tag = 'jaw'; head(a, C, skin, DEEP_HEAD[stage], 'jaw') if stage < 4 else None
     # arms: shoulder → elbow → wrist; rolled sleeves (1, 2), a torn stump of a sleeve (3), bare (4)
     arms = []
     for s in (-1, 1):
         S_ = V((s*.2, 0, 1.4)); E = V((s*.3, -.03, 1.12)); W_ = V((s*.335, -.1, .885))
-        wd = 1 + .08*max(0, stage-2)
+        wd = 1 + .08*max(0, stage-2); a.tag = 'au%d' % s
         if stage <= 2:
             limbL(a, [S_ + V((0, 0, .05)), S_, (S_+E)/2, E], [(.06*wd, .06), (.074, .07), (.066, .064), (.058, .056)], a.m('cloth', shirt_c))
+            a.tag = 'al%d' % s
             limbL(a, [E + (E-S_).normalized()*-.02, E + (W_-E)*.18], [(.066, .064), (.064, .062)], a.m('cloth2', mix(shirt_c, '#000000', .2)))
         else:
             limbL(a, [S_ + V((0, 0, .05)), S_, (S_+E)/2, E], [(.06*wd, .06*wd), (.076*wd, .072*wd), (.068*wd, .066*wd), (.058*wd, .056*wd)], sk)
+        a.tag = 'al%d' % s
         limbL(a, [E, (E+W_)/2 + V((s*.004, 0, 0)), W_], [(.052*wd, .05*wd), (.048*wd, .046*wd), (.034*wd, .03*wd)], sk)
         arms.append((s, S_, E, W_))
     tips = {}
@@ -2255,10 +2264,13 @@ def deep_one(a, stage):
     legm = a.m('trousers', tr_c) if stage < 4 else sk
     for s in (-1, 1):
         H_ = V((s*.095, 0, .9)); K_ = V((s*.1, -.03, .48)); A_ = V((s*.1, 0, .085))
+        a.tag = 'lu%d' % s
         limbL(a, [H_ + V((0, 0, .06)), H_, (H_+K_)/2, K_], [(.07, .068), (.09, .088), (.078, .076), (.064, .062)], legm)
+        a.tag = 'll%d' % s
         limbL(a, [K_ + V((0, 0, .04)), K_, (K_+A_)/2 + V((0, .01, 0)), A_ + V((0, 0, .02))], [(.056, .056), (.064, .062), (.058, .056), (.05, .05)], legm)
     a.bm.normal_update(); bvh = BVHTree.FromBMesh(a.bm)
-    # ---- scales (on the skin, under the clothes that come later)
+    # ---- scales (on the skin, under the clothes that come later): untagged, they join the part under them
+    a.tag = None
     notface = lambda p: not ((p - C).y < -.06 and abs((p-C).x) < .065 and -.11 < (p-C).z < .06)
     if stage == 1:
         scale_cover(a, bvh, (0, 0, 1.5), (0, 0, 1.64), .06, .016, sc, 1, ang=(-.4, .9))
@@ -2289,6 +2301,7 @@ def deep_one(a, stage):
         if stage == 4:
             for s in (-1, 1): scale_cover(a, bvh, V((s*.1, 0, .1)), V((s*.095, 0, .96)), .07, big*.85, sc, 60+s)
     if stage >= 3:
+        a.tag = 'head'
         hs_ = DEEP_HEAD[stage]; es_, ew_, eh_ = hs_['es'], hs_['ew'], hs_['eh']; ez_ = C.z + .03; mz_ = C.z + .03 - .082*hs_['fl']; fl_ = a.m('face_ridge', mix(skin, '#000000', .1))
         ewm = a.m('eyeball', hs_.get('white', '#d8d4bc')); irm = a.m('eye_iris', hs_['iris']); pum = a.m('eye_pupil', '#0a0a08'); lidm = a.m('eye_lid', mix(skin, '#000000', .2))
         for s in (-1, 1):
@@ -2310,6 +2323,7 @@ def deep_one(a, stage):
             a.add(f_loft([loc + V((-jw_, .02, .006)), loc + V((-jw_*.45, -.01, -.004)), loc + V((0, -.016, -.008)), loc + V((jw_*.45, -.01, -.004)), loc + V((jw_, .02, .006))], [(.012, .016), (.014, .02), (.015, .022), (.014, .02), (.012, .016)], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), sk)
             a.add(f_loft([loc + V((-jw_*.9, .012, .03)), loc + V((0, -.012, .028)), loc + V((jw_*.9, .012, .03))], [(.007, .008), (.009, .009), (.007, .008)], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), sk2)
     # ---- gills, fins, spines
+    a.tag = 'head'
     for s in (-1, 1):
         for k in range(3 if stage < 4 else 4):
             z = 1.6 - k*.024; g = .2 + .25*stage
@@ -2327,23 +2341,24 @@ def deep_one(a, stage):
             base.append(loc - V(nrm)*.004); tops.append(loc + V(nrm)*hh + back*hh)
         if len(base) > 2: fin(a, base, tops, finm, ray)
     if stage >= 2:   # forearm fins on the outer edge
-        for (s, S_, E, W_) in arms: outward_fin(E + (W_-E)*.15, E + (W_-E)*.8, V((s, .3, 0)).normalized(), {2: .03, 3: .055, 4: .1}[stage], 7, back=(E-W_).normalized()*.4)
+        for (s, S_, E, W_) in arms: a.tag = 'al%d' % s; outward_fin(E + (W_-E)*.15, E + (W_-E)*.8, V((s, .3, 0)).normalized(), {2: .03, 3: .055, 4: .1}[stage], 7, back=(E-W_).normalized()*.4)
     if stage >= 3:   # dorsal ridge along the spine, crest over the skull
+        a.tag = 'body'
         outward_fin(V((0, 0, .98 if stage == 3 else .9)), V((0, 0, 1.52)), V((0, 1, .15)), .06 if stage == 3 else .2, 11 if stage == 3 else 15, back=V((0, 0, .25)))
-        outward_fin(C + V((0, -.07, .1)), C + V((0, .12, .02)), V((0, .1, 1)), .04 if stage == 3 else .11, 8, back=V((0, .4, 0)))
+        a.tag = 'head'; outward_fin(C + V((0, -.07, .1)), C + V((0, .12, .02)), V((0, .1, 1)), .04 if stage == 3 else .11, 8, back=V((0, .4, 0)))
     if stage == 4:   # cheek frills, calf fins, barbels, teeth
         for s in (-1, 1):
-            outward_fin(C + V((s*.08, -.02, .06)), C + V((s*.085, .04, -.08)), V((s, .4, 0)), .09, 7, back=V((0, .6, 0)))
-            outward_fin(V((s*.1, 0, .44)), V((s*.1, 0, .14)), V((s*.2, 1, 0)), .08, 7, back=V((0, 0, -.3)))
-            mz = .03 - .082*.9
+            a.tag = 'head'; outward_fin(C + V((s*.08, -.02, .06)), C + V((s*.085, .04, -.08)), V((s, .4, 0)), .09, 7, back=V((0, .6, 0)))
+            a.tag = 'll%d' % s; outward_fin(V((s*.1, 0, .44)), V((s*.1, 0, .14)), V((s*.2, 1, 0)), .08, 7, back=V((0, 0, -.3)))
+            mz = .03 - .082*.9; a.tag = 'head'
             for k in range(2):
                 p = C + V((s*(.03+k*.012), -.105, mz-.012)); a.add(f_loft([p, p + V((s*.02, -.03, -.06)), p + V((s*.035, -.02, -.13-.03*k))], [.006, .004, .0015], kind='n', n=5, cap0='flat', cap1='point', smooth=0), finm)
             # webbed feet with claws
         fy = .085
         for s in (-1, 1):
-            A_ = V((s*.1, 0, .085)); a.add(f_loft([A_ + V((0, .03, -.02)), A_ + V((0, -.08, -.06)), A_ + V((0, -.2, -.075))], [(.05, .03), (.065, .022), (.08, .01)], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), sk)
+            a.tag = 'ft%d' % s; A_ = V((s*.1, 0, .085)); a.add(f_loft([A_ + V((0, .03, -.02)), A_ + V((0, -.08, -.06)), A_ + V((0, -.2, -.075))], [(.05, .03), (.065, .022), (.08, .01)], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), sk)
             for j in (-1, 0, 1): p = A_ + V((j*.035, -.2, -.075)); a.add(f_loft([p, p + V((j*.012, -.05, -.004))], [(.008, .006), (.001, .001)], kind='n', n=5, cap0='flat', cap1='point', smooth=0), nail)
-        mzw = C + V((0, -.1, .03-.082*.9))
+        mzw = C + V((0, -.1, .03-.082*.9)); a.tag = 'head'
         for k in range(9):
             x = (k-4)/4*.04; loc, nn = surf_hit(bvh, mzw + V((x, -.4, .004)), V((0, 1, 0)))
             if loc is None: continue
@@ -2351,10 +2366,11 @@ def deep_one(a, stage):
             loc, nn = surf_hit(bvh, mzw + V((x*.9, -.4, -.014)), V((0, 1, 0)))
             if loc is not None: a.add(f_loft([loc + V((0, -.004, 0)), loc + V((0, -.006, .013))], [.003, .0008], kind='n', n=4, cap0='flat', cap1='point', smooth=0), a.m('teeth', '#d8d0b0'))
     # ---- clothes over the skin
+    a.tag = 'body'
     if stage <= 2:
         a.add(loft([tring_at(cfg, 1.49, .014), tring_at(cfg, 1.54, .011)], True, True), a.m('cloth2', mix(shirt_c, '#000000', .2)))
         skirtl(a, cfg, [.99, .84], [.012, .02], a.m('cloth', shirt_c))
-        for s in (-1, 1): place(a, lambda t: foot_(t, '#1c1a18', '#0e0d0c'), Tr(s*.1, 0, .085))
+        for s in (-1, 1): a.tag = 'ft%d' % s; place(a, lambda t: foot_(t, '#1c1a18', '#0e0d0c'), Tr(s*.1, 0, .085))
     elif stage == 3:
         rag = a.m('rag', mix(shirt_c, '#5a4a38', .3)); rag2 = a.m('rag2', mix(tr_c, '#2a2a26', .2)); rin = a.m('rag_in', mix(shirt_c, '#000000', .45)); rdk = a.m('rag_dirt', mix(shirt_c, '#3a3020', .5))
         def shred(rings_z, grows, n, holes, seed, cut=None, fringe=3):
@@ -2385,6 +2401,7 @@ def deep_one(a, stage):
         zs = [1.5 - k*.036 for k in range(15)]; gs = [.018 + .004*min(1, k/3) for k in range(15)]
         shred(zs, gs, 34, [(4, 6, (3.2, 2.2)), (8, 22, (2.6, 2)), (2, 27, (2, 1.6)), (10, 12, (4, 2.4)), (6, 30, (2.2, 3)), (11, 2, (2.5, 2)), (3, 15, (1.6, 1.4))], 7)
         for (s, S_, E, W_) in arms:   # sleeve stumps of the same cloth, frayed
+            a.tag = 'au%d' % s
             dirv = (E-S_).normalized(); r_ = random.Random(int(s*5+9)); n = 14; bm = bmesh.new(); rows = []
             for k in range(6):
                 c_ = S_ + V((0, 0, .05)) + dirv*(k*.03); rad = .082 - k*.002
@@ -2405,14 +2422,15 @@ def deep_one(a, stage):
             for v in [v for v in bm.verts if not v.link_faces]: bm.verts.remove(v)
             a.add(bm, lambda f: f.material_index)
         for s in (-1, 1):   # trousers torn off at the shins, bare webbed feet
+            a.tag = 'll%d' % s
             ring = f_loft([V((s*.1, -.03, .5)), V((s*.1, -.02, .32))], [(.072, .07), (.07, .068)], kind='oct', cap0=None, cap1=None, smooth=0)
             for v in ring.verts:
                 if v.co.z < .4: v.co.z += rr.uniform(-.03, .07)
             a.add(dbl(ring), rag2)
-            A_ = V((s*.1, 0, .085)); a.add(f_loft([A_ + V((0, .03, -.02)), A_ + V((0, -.08, -.06)), A_ + V((0, -.17, -.072))], [(.048, .03), (.058, .022), (.064, .012)], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), sk)
+            a.tag = 'ft%d' % s; A_ = V((s*.1, 0, .085)); a.add(f_loft([A_ + V((0, .03, -.02)), A_ + V((0, -.08, -.06)), A_ + V((0, -.17, -.072))], [(.048, .03), (.058, .022), (.064, .012)], ref=(0, 0, 1), kind='oct', cap0='chamfer', cap1='chamfer', smooth=0), sk)
             for j in (-1, 0, 1): p = A_ + V((j*.03, -.17, -.072)); a.add(f_loft([p, p + V((j*.008, -.03, -.004))], [(.007, .005), (.001, .001)], kind='n', n=5, cap0='flat', cap1='point', smooth=0), nail)
     else:
-        rag = a.m('rag', '#3a3a32')
+        rag = a.m('rag', '#3a3a32'); a.tag = 'body'
         bm = loft(list(reversed([tring_at(cfg, z, g, 16) for z, g in ((.98, .03), (.86, .04), (.72, .06))])), False, False)
         for v in bm.verts:
             if v.co.z < .73: v.co.z += rr.uniform(0, .12)
@@ -2433,6 +2451,50 @@ def place(a, fn, T, recol=None):
 for _i in (1, 2, 3, 4):
     BUILDERS['deep_%d' % _i] = ((lambda st: (lambda a: deep_one(a, st)))(_i), {'ao': .8})
 DEEP = ['deep_1', 'deep_2', 'deep_3', 'deep_4']
+# ---------------------------------------------------------------- deep ones as rig parts (jointed people)
+# deep_one() tags its faces by region; here each stage is cut into the parts drawChar() hangs on the skeleton: body / head / jaw in the body frame,
+# arm_up and so on in the frame of their own joint, hanging along -Z (shoulder, elbow, wrist, knuckles, hip, knee, ankle). Left and right are separate meshes.
+from mathutils import kdtree
+_DJ = lambda s: {'S': V((s*.2, 0, 1.4)), 'E': V((s*.3, -.03, 1.12)), 'W': V((s*.335, -.1, .885)), 'H': V((s*.095, 0, .9)), 'K': V((s*.1, -.03, .48)), 'A': V((s*.1, 0, .085))}
+def _dframe(tag):
+    """(pivot, direction that must point down) of a tag like 'au-1', or None for the body frame"""
+    if tag in ('body', 'head', 'jaw'): return None
+    s = int(tag[2:]); j = _DJ(s); k = tag[:2]
+    return {'au': (j['S'], j['E']-j['S']), 'al': (j['E'], j['W']-j['E']), 'hd': (j['W'], j['W']-j['E']), 'fg': (j['W']+(j['W']-j['E']).normalized()*.095, j['W']-j['E']),
+            'lu': (j['H'], j['K']-j['H']), 'll': (j['K'], j['A']-j['K']), 'ft': (j['A'], None)}[k]
+_DEEPCACHE = {}
+def deep_parts(stage):
+    if stage in _DEEPCACHE: return _DEEPCACHE[stage]
+    a = A('deep_tmp%d' % stage, ao=.8); deep_one(a, stage); bm = a.bm; lay = bm.faces.layers.int.get('tag'); inv = {v: k for k, v in a.tags.items()}
+    bm.faces.ensure_lookup_table(); tg = [f for f in bm.faces if f[lay]]; kd = kdtree.KDTree(len(tg))
+    for i, f in enumerate(tg): kd.insert(f.calc_center_median(), i)
+    kd.balance()
+    data = {}
+    for f in bm.faces:
+        c = f.calc_center_median(); t = f[lay]
+        if not t: t = tg[kd.find(c)[1]][lay]
+        tag = inv[t]; fr = _dframe(tag); T = M.Identity(4)
+        if fr is not None:
+            piv, dr = fr; T = (dr.normalized().rotation_difference(V((0, 0, -1))).to_matrix().to_4x4() if dr is not None else M.Identity(4)) @ Tr(-piv.x, -piv.y, -piv.z)
+        name = tag if tag in ('body', 'head', 'jaw') else tag[:2]+('_R' if tag[2:] == '-1' else '_L')
+        data.setdefault(name, []).append(([T @ v.co for v in f.verts], f.material_index))
+    _DEEPCACHE[stage] = (data, a.ml); return _DEEPCACHE[stage]
+DEEP_PARTS = ['body', 'head', 'jaw'] + [p+'_'+sd for p in ('au', 'al', 'hd', 'fg', 'lu', 'll', 'ft') for sd in 'RL']
+def _deep_builder(stage, part):
+    def fn(a):
+        data, ml = deep_parts(stage); fs = data.get(part)
+        if not fs:   # the stage has no such part (no jaw at 4): a hidden speck keeps the rig happy
+            fs = [([V((0, 0, 0)), V((.001, 0, 0)), V((0, .001, 0))], 0)]
+        bm = bmesh.new(); idx = {}
+        for co, mi in fs:
+            f = bm.faces.new([bm.verts.new(c) for c in co]); f.material_index = mi
+            if mi not in idx: nm, col, em = ml[mi]; idx[mi] = a.m(nm, '#%02x%02x%02x' % tuple(int(v*255) for v in col), em)
+        a.add(bm, lambda f: idx[f.material_index])
+    return fn
+DEEP_RIG = []
+for _st in (1, 2, 3, 4):
+    for _pt in DEEP_PARTS:
+        BUILDERS['deep%d_%s' % (_st, _pt)] = (_deep_builder(_st, _pt), {'ao': .8, 'ground': _pt == 'body'}); DEEP_RIG.append('deep%d_%s' % (_st, _pt))
 # ---------------------------------------------------------------- townsfolk: every one with their own build, face and clothes
 HEADS['vill_body_0'][2].update({'iris': '#7a8a2c', 'bt': .0035})
 HEADS['vill_body_1'][2].update({'eshape': 'hooded', 'iris': '#5a86a8'})

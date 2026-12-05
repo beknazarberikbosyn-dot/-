@@ -8,11 +8,11 @@ function updCar(dt){if(CAR.parked)return;const w=CAR.wp[CAR.wi],dx=w[0]-CAR.x,dz
   const sp=CAR.wi>0?2.6:CAR.sp;faceTo(CAR,atan2(dx,dz),dt,CAR.wi>0?2.2:4);CAR.x+=sin(CAR.rot)*sp*dt;CAR.z+=cos(CAR.rot)*sp*dt;}
 function parkCar(){CAR.parked=true;CAR.x=-38;CAR.z=-18;CAR.rot=-PI/2;const c=col(-40.2,-19,-35.8,-17,1.4);blockRect(c);if(AU.eng){AU.eng.gain.setTargetAtTime(0,AU.ctx.currentTime,.4);}}
 const DRIVE=[['col','Эдвард, ты меня слышишь? Связь в этих лесах — просто кошмар.'],['hero','Слышу, Уолтер. Камера пишет, батареи заряжены. Ещё полчаса — и я в Грейхейвене.'],
- ['col','Слушай… я поднял всё, что смог найти. За десять лет там пропали двадцать три человека. А живыми оттуда выбрались только четверо.'],['hero','Четверо из двадцати трёх. Для первого выпуска нового сезона — лучше не придумаешь.'],
- ['col','Не смешно. Все четверо — в психушке или у мозгоправов на сеансах. Ведут себя как безумцы. И несут одно и то же — слово в слово.'],['hero','И что же они несут?'],
+ ['col','Слушай… я поднял всё, что смог найти. Двадцать лет назад там пропали двадцать три человека. А живыми оттуда выбрались только четверо.'],['hero','Четверо из двадцати трёх. Для первого выпуска нового сезона — лучше не придумаешь.'],
+ ['col','Не смешно. Все четверо до сих пор — по психушкам да по мозгоправам. Двадцать лет, Эдвард. И несут одно и то же — слово в слово.'],['hero','И что же они несут?'],
  ['col','Что их схватили, едва они приехали. Держали в подвале местного паба — в клетках, в кандалах. Пытали. Ставили на них какие-то опыты.'],
  ['col','А сбежали они только потому, что кандалы проржавели, а клетки сварены кое-как. Им просто повезло, Эдвард.'],
- ['hero','Четыре человека, не знакомых друг с другом, рассказывают одну и ту же историю. Это уже не бред, Уолтер. Это — сюжет.'],
+ ['hero','Четыре человека двадцать лет рассказывают одну и ту же историю. Это уже не бред, Уолтер. Это — сюжет.'],
  ['col','Это повод развернуться! Ты хоть свои отмычки не взял?'],['hero','Обижаешь. Какой же выпуск без пары запертых дверей. Я просто осмотрюсь: пара кадров, пара интервью — и назад.'],
  ['col','В том-то и де… Эдв… плохо слыш… ш-ш-ш…'],['hero','Уолтер? Алло?.. Пропала связь. А вот и мотель.']];
 async function intro(){S.mode='drive';$('skip').style.display='block';$('gear').style.display='block';S.camFn=()=>{CAM.ge=[CAR.x+6,21,CAR.z+16];CAM.gt=[CAR.x,0,CAR.z+2];};S.focus=()=>[CAR.x,0,CAR.z+3];camSnap();
@@ -260,7 +260,7 @@ function finCam(u){if(u<25.5)return;
   else{const k=kf(u,48.8,52.5),e=vLerp(FIN.tce,[-28,20,182],k),t=vLerp(FIN.fall.splash||FIN.fall.p,head,k*.7);CAM.rate=2;S.camFn=()=>{CAM.ge=e;CAM.gt=t;};}}
 function finEvents(){const H_=VO.hero;return[
   [23.3,()=>{impCry(.09);SFX.roar(4,.9);}],[25.5,()=>say(HERO,'Из него что-то вылетает… Их много… Они летят сюда!',H_)],
-  [28,()=>impCry(.12)],[30,()=>{FIN.hands=1;impCry(.14);}],[31,()=>say(HERO,'Нет-нет-нет… Уберите их! Помогите!',H_)],
+  [28,()=>impCry(.12)],[30,()=>{FIN.hands=1;impCry(.14);}],[31,()=>say(HERO,'Нет… нет-нет. Не так. Не здесь.',H_)],
   [F_GRAB,()=>{SFX.thud();S.shake=1.3;impCry(.18);FIN.red=.6;say(HERO,'А-А-А! Отпустите меня!',{dur:1.8,pitch:150});}],
   [34.2,()=>impCry(.12)],[36.9,()=>{SFX.swing();say(HERO,'НЕ-Е-ЕТ!',{dur:1.4,pitch:160});}],[38.5,()=>{SFX.thud();S.shake=.8;}],
   [39.7,()=>{SFX.swing();impCry(.15);scream(1.4);}],[41.2,()=>{SFX.thud();S.shake=.8;}],
@@ -345,7 +345,7 @@ function drawFinale(){if(FIN.attacker){const a=FIN.attacker;if(FIN.atkSwing)FIN.
   if(FIN.hands){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f);for(const s of[-1,1]){const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.32),vSc(up,-.42)),vSc(f,.05)));
     const tip=vAdd(sp,vAdd(vAdd(vSc(f,.38),vSc(up,.3+sin(S.t*14+s)*.05)),vSc(r,-s*.06)));fpArm(sp,tip,s,up,f,false,.05+abs(sin(S.t*9+s))*.3);}}}
 function credits(){S.mode='credits';$('hud').style.display='none';$('gear').style.display='none';$('sub').style.display='none';$('lids').style.display='none';cv.style.filter='';const c=$('credits');c.style.display='flex';const n=EGGS.filter(e=>S.eggs[e.id]).length,mins=Math.round((S.t-S.t0)/60);
-  $('roll').innerHTML='<h1>ЗОВ ИЗ ТУМАНА</h1><div class="hand" style="font-size:30px;color:#c4b693">Игла вошла в шею отца Мэттью.<br>Крик Эдмунда Бернсона ещё долго метался под сводами старой часовни.<br>А где-то далеко в море Спящий открыл глаза — и ждал.</div><h4>Конец первой главы</h4><div class="hand" style="font-size:28px">Продолжение следует…</div>'+
+  $('roll').innerHTML='<h1>ЗОВ ИЗ ТУМАНА</h1><div class="hand" style="font-size:30px;color:#c4b693">'+(S.act4end?'Вода дошла до нижнего кнехта. Она была тёплой.<br>Город, который не успели спасти, уходил к морю рядами.<br>А на дне что-то повернулось — и поднималось.':'Игла вошла в шею отца Мэттью.<br>Крик Эдмунда Бернсона ещё долго метался под сводами старой часовни.<br>А где-то далеко в море Спящий открыл глаза — и ждал.')+'</div><h4>'+(S.act4end?'Конец четвёртого акта':'Конец первой главы')+'</h4><div class="hand" style="font-size:28px">Продолжение следует…</div>'+
    '<h4>По мотивам</h4>Г. Ф. Лавкрафт — «Зов Ктулху» (1928)<h4>В ролях</h4>Эдвард Крейн, ведущий канала «За гранью»<br>Доктор Эдмунд Бернсон<br>Отец Пол, жрец культа<br>Отец Мэттью, настоятель новой церкви<br>Уолтер, голос в трубке<br>Хозяин мотеля<br>Хозяин паба «Дьяволов риф»<br>Жители Грейхейвена<br>Братья в робах<br>и Тот, кто спит в Р\'льехе'+
    '<h4>Ваше расследование</h4>Пережито видений: '+(S.hallN||0)+'<br>Находок-отсылок: '+n+' / '+EGGS.length+'<br>Смертей и потерь сознания: '+S.deaths+'<br>Время в Грейхейвене: ~'+mins+' мин'+
    '<h4>Прототип</h4>Модели — Blender, графика — WebGL, звук синтезирован в браузере<br><br><br><span class="hand" style="font-size:34px">«Не мертво то, что в вечности пребудет…»</span><br><br><br>Спасибо за игру';
@@ -354,7 +354,7 @@ $('again').onclick=()=>{try{location.reload();}catch(e){}};
 
 // --- frame
 function drawAll(){talkFrame();poseFrame();
-  draw(M_ground,null,0,1,1);draw(M_world,null,.035);draw(M_far,null,0);R.items[R.items.length-1].nodepth=1;draw(M_veg,null,0,1,3);draw(M_sea,mT(0,-.55,0),0,1,2);
+  draw(M_ground,null,0,1,1);draw(M_world,null,.035);draw(M_far,null,0);R.items[R.items.length-1].nodepth=1;draw(M_veg,null,0,1,3);draw(M_sea,mT(0,-.55+(A4.on?CITY.sea*1.3:0),0),0,1,2);
   for(const l of LAMPS)light(l[0],l[1],l[2],l[3]*(1+sin(S.t*8+l[0])*.03),l[4]);
   for(const e of EN){if(e.kind==='f')continue;if(!e.active&&e.show===false)continue;if(!e.active&&e.grp>3)continue;if(FIN.on)continue;const c=e.kind==='c';
     let aR=c?-1.25:e.state==='chase'?-.7:null;if(e.wind>0)aR=-2.7;if(e.atk>0){e.atk-=.016;aR=lerp(.4,-2.6,e.atk/.3);}
@@ -383,7 +383,8 @@ function atmosphere(){const q=R.scale,M=R.mist;M.steps=q>=1?10:q>=.8?7:0;M.on=M.
     M.den=.75*S.fogK;M.top=6.5;M.col=[.22,.32,.34];M.maxD=80;return;}
   if(S.inside){const I=ROOMS[S.inside];R.fog=I.fog||[.025,.03,.032];R.amb=I.amb||[.28,.3,.3];R.sunC=[.1,.12,.13];R.fogD=1/60;R.fogMin=0;R.fogH=.05;M.den=(I.mist||.22)*S.fogK;M.top=1.5;M.col=[.16,.17,.17];M.maxD=40;return;}
   R.fog=[.075,.15,.165];R.amb=[.36,.47,.5];R.fogH=.15;M.col=[.3,.42,.43];M.maxD=90;
-  if(S.mode==='drive'||S.mode==='title'){R.fogD=S.fogK/30;R.fogMin=.03;M.den=.75*S.fogK;M.top=3.2;}else{R.fogD=S.fogK/25;R.fogMin=.05*S.fogK;M.den=1.05*S.fogK;M.top=3.5;}}
+  if(S.mode==='drive'||S.mode==='title'){R.fogD=S.fogK/30;R.fogMin=.03;M.den=.75*S.fogK;M.top=3.2;}else{R.fogD=S.fogK/25;R.fogMin=.05*S.fogK;M.den=1.05*S.fogK;M.top=3.5;}
+  if(A4.on)a4Atmo(M);}
 let last=0;
 function frame(now){const dt=min(.05,(now-last)/1000||.016)*(S.ts||1);last=now;
   if(!S.pause){S.t+=dt;R.t=S.t;tickWaits(dt);tickSub(dt);
