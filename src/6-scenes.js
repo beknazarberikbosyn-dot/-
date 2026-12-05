@@ -260,7 +260,7 @@ function finCam(u){if(u<25.5)return;
   else{const k=kf(u,48.8,52.5),e=vLerp(FIN.tce,[-28,20,182],k),t=vLerp(FIN.fall.splash||FIN.fall.p,head,k*.7);CAM.rate=2;S.camFn=()=>{CAM.ge=e;CAM.gt=t;};}}
 function finEvents(){const H_=VO.hero;return[
   [23.3,()=>{impCry(.09);SFX.roar(4,.9);}],[25.5,()=>say(HERO,'Из него что-то вылетает… Их много… Они летят сюда!',H_)],
-  [28,()=>impCry(.12)],[30,()=>{FIN.hands=1;impCry(.14);}],[31,()=>say(HERO,'Нет-нет-нет… Уберите их! Помогите!',H_)],
+  [28,()=>impCry(.12)],[30,()=>{FIN.hands=1;impCry(.14);}],[31,()=>say(HERO,'Нет… нет-нет. Не так. Не здесь.',H_)],
   [F_GRAB,()=>{SFX.thud();S.shake=1.3;impCry(.18);FIN.red=.6;say(HERO,'А-А-А! Отпустите меня!',{dur:1.8,pitch:150});}],
   [34.2,()=>impCry(.12)],[36.9,()=>{SFX.swing();say(HERO,'НЕ-Е-ЕТ!',{dur:1.4,pitch:160});}],[38.5,()=>{SFX.thud();S.shake=.8;}],
   [39.7,()=>{SFX.swing();impCry(.15);scream(1.4);}],[41.2,()=>{SFX.thud();S.shake=.8;}],

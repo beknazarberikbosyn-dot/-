@@ -132,7 +132,7 @@ const rockN=(x,z,rad,sy,ry,k=.64)=>{const n=['rock_a','rock_b','rock_c'][floor(a
 
 // ---------------------------------------------------------------- the upstairs: documents, the safe, Father Paul
 const DOC2=[
- {x:261.6,z:-15.4,label:'Прочесть бумаги на столе',t:'Записи о «М-8»',b:'<i>«М-7 открывает окно, но не держит его. Чужая кровь отторгает перемену: объекты 30–32 — остановка сердца.<br><br>Нужен второй компонент. Не из аптеки. Кровь, что смотрела в Его глаза. Моя кровь.<br><br>Он говорит: „Двое“. Я не понимаю. Двое — чего?»</i>',
+ {x:261.6,z:-15.4,label:'Прочесть бумаги на столе',t:'Записи о «М-8»',b:'<i>«М-7 открывает окно, но не держит его. Чужая кровь отторгает перемену: 30 и 32 — сердце. 31 жив, дышит жабрами. „Взгляд осмысленный“ — я ошибся. Он так смотрит на всё. На меня. На стену.<br><br>Нужен второй компонент. Не из аптеки. Кровь, что смотрела в Его глаза. Моя.<br><br>Он говорит: „Двое“. Двое — чего?»</i>',
   note:'Записи Бернсона о «М-8»: сыворотке не хватает второго компонента — «крови, что смотрела в Его глаза». Его собственной.'},
  {x:259.4,z:-20,label:'Прочесть письмо, заложенное в книгу',t:'Письмо от отца Мэттью',b:'<i>«Эд,<br>двери моей церкви открыты для тебя в любой час — ты знаешь, ключ от засова только у меня. Приходи, когда голоса снова станут невыносимы. Здесь тихо. Здесь Он говорит с тобой тише — ты сам так сказал.<br><br>И держись подальше от Пола. Он улыбается тебе на улице, но я видел, как он смотрит тебе в спину.<br>— М.»</i>',
   note:'Письмо отца Мэттью: доктор прячется в новой церкви, засов открывает только Мэттью. Отец Пол ненавидит Бернсона.'},
@@ -146,7 +146,7 @@ async function stairs(up){S.mode='talk';SFX.creak();await fade(1,320);S.inside=u
   if(up&&!S.up){S.up=true;S.mode='talk';await say(HERO,'(шёпотом) Библиотека… Полки до потолка. И спальня — дверь нараспашку. Он и правда жил одной работой.',VO.hero);upObj();S.mode='play';}}
 addInter(266.4,-23.1,1.5,'Осмотреть сейф в стене',()=>safeKO(),()=>S.inside==='doc2'&&!S.paulScene);
 async function safeKO(){S.paulScene=true;S.mode='talk';S.mark=null;lookAt(266.4,1.35,-23.9);
-  await say(HERO,'Сейф — прямо в стене, за его портретом. Заперт, конечно. Что ты здесь прячешь, Эдмунд? Вторую порцию своей отравы?',VO.hero);
+  await say(HERO,'Сейф. За собственным портретом — скромно, доктор. Что там? Ещё одно «окно»?',VO.hero);
   SFX.creak();await wait(.6);await say(HERO,'…Кто здесь?!',VO.hero);P.rot+=2.4;CAM.pitch=-.1;await wait(.45);
   SFX.swing();await wait(.3);SFX.thud();S.shake=1;$('flash').style.opacity=1;await wait(.3);lids(false,250);await wait(.5);
   $('fade').style.transitionDuration='300ms';$('fade').style.opacity=1;$('flash').style.opacity=0;noise(2.5,{f:200,vol:.25,att:1,delay:.4});await wait(3);
@@ -155,27 +155,29 @@ async function safeKO(){S.paulScene=true;S.mode='talk';S.mark=null;lookAt(266.4,
   $('fade').style.transitionDuration='1600ms';$('fade').style.opacity=0;lids(true,1400);cv.style.filter='blur(4px)';await wait(1.6);cv.style.transition='filter 2.5s';cv.style.filter='';
   const p=VO.paul,h=VO.hero;
   await say('Отец Пол','Очнулся? Не дёргайся. Морские узлы — единственное, чему меня научил этот город.',p);
-  await say(HERO,'Кто вы такой?.. Голова… Что вам от меня нужно?',h);
-  await say('Отец Пол','Отец Пол. Когда-то — просто «отец Пол», и по воскресеньям в моей часовне не хватало скамеек. Теперь я тот, о ком все забыли.',p);
-  await say('Отец Пол','Тридцать лет назад мальчишка Бернсон четверть часа пролежал на дне — и вышел оттуда избранным. Самим Ктулху избранным, как они шепчут.',p);
-  await say('Отец Пол','Я служу Спящему дольше, чем ты живёшь на свете. Я вёл обряды. Я разжигал костры на пирсе. Но избранный — он. Не я.',p);
-  await say('Отец Пол','А потом у рынка выстроили новую церковь — белую, с витражами. Добрый отец Мэттью… И город забыл старую часовню. Обо мне помнят только братья в робах.',p);
-  await say(HERO,'Мне нет дела до ваших обид. Развяжите меня.',h);
-  await say('Отец Пол','Есть дело, мистер Крейн. Бернсон прав в одном: Грейхейвен должен стать народом Спящего. Рыбьим народом. Это главное дело культа.',p);
-  await say('Отец Пол','Но заслугу получит не он. Я. И я не стану одним из них — останусь человеком. С иммунитетом. Тем, кому послушны все… изменённые.',p);
-  await say('Отец Пол','Для этого мне нужна его сыворотка — законченная. Ты найдёшь Бернсона и вытащишь её из него.',p);
-  await say(HERO,'Вы шутите? Ваш культ прочёсывает улицы. Меня схватят, стоит мне высунуть нос за дверь.',h);
-  await say('Отец Пол','Бернсон дружит со вторым священником города — отцом Мэттью. Когда видения становятся невыносимы, Эд прячется в его новой церкви. Туда не входит никто, кроме самого Мэттью.',p);
-  await say('Отец Пол','А чтобы братья тебя не тронули — вот. *бросает к ногам свёрток* Роба и маска. В них ты один из нас. Никто и не посмотрит.',p);SFX.thud();
-  await say(HERO,'А сами? Сходили бы к своему Мэттью и спросили.',h);
-  await say('Отец Пол','*кашляет* Я старик, мистер Крейн. Колени не держат, руки трясутся. И… скажем так, я не люблю рисковать. Для этого теперь есть ты.',p);
-  await say(HERO,'А если я просто уйду? Пешком через лес — и поминай как звали.',h);
-  await say('Отец Пол','*тихо смеётся* Не уйдёшь. Знаешь, что вколол тебе Бернсон? Не «окно». Яд. Смертельный. Неделя, может, меньше — и ты захлебнёшься собственной кровью.',p);
-  S.shake=.3;await say('Отец Пол','Противоядие знает только он. Так что найти доктора — теперь и твоя забота, не только моя.',p);
-  await say(HERO,'(про себя) Яд… Руки дрожат, в висках стучит… Похоже, старик не врёт.',h);
-  PAUL.walk=[269.1,-16.2];await wait(1.1);SFX.swing();await say('Отец Пол','*перерезает верёвки* Ступай. И да хранит тебя Спящий… пока ты мне нужен.',p);
+  await say(HERO,'Кто вы?.. Голова… Что вам нужно?',h);
+  await say('Отец Пол','Отец Пол. Старая часовня у моря. Ты проходил мимо. Все теперь проходят мимо.',p);
+  await say('Отец Пол','Я крестил половину этого города. И его тоже. Орал на всю часовню — живучий был с рождения.',p);
+  await say('Отец Пол','В девяносто восьмом я служил благодарственную, когда его вынули из сети. Стоял у алтаря и сказал: «знак». Так и напечатали.',p);
+  await say('Отец Пол','Знак. Тридцать лет я смотрю, как он растёт. Сперва в школьных тетрадях. Потом в чужих подвалах.',p);
+  await say(HERO,'Душевно. Развяжите меня.',h);
+  await say('Отец Пол','Потом у рынка выстроили белую церковь. Добрый Мэттью. И вот я старик в пустой часовне, а мальчик ходит к Мэттью исповедоваться.',p);
+  await say('Отец Пол','Он опасен, мистер Крейн. Не мне — всем. Он уже не различает, где кончается его голова и начинается Тот, кто в ней.',p);
+  await say('Отец Пол','Сыворотку надо у него забрать. Готовую. Прежде чем он сам решит, кому её колоть.',p);
+  await say(HERO,'Вот и забирайте. Ваши люди прочёсывают улицы — меня схватят у первого забора.',h);
+  await say('Отец Пол','Мои люди. *усмехается* Мои люди не войдут к Мэттью: он им не откроет. А Эдмунд прячется там, когда Тот говорит слишком громко.',p);
+  await say('Отец Пол','А ты чужой. Чужому, у которого беда, Мэттью откроет. Он так устроен.',p);
+  SFX.thud();await say('Отец Пол','*бросает к ногам свёрток* Роба и маска. На улице братья смотрят на одежду, не на лица. Тебя и не заметят.',p);
+  await say(HERO,'А сами? Сходили бы к своему Мэттью.',h);
+  await say('Отец Пол','*кашляет* Колени. Сорок лет на каменном полу часовни. Теперь не держат даже на ступеньках.',p);
+  await say(HERO,'А если я просто уйду? Через лес — и поминай как звали.',h);
+  await say('Отец Пол','*тихо смеётся* Не уйдёшь. Не «окно» он тебе вколол, сынок. Яд. Неделя, может, меньше — и захлебнёшься собственной кровью.',p);
+  S.shake=.3;await say('Отец Пол','Противоядие — у него в голове. Так что Эдмунд теперь и твоя забота.',p);
+  await say('Отец Пол','И сейф оставь. Там тетрадка да его страхи. Ни капли того, что тебе нужно.',p);
+  await say(HERO,'(про себя) Яд… Руки дрожат, в висках стучит. Или это просто страх. Я уже не отличаю.',h);
+  PAUL.walk=[269.1,-16.2];await wait(1.1);SFX.swing();await say('Отец Пол','*перерезает верёвки* Ступай. Да хранит тебя Спящий. Он, говорят, бережёт полезных.',p);
   PAUL.walk=[277.6,-11.6];S.seated=false;S.paul=true;await wait(.6);lookAt(277.6,1.4,-11.6);await wait(2.6);SFX.creak();PAUL.show=false;await wait(.6);
-  await say(HERO,'Ушёл. Роба, маска… Пахнут морем и воском. Отвратительно — но если это мой пропуск…',h);
+  await say(HERO,'Ушёл. Роба пахнет морем, воском и чьим-то чужим потом. Пропуск так пропуск.',h);
   wearRobe();S.cp=[-110,-33.2];S.cpRoom=null;
   setObj('Доберитесь до новой церкви отца Мэттью — белое здание напротив рыночной улицы.<br><span style="font-size:15px">В робе и маске культисты принимают вас за своего.</span>');S.mark=[-87,-11,null];S.mode='play';
   toast('<b>Вы в робе культиста.</b> Братья в робах не обращают на вас внимания.',6);}
@@ -184,44 +186,84 @@ function tearRobe(){S.disguise=false;S.robeTorn=true;$('mask').style.display='no
 // FP arms in the robe
 let HROBE=null;function heroRobe(){if(!HROBE){const h=CH.hero,pal={cloth:H('#4d1d22'),cuff:H('#32131a'),skin:H('#c9a183')};HROBE=Object.assign({},h,{arm:{up:segM('robe_up',pal),lo:segM('robe_lo',pal)}});}return HROBE;}
 
-// ---------------------------------------------------------------- hallucinations
-const HL={on:false,t:0,lvl:0,pos:[0,0,0],yaw:0,fires:[],M:null};
+// ---------------------------------------------------------------- hallucinations: four different pictures, each one shows a little more
+// 1 the village standing in the flood (a possible fate), 2 the double with the camera (Edward and the Sleeper), 3 blood threads from the doctor (the serum and the leash), 4 the gaze (He looks at both of them)
+const HL={on:false,t:0,lvl:0,pos:[0,0,0],yaw:0,fig:[],dbl:null,B:null,M:null,end:99,rec:null};
+const M_flood=(()=>{const g=new Geo(0),c=H('#14353a'),st=5;for(let x=-150;x<70;x+=st)for(let z=-52;z<50;z+=st)for(const t of[[[x,0,z],[x,0,z+st],[x+st,0,z+st]],[[x,0,z],[x+st,0,z+st],[x+st,0,z]]])for(const p of t)g.vert(p,[0,1,0],c,[0,1,0]);return mesh(g,true);})();
 const HLINES=[null,
- [['Шёпот','…ты… видишь… это… грядёт…'],[HERO,'(задыхаясь) Опять… Огонь. Всё горит — прямо здесь, вокруг меня…'],['Шёпот','…кровь… что я дал… ему… теперь… в тебе…'],[HERO,'Это не по-настоящему. Не по-настоящему…']],
- [['Шёпот','…он… больше… не слышит… меня…'],[HERO,'Снова Ты?! Убирайся из моей головы!'],['Шёпот','…ты… услышишь… ты… придёшь…']],
- [['Шёпот','…ближе… ещё… ближе…'],[HERO,'(хватается за камень) Земля уходит из-под ног… Он там, внутри. Он ждёт.'],['Шёпот','…двое… одна… кровь… разбудите… меня…']],
- [['Шёпот','…не… убивай… его…'],['Шёпот','…он… нужен… мне… приведи… его… ко мне…'],[HERO,'Хватит… ХВАТИТ!']]];
+ [['Шёпот','…тихо… будет… тихо…'],[HERO,'(шёпотом) Все на улице. Стоят рядами. Лицом к морю.'],[HERO,'Вода по колено, и никто не дрожит. Хоть кто-то здесь не пялится на мою камеру…'],['Шёпот','…они… не… ждут… тебя…'],[HERO,'(про себя) Женщина с корзиной. Корзина пустая. А она всё держит.']],
+ [['Шёпот','…ты…'],[HERO,'Куртка моя. Камера моя. Это… я.'],['Шёпот','…ты… уже… был… здесь…'],[HERO,'Нет. Я здесь первый раз. Первый.'],[HERO,'(про себя) Он обернулся. Красный огонёк горит у нас обоих.']],
+ [['Шёпот','…кровь… помнит… дорогу…'],[HERO,'Нити. От него — к каждому из них.'],[HERO,'Капли. Падают… вверх.'],['Шёпот','…куда… он… туда… они…'],[HERO,'(про себя) Одна тянется ко мне. Из шеи — оттуда, куда он уколол.']],
+ [['Шёпот','…двое… одна… кровь…'],[HERO,'Он смотрит на него. На меня. Снова на него.'],['Шёпот','…хорошо…'],['Шёпот','…не… убивай… его… он… нужен…'],[HERO,'(тихо) Хватит.']]];
+// open ground near the hero (the navigation grid knows where the houses are)
+const hallOpen=(x,z)=>!blocked[cellJ(z)*GW+cellI(x)];
+function hallSetup(l,fx,fz){const a0=atan2(fx,fz);
+  if(l===1){const pk=()=>{const r=Math.random();return r<.42?CH.v[floor(Math.random()*4)]:r<.8?CHF.wom[floor(Math.random()*CHF.wom.length)]:CHF.kid[floor(Math.random()*CHF.kid.length)];};
+    for(let i=0;i<120&&HL.fig.length<18;i++){const d=3.8+Math.random()*12,a=a0+(Math.random()-.5)*2.4,x=P.x+sin(a)*d,z=P.z+cos(a)*d;
+      if(hallOpen(x,z)&&!HL.fig.some(f=>hypot(f.x-x,f.z-z)<1.7))HL.fig.push({x,z,ch:pk(),ph:Math.random()*6});}}
+  else if(l===2){let d=9;while(d>3&&!hallOpen(P.x+fx*d,P.z+fz*d))d-=1;HL.dbl={x:P.x+fx*d,z:P.z+fz*d,rot:a0,mv:1,ph:0,up:0,turn:0};}
+  else if(l===3){let d=8;while(d>4&&!hallOpen(P.x+fx*d,P.z+fz*d))d-=1;const bx=P.x+fx*d,bz=P.z+fz*d;HL.B=[bx,bz,a0+PI];
+    for(let i=0;i<8;i++){const a=a0+(i/7-.5)*2.3,x=bx+sin(a)*4.6,z=bz+cos(a)*4.6;HL.fig.push({x,z,ch:CH.v[i%4],rot:atan2(bx-x,bz-z),ph:Math.random()*6});}}}
+// where the camera looks during the vision (called every frame while it lasts)
+function hallLook(fwd){const l=HL.lvl,t=HL.t,ad=S.inside==='cave'&&AD.show;
+  if(l===1)return vLerp(fwd,[P.x,2.6,P.z+16],kf(t,2.4,5.5));
+  if(l===2)return HL.dbl?[HL.dbl.x,1.65,HL.dbl.z]:fwd;
+  if(l===3)return HL.B?vLerp([HL.B[0],1.7,HL.B[1]],[HL.B[0],3.4,HL.B[1]],kf(t,3.5,5.5)):fwd;
+  const head=HL.M?mP(HL.M.head,[0,7.7,-9]):fwd;return ad?(t<2.4||(t>6&&t<8)?[AD.x,1.55,AD.z]:head):head;}
+function hallSnd(l,end){if(!AU.ctx)return;
+  if(l===1){if(end)noise(2.2,{f:500,to:90,vol:.3,att:.1});else{noise(6,{f:520,to:110,vol:.3,att:2.4});tone(46,6,{vol:.22,att:2.2,to:38});}}
+  else if(l===2){if(end){for(let i=0;i<4;i++)noise(.03,{f:3200,type:'highpass',vol:.22,delay:i*.12});tone(60,1.4,{type:'sawtooth',vol:.15,lp:200});}else{for(let i=0;i<6;i++){noise(.035,{f:3200,type:'highpass',vol:.18,delay:i*.42});tone(1700,.03,{type:'square',vol:.04,delay:i*.42+.03});}SFX.roar(5,1.7);}}
+  else if(l===3){if(end)tone(52,1.2,{vol:.3,to:30});else for(let i=0;i<7;i++){SFX.heart(.85);}}
+  else{if(end)SFX.roar(2.5,1.6);else{SFX.roar(7,1.1);noise(2.5,{f:500,vol:.3,to:150});}}}
 async function halluc(lvl){if(HL.on)return;const wasPlay=S.mode==='play';S.mode='talk';HL.on=true;HL.t=0;HL.lvl=lvl;S.halluc=lvl;S.hallN=(S.hallN||0)+1;
-  const fx=sin(P.rot),fz=cos(P.rot);
-  if(S.inside==='cave'){HL.pos=[217,-22,-58];HL.yaw=0;}else{const D=60-lvl*6;HL.pos=[P.x+fx*D,-17+lvl*1.5,P.z+fz*D];HL.yaw=P.rot;}
-  HL.fires=[];for(let i=0;i<12+lvl*5;i++){const a=rnd()*6.28,r=2.6+rnd()*(S.inside?7:15);HL.fires.push([P.x+cos(a)*r,P.z+sin(a)*r,.7+rnd()*1.2+lvl*.15,rnd()*6]);}
+  const fx=sin(P.rot),fz=cos(P.rot),cave=S.inside==='cave';HL.M=null;HL.fig=[];HL.dbl=null;HL.B=null;HL.yaw=P.rot;
+  if(cave){HL.pos=[217,-22,-58];HL.yaw=0;}else{const D=lvl===2?110:60-lvl*6;HL.pos=[P.x+fx*D,lvl===2?-8:-17+lvl*1.5,P.z+fz*D];}
+  hallSetup(lvl,fx,fz);const hudD=$('hud').style.display;$('hud').style.display='none';   // nothing but the picture and the whisper
+  if(lvl===2){const r=$('rec');HL.rec={d:r.style.display,t:$('recT').textContent,i:r.querySelector('i').textContent};r.style.display='block';$('recT').textContent='LIVE';r.querySelector('i').textContent='«ОН СМОТРИТ»';}
   const eye=[P.x,S.crouch?1.08:1.62,P.z],fwd=[P.x+fx*10,1.7,P.z+fz*10];
-  S.camFn=()=>{const k=kf(HL.t,.5,2.6),face=HL.M?mP(HL.M.head,[0,7.7,-9]):fwd;CAM.ge=eye;CAM.gt=vLerp(fwd,face,k*(1-kf(HL.t,HL.end-.6,HL.end)));CAM.fov=1.05+sin(HL.t*2.3)*.05*lvl;};CAM.rate=2.6;
-  $('flash').style.opacity=.7;SFX.roar(4+lvl,1.3-lvl*.08);noise(2.5,{f:500,vol:.25+lvl*.06,to:150});S.shake=.4+lvl*.15;HL.end=99;
+  S.camFn=()=>{const k=kf(HL.t,.5,2.4),e=1-kf(HL.t,HL.end-.6,HL.end);CAM.ge=eye;CAM.gt=vLerp(fwd,hallLook(fwd),k*e);CAM.fov=1.05+sin(HL.t*2.3)*.03*lvl;};CAM.rate=2.6;
+  $('flash').style.opacity=lvl===1?.45:.7;hallSnd(lvl);S.shake=.25+lvl*.1;HL.end=99;
   await wait(1.6);$('flash').style.opacity=0;whisper();
   for(const[w,t]of HLINES[lvl]){if(w==='Шёпот')whisper();await say(w,t,w===HERO?VO.hero:VO.wh);}
-  await wait(.8+lvl*.3);HL.end=HL.t+1.4;SFX.roar(2.5,1.6);await wait(1.4);
+  await wait(.8+lvl*.3);HL.end=HL.t+1.4;hallSnd(lvl,true);await wait(1.4);
   $('fade').style.transitionDuration='120ms';$('fade').style.opacity=1;await wait(.25);
-  HL.on=false;S.halluc=0;S.camFn=null;S.dizzy=5+lvl*2.5;S.dizzyLvl=lvl;camSnap();$('fade').style.transitionDuration='700ms';$('fade').style.opacity=0;
+  if(HL.rec){const r=$('rec');r.style.display=S.rec?'block':'none';$('recT').textContent=HL.rec.t;r.querySelector('i').textContent=HL.rec.i;HL.rec=null;}
+  $('hud').style.display=hudD;  HL.on=false;S.halluc=0;S.camFn=null;HL.fig=[];HL.dbl=null;HL.B=null;S.dizzy=3+lvl*2;S.dizzyLvl=lvl;camSnap();$('fade').style.transitionDuration='700ms';$('fade').style.opacity=0;
   if(wasPlay)S.mode='play';}
-function hallTick(dt){if(HL.on){HL.t+=dt;const l=HL.lvl,t=HL.t;S.shake=max(S.shake,.1+l*.06);
-    CAM.roll=sin(t*1.7)*.05*l+sin(t*4.3)*.012*l;
-    let f='blur('+(l*.5+.4*sin(t*3)).toFixed(2)+'px) saturate('+(1.05+l*.05)+') contrast('+(1+l*.04)+') hue-rotate('+(sin(t*.9)*l*4).toFixed(1)+'deg)';
-    if(l>=3&&Math.random()<.02*l)f+=' invert(1)';cv.style.filter=f;
-    if(Math.random()<.25)PT.add(5,P.x+rr(-6,6),rr(.2,2),P.z+rr(-6,6),rr(-1,1),1.5+Math.random()*2,rr(-1,1),.08+Math.random()*.08,1.6,[1,.5+Math.random()*.3,.15,.9],-.5);
-    if(Math.random()<.04)tone(400+Math.random()*500,.6,{type:'sawtooth',vol:.04,to:250,lp:1800});return;}
-  if(S.dizzy>0){S.dizzy-=dt;const k=min(1,S.dizzy/4),l=S.dizzyLvl||1;CAM.roll=sin(S.t*1.3)*.04*l*k;cv.style.filter=S.dizzy>0?'blur('+(k*l*.35).toFixed(2)+'px) saturate('+(1+k*.3)+')':'';if(S.dizzy<=0)CAM.roll=0;}
+const HFILT=[null,'saturate(.45) brightness(.92)','grayscale(.65) contrast(1.18)','saturate(1.7) contrast(1.15) hue-rotate(-14deg)','hue-rotate(16deg) saturate(1.2)'];
+function hallTick(dt){if(HL.on){HL.t+=dt;const l=HL.lvl,t=HL.t;S.shake=max(S.shake,.08+l*.04);
+    CAM.roll=sin(t*1.7)*.04*l+sin(t*4.3)*.01*l;
+    let f=HFILT[l]+' blur('+(.25+l*.12+.25*sin(t*3)).toFixed(2)+'px)';
+    if(l===2&&Math.random()<.025)f+=' invert(1)';if(l===3)f+=' brightness('+(1+.14*max(0,sin(t*7.5))).toFixed(2)+')';cv.style.filter=f;
+    const d=HL.dbl;if(d){const yaw=HL.yaw;if(t<3.2){d.mv=1;d.ph+=dt*4.2;d.x+=sin(yaw)*1.7*dt;d.z+=cos(yaw)*1.7*dt;}else{d.mv=0;d.turn=min(1,d.turn+dt/1.5);d.rot=yaw+PI*d.turn;if(t>4.8)d.up=min(1,d.up+dt*1.4);}}
+    // spores and motes, a different weather in each
+    if(l===1&&Math.random()<.5)PT.add(5,P.x+rr(-9,9),rr(.1,1.6),P.z+rr(-9,9),rr(-.2,.2),.25+Math.random()*.2,rr(-.2,.2),.05,3,[.5,.95,.85,.4],0);
+    if(l===2&&Math.random()<.3)PT.add(5,P.x+rr(-6,6),rr(.3,2.5),P.z+rr(-6,6),rr(-.3,.3),rr(-.2,.2),rr(-.3,.3),.04,.35+Math.random()*.4,[.95,.95,1,.6],0);
+    if(l===4&&Math.random()<.4)PT.add(5,P.x+rr(-7,7),3.2,P.z+rr(-7,7),0,-.5,0,.05,3,[.4,.95,.9,.5],0);
+    if(l===3&&Math.random()<.04*(1+(HL.t*7.5%PI<.4))||l===4&&Math.random()<.03)tone(300+Math.random()*400,.6,{type:'sawtooth',vol:.03,to:200,lp:1500});return;}
+  if(S.dizzy>0){S.dizzy-=dt;const k=min(1,S.dizzy/4),l=S.dizzyLvl||1;CAM.roll=sin(S.t*1.3)*.04*l*k;cv.style.filter=S.dizzy>0?'blur('+(k*l*.3).toFixed(2)+'px) saturate('+(1+k*.3)+')':'';if(S.dizzy<=0)CAM.roll=0;}
   else if(!S.drug&&!SAC.on&&!RL.on&&CAM.roll){CAM.roll=0;}}
-function drawHalluc(){if(!HL.on)return;const t=S.t,l=HL.lvl;
-  const sp=FIN.pose,sm=FIN.M,hl=FIN.headLook;const pose=cthPose(24);Object.assign(pose,{x:HL.pos[0],y:HL.pos[1]+(1-kf(HL.t,0,2.5))*-14,z:HL.pos[2],sc:1.5+l*.12,yaw:HL.yaw,track:1,eyes:1});
-  FIN.headLook=[P.x,1.6,P.z];FIN.pose=pose;FIN.M=cthMats(pose);HL.M=FIN.M;drawCthulhu();FIN.pose=sp;FIN.M=sm;FIN.headLook=hl;
-  const near=HL.fires.map(f=>[hypot(f[0]-P.x,f[1]-P.z),f]).sort((a,b)=>a[0]-b[0]);
-  for(const[d,[x,z,s,ph]]of near)bigFire(x,0,z,s,ph,t,false);
-  for(let i=0;i<2&&i<near.length;i++){const f=near[i][1];fireLight(f[0],1.6,f[1],10+f[2]*2,f[3],t);}
-  if(Math.random()<.12*l)SFX.crackle(.6+l*.2);
-  if(!S.inside)HOUSES.forEach((b,i)=>{const cx=(b[0]+b[2])/2,cz=(b[1]+b[3])/2,d=hypot(cx-P.x,cz-P.z);if(d>70)return;const o=b[4],y=(o.h||3.2)+(o.rh||2.2)*.6;
-    bigFire(cx,y-1,cz,2.2,i*1.7,t,d>25&&d<60);});}
-
+function hallCth(x,y,z,sc,look){const sp=FIN.pose,sm=FIN.M,hl=FIN.headLook,pose=cthPose(24);Object.assign(pose,{x,y,z,sc,yaw:HL.yaw,track:1,eyes:1});FIN.headLook=look;FIN.pose=pose;FIN.M=cthMats(pose);HL.M=FIN.M;drawCthulhu();FIN.pose=sp;FIN.M=sm;FIN.headLook=hl;}
+function drawHalluc(){if(!HL.on)return;const t=S.t,l=HL.lvl,ht=HL.t,A=l===4&&S.inside==='cave'&&AD.show;
+  if(l===1){draw(M_flood,mT(0,-.9+kf(ht,.4,5)*1.6,0),0,1,2);   // the street fills with water while they stand and face the sea
+    let n=0;const nr=HL.fig.map(f=>[hypot(f.x-P.x,f.z-P.z),f]).sort((a,b)=>a[0]-b[0]);
+    for(const[d,f]of nr){drawChar(f.ch,f.x,0,f.z,0,{ph:f.ph,mv:0,noBlob:true,aR:.05,aL:-.05});if(n++<3)light(f.x,2.2,f.z,5,[.3,.8,.74]);}}
+  else if(l===2){const d=HL.dbl;
+    draw(M_flood,mT(0,-.3,0),0,1,2);   // the same water, lower: only the street where he walks
+    hallCth(HL.pos[0],HL.pos[1]+(1-kf(ht,0,3))*-8,HL.pos[2],3.2,d?[d.x,1.6,d.z]:[P.x,1.6,P.z]);   // far in the fog: only the eyes are lit
+    if(d){const u=d.up;drawChar(CH.hero,d.x,0,d.z,d.rot,{ph:d.ph,mv:d.mv,noBlob:true,look:0,aR:u?lerp(0,-1.6,u):null,eR:u?1.4*u:null,cR:u?1.2:null});
+      light(d.x+sin(d.rot)*.5,1.6,d.z+cos(d.rot)*.5,u?4:1,[1,.15,.1]);light(d.x,2.2,d.z,7,[.7,.85,.9]);}}
+  else if(l===3&&HL.B){const B=HL.B;
+    drawChar(CHF.doc,B[0],0,B[1],B[2],{mv:0,look:0,noBlob:true,aR:-1.35,aL:-1.35,eR:.25,eL:.25});
+    for(const f of HL.fig){drawChar(f.ch,f.x,0,f.z,f.rot,{ph:f.ph,mv:0,noBlob:true,look:0,aR:-1.35+sin(t*7+f.ph)*.12,aL:-1.25+sin(t*6+f.ph)*.12,cR:1.3,cL:1.3});
+      if(Math.random()<.7){const u=Math.random(),sg=sin(u*PI)*.5;PT.add(5,lerp(B[0],f.x,u),lerp(1.45,1.3,u)-sg*.5,lerp(B[1],f.z,u),(f.x-B[0])*.4,-.1,(f.z-B[1])*.4,.07,.55,[.85,.05,.04,.95],0);}}
+    if(Math.random()<.9){const u=Math.random(),sg=sin(u*PI)*.4;PT.add(5,lerp(B[0],P.x,u),lerp(1.45,1.35,u)-sg*.4,lerp(B[1],P.z,u),(P.x-B[0])*.4,-.1,(P.z-B[1])*.4,.08,.6,[.95,.08,.05,.97],0);}   // the one thread that runs to the hero's own neck
+    if(Math.random()<.5)PT.add(5,B[0]+rr(-.4,.4),1.1,B[1]+rr(-.4,.4),0,1.1,0,.06,2.2,[.8,.05,.04,.9],-.1);
+    draw(M_syr,mM(mT(B[0],3.2+sin(t*1.3)*.15,B[1]),mRy(t*.8),mRx(-.5),mS(5,5,5)),0);light(B[0],3.2,B[1],10,[.3,.9,.7]);light(B[0],1.4,B[1],8,[.9,.1,.1]);}
+  else if(l===4){const at=A&&(floor(ht/2.4)%2)?[P.x,1.6,P.z]:A?[AD.x,1.6,AD.z]:[P.x,1.6,P.z];
+    hallCth(HL.pos[0],HL.pos[1]+(1-kf(ht,0,2.5))*-14,HL.pos[2],1.5+l*.12,at);
+    light(at[0],2.2,at[2],7+sin(t*5)*1.5,[.4,1,.9]);}
+  if(Math.random()<.12*l)SFX.crackle(.4);}
 // ---------------------------------------------------------------- the new church
 async function churchDoor(){S.mode='talk';lookAt(-87,1.4,-12);
   if(!S.knock){S.knock=true;SFX.door();await wait(.4);await say(HERO,'Заперто. Попробую отмычки…',VO.hero);SFX.click();await wait(.5);SFX.click();await wait(.5);
@@ -239,7 +281,7 @@ async function throwRock(){const near=EN.find(e=>e.active&&e.kind!=='f'&&e.state
   await say(HERO,'(шёпотом) Тихо… Никто не видел. Теперь — внутрь.',VO.hero);
   await fade(1,500);noise(.5,{f:2600,type:'highpass',vol:.12});await wait(.3);noise(.3,{f:900,vol:.2});tearRobe();S.inside='church';P.x=208.4;P.z=-32.2;P.rot=PI/2;CAM.pitch=0;camSnap();await fade(0,600);
   setObj('Поговорите с отцом Мэттью.');S.cp=[-96.4,-18.2];
-  await say(HERO,'Чёрт! Роба зацепилась за осколки и разошлась по швам. Маска — вдребезги. Теперь я снова просто чужак с камерой.',VO.hero);
+  await say(HERO,'Роба разошлась по швам, маска вдребезги. Снова просто чужак с камерой. Хоть что-то знакомое.',VO.hero);
   toast('<b>Маскировки больше нет.</b> На улице культисты снова узнают вас — бегите и прячьтесь.',6);
   churchScene();}
 async function churchScene(){S.mode='talk';Object.assign(MATT,{show:true,x:214,z:-43.6,rot:0});walkPath(MATT,[[214,-32.4],[210.6,-32.4]]);MATT.sp=1.9;   // down the aisle, then between the pews
@@ -251,18 +293,23 @@ async function churchScene(){S.mode='talk';Object.assign(MATT,{show:true,x:214,z
   await say(HERO,'Нет! Роба — маскировка. Я Эдвард Крейн, журналист. Отец Мэттью, прошу, выслушайте меня.',h);
   await say('Отец Мэттью','Мне нечего вам сказать. Уходите тем же путём, каким пришли.',m);
   await say(HERO,'Доктору Бернсону грозит беда. Отец Пол хочет до него добраться — его люди уже ищут доктора по всему городу.',h);
-  await say('Отец Мэттью','*бледнеет* Пол… Этот старый стервятник так и не простил Эду… Откуда вы знаете?',m);
+  await say('Отец Мэттью','*бледнеет* Пол… Господи. Он так и не простил Эду той заметки в газете. Откуда вы знаете?',m);
   await say(HERO,'Пол сам мне сказал. Он думает, что я на его стороне. Если я найду доктора раньше — успею его предупредить. Где он?',h);
-  await say('Отец Мэттью','*долгая пауза* …Сегодня он не приходил. Значит, он в пещере — у северного обрыва, за старой каменоломней. Он ходит туда говорить с Ним.',m);
-  await say('Отец Мэттью','Когда видения становятся совсем невыносимы. Или когда ему нужен совет — как довести до конца эту проклятую сыворотку.',m);
-  await say('Отец Мэттью','А сегодня он прибегал сюда — белый как полотно. Твердил, что видения какого-то приезжего «не сходятся». Что Он показал не то, что обещал. Ушёл спросить Его — почему.',m);
-  await say('Отец Мэттью','*оглядывается на прихожан и отводит вас к стене* Мистер Крейн. Одно слово — наедине.',m);walkPath(MATT,[[213.9,-32.4],[213.9,-35.6],[208.6,-35.6]]);await wait(.6);P.x=208.6;P.z=-34;lookAt(MATT.x,1.6,MATT.z);while(walking(MATT)){lookAt(MATT.x,1.6,MATT.z);await wait(.1);}lookAt(MATT.x,1.6,MATT.z);
-  await say('Отец Мэттью','Не причиняйте ему зла. Эдмунд делает эту сыворотку не по своей воле. Каждый раз, когда он противится приказу, видений становится больше, а боль — невыносимей.',m);
-  await say('Отец Мэттью','Он не безумный доктор. Он пытается спасти своих людей единственным способом, который ему оставили. Он бедный человек, которого пытает древний бог.',m);
-  await say(HERO,'Этот «бедный человек» вколол мне яд, святой отец. Смертельный.',h);
-  S.shake=.15;await say('Отец Мэттью','*отшатывается и смотрит на вас широко раскрытыми глазами* Что?.. Нет… Эд не мог… *крестится* Господи, помилуй.',m);
-  await say('Отец Мэттью','…И всё же. Я вас прошу. Пощадите его.',m);
-  await say('Отец Мэттью','Выходите через дверь — я задвину засов за вами. И да хранит вас Господь… если Он ещё слышит этот город.',m);
+  await say('Отец Мэттью','*долгая пауза* …Я не должен. *крестится* Он был здесь час назад. Теперь — в пещере, у северного обрыва, за старой каменоломней.',m);
+  await say('Отец Мэттью','Он ходит туда говорить с Ним. Когда видения невыносимы. Или когда не сходится сыворотка.',m);
+  await say('Отец Мэттью','Прибежал белый как полотно. Твердил, что видения приезжего «не сходятся». Что Он показал не то, что обещал.',m);
+  await say('Отец Мэттью','Ушёл спросить Его — почему.',m);
+  await say('Отец Мэттью','*оглядывается на прихожан, отводит вас к стене* Мистер Крейн. Одно слово — без них.',m);
+  await say('Отец Мэттью','Не причиняйте ему зла. Каждый раз, когда он противится, видения сильнее. Боль сильнее. Он сам мне говорил.',m);
+  await say('Отец Мэттью','Где говорил — не спрашивайте. Я священник. Есть вещи, которые сказаны не мне.',m);
+  await say('Отец Мэттью','Он бедный человек, мистер Крейн. Бедный человек.',m);
+  await say(HERO,'Тридцать два номера у него на доске. Он вам рассказывал, откуда они?',h);
+  await say('Отец Мэттью','*долго молчит* Тайна исповеди не знает исключений. Так меня учили.',m);
+  await say('Отец Мэттью','Я повторял это каждый раз, когда на почте вешали новое «Разыскивается». Сначала помогало.',m);
+  await say(HERO,'Бедный человек вколол мне яд, святой отец. В этом он тоже исповедовался?',h);
+  S.shake=.15;await say('Отец Мэттью','*отшатывается* Нет. Этого… нет. *крестится* Господи, помилуй.',m);
+  await say('Отец Мэттью','*смотрит на прихожан, потом на дверь* Найдите его. Если до рассвета от вас ничего — я пойду сам. Хватит с меня засова.',m);
+  await say('Отец Мэттью','Выходите через боковую дверь — я задвину засов за вами. Пока. И да хранит вас Господь… если Он ещё слышит этот город.',m);
   walkPath(MATT,[[213.9,-35.6],[213.9,-28]]);S.church=true;S.toCave=true;S.cp=[-87,-9.4];S.cpRoom=null;
   setObj('Доберитесь до пещеры у северного обрыва — за старой каменоломней, на северо-востоке.<br><span style="font-size:15px">Маскировки больше нет: культисты узнают вас. Бегите и прячьтесь.</span>');S.mark=[214,-26.6,'church'];S.mode='play';}
 function murmur(){for(let i=0;i<5;i++)mumble(1.4,150+i*30,false,.06,true);}
@@ -286,13 +333,15 @@ async function caveTalk(){S.caveTalk=true;S.mode='talk';S.mark=null;chantLoop(fa
   await say('Доктор Бернсон','Он не мог… Тридцать лет! Тридцать лет я делал эту сыворотку не впустую. НЕ ВПУСТУЮ!',{pitch:110,vol:.3,dur:3});
   await say(HERO,'(сквозь зубы) Хватит. Пол говорит, ваша отрава убьёт меня через неделю. Может, через день. У меня нет времени на ваши истерики.',h);
   await halluc(4);S.mode='talk';lookAt(AD.x,1.62,AD.z);
-  await say(HERO,'(хрипло) Слушайте меня внимательно. Либо вы идёте со мной в лабораторию и заканчиваете то, что начали…',h);
-  await say(HERO,'…либо я сделаю так, что этот город похоронит вас раньше, чем проснётся ваш бог. Клянусь.',{pitch:118,dur:4});
-  await say('Доктор Бернсон','*долгая пауза* …Хорошо. ХОРОШО! Я пойду с вами. Только уберите руки.',d);
-  await say('Доктор Бернсон','*шёпотом, оглядываясь на вход* Но Пол не должен узнать. Главный компонент сыворотки — моя кровь. Он наделил её чем-то… чего нет ни у кого.',d);
-  await say('Доктор Бернсон','Ни у кого — кроме вас. Тогда, в кабинете, я вколол вам не сыворотку. Чистую вытяжку — ту самую силу, в предельной концентрации. Теперь она течёт в ваших жилах.',d);
-  await say('Доктор Бернсон','Чтобы довести сыворотку, нужно погрузиться в мир кошмаров. В руины Р\'льеха. В самом их конце — Он, на троне. Его нужно пробудить, дойдя до Него.',d);
-  await say('Доктор Бернсон','Один я ни разу не дошёл: город рушится и выбрасывает меня обратно. Но двое, связанные одной кровью… Двое продержатся достаточно долго.',d);
+  await say(HERO,'(хрипло) Слушайте. Либо вы идёте со мной в лабораторию и заканчиваете то, что начали…',h);
+  await say(HERO,'…либо я отведу вас к Полу. Сам. За руку.',{pitch:118,dur:4});
+  await say('Доктор Бернсон','*долгая пауза* …К Полу. Да. Вы бы отвели.',d);
+  await say('Доктор Бернсон','Хорошо. Уберите руки, я не убегу. Мне больше некуда.',d);
+  await say('Доктор Бернсон','*оглядывается на вход* Но Пол не должен знать. Главный компонент — моя кровь. Её дали мне там, внизу. Больше ни у кого такой нет.',d);
+  await say('Доктор Бернсон','Ни у кого — кроме вас. В кабинете я вколол вам не сыворотку. Чистую вытяжку, без примесей. Она теперь в вас.',d);
+  await say(HERO,'(про себя) Вытяжка. Не яд. Значит, Пол врал — и знал, что я поверю.',VO.hero);
+  await say('Доктор Бернсон','Чтобы довести сыворотку, нужно пройти Р\'льех до конца. До трона. Дойти до Него — и чтобы Он открыл глаза.',d);
+  await say('Доктор Бернсон','Один я ни разу не дошёл: город выталкивает меня. Тридцать лет выталкивает. А Он говорит: «Двое». Теперь я понимаю — чего.',d);
   await say(HERO,'Вы хотите, чтобы я пошёл туда? В ваш кошмар?',h);
   await say('Доктор Бернсон','В наш, мистер Крейн. Теперь — в наш. Дайте руку.',d);
   // the cut palms, the handshake, the spell
@@ -380,9 +429,12 @@ async function rlWin(){if(!RL.on||RL.fly)return;S.mode='talk';RL.fly=.001;const 
   lids(false,10);$('white').style.transitionDuration='1500ms';$('white').style.opacity=0;await wait(1.6);lids(true,1300);await wait(1.4);
   await say(HERO,'(хрипло) Пещера… Холодный пол. Ладонь вся в крови.',VO.hero);
   AD.pose='stand';await wait(.6);
-  await say('Доктор Бернсон','Вы видели?.. Он открыл глаза. Он… посмотрел на нас.',VO.doc);
-  await say(HERO,'Я видел только свет. Один только свет.',VO.hero);
-  await say('Доктор Бернсон','Значит — получилось. Да поможет нам Бог, мистер Крейн… Получилось.',VO.doc);
+  await say('Доктор Бернсон','Вы видели?.. Он открыл глаза. Он посмотрел на нас.',VO.doc);
+  await say(HERO,'Я видел только свет.',VO.hero);
+  await say('Доктор Бернсон','На меня. Потом на вас. Потом снова на меня. Долго. Будто сравнивал.',VO.doc);
+  await say(HERO,'Почему я? Почему мне Он показал огонь?',VO.hero);
+  await say('Доктор Бернсон','*не сразу* Это единственное, чего я не знаю.',VO.doc);
+  await say('Доктор Бернсон','*смотрит на ладонь* Получилось. Я знаю, как это закончить. Да поможет нам Бог, мистер Крейн.',VO.doc);
   await wait(.6);act3Start();}
 function drawRlyeh(){if(S.inside!=='rlyeh'||!M_rl)return;draw(M_rl,null,.05);const k=RL.t/RL.max;
   const sp=FIN.pose,sm=FIN.M,hl=FIN.headLook;const pose=cthPose(26);Object.assign(pose,{x:800,y:15,z:214,sc:.95,yaw:0,sit:1,track:RL.fly?1:.6,eyes:RL.fly?1+kf(RL.fly,1.5,8)*7:1,hand:[[-27,1+sin(S.t*.6)*.6,-15],[27,1+sin(S.t*.6+1)*.6,-15]],curl:[.55,.6]});   // hands on the armrests
