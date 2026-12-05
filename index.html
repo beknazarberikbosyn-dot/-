@@ -3291,7 +3291,7 @@ function refTick(dt){for(const c of REF)if(c.goal!==c.mo){const m0=c.mo;c.mo+=cl
 // ---------------------------------------------------------------- 7. episode 5: the first changes in the church (T7-01..08)
 const rs=(c,dx=0,f=.85)=>a4shot(()=>[c.x+dx+sin(S.t*.3)*.15,1.5,c.z-2.5],()=>[c.x,1.4,c.z],{d:6,fov:f});   // a shot of a person in the church, from the altar side
 async function firstChanges(){A4.ph='fc';crwInit();cityMeshes();S.mode='talk';S.mark=null;CITY.st=1;CITY.on=true;const hv=VO.hero,dv=VO.doc,hu=refBy('Хью'),fi=refBy('Рыбак у прилавка'),me=refBy('Мужчина у церкви'),tr=refBy('Торговка рыбой'),bi=refBy('Билли');
-  rs(hu);hu.goal=1.3;hu.rate=.12;fi.goal=1.7;fi.rate=.1;tr.goal=1.1;tr.rate=.08;bi.goal=1.1;bi.rate=.08;
+  rs(hu);hu.goal=1.7;hu.rate=.28;fi.goal=2.1;fi.rate=.22;tr.goal=1.4;tr.rate=.2;bi.goal=1.2;bi.rate=.16;
   await say('Хью','Не усидел я за засовом, доктор. Вышел за сыном — в окно. Не нашёл. *трёт ладони* Пальцы ломит. Как к погоде.',VO.vil);
   await say(HERO,'(про себя) Рыбак у сетей. С ним я говорил в первый вечер. «Рыба сама приходит, когда зовут».',hv);
   a4shot([hu.x+.5,1.25,hu.z-1.25],[hu.x,1.0,hu.z-.1],{d:5,fov:.6,sh:.1});
