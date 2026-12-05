@@ -50,6 +50,14 @@ function crwUpd(c,dt){if(!c.on)return;
   const m0=c.mo;c.mo+=clamp(c.goal-c.mo,-c.rate*dt,c.rate*dt);
   if(floor(c.mo)>floor(m0)&&hypot(c.x-P.x,c.z-P.z)<18&&!S.inside){[SFX4.skin,SFX4.wet,SFX4.bone,SFX4.tear][min(3,floor(c.mo)-1)]();c.cv=1;}
   c.cv=max(0,c.cv-dt*.45);c.mv=0;
+  // ordinary folk flee a nearby hunter in chase/alert, or Matthew mid-rampage, instead of standing like dolls
+  if(c.beh!=='rage'&&!c.lie&&c.beh!=='sink'&&c.beh!=='sea'){let tx=null,tz=null,td=14;
+    for(const h of CRW){if(h===c||!h.on||!h.hunter||h.beh!=='rage'||(h.hs!=='chase'&&h.hs!=='alert'))continue;const dd=hypot(h.x-c.x,h.z-c.z);if(dd<td){td=dd;tx=h.x;tz=h.z;}}
+    if(MWK.on&&MATT.show&&(MWK.st==='chase'||MWK.st==='alert')){const dd=hypot(MATT.x-c.x,MATT.z-c.z);if(dd<td){td=dd;tx=MATT.x;tz=MATT.z;}}
+    if(tx!=null){c.panic=.6;const ex=c.x-tx,ez=c.z-tz,d=hypot(ex,ez)||1,sp=c.sp*1.7;c.x+=ex/d*sp*dt;c.z+=ez/d*sp*dt;faceTo(c,atan2(ex,ez),dt,4);c.mv=1;c.ph+=dt*sp*2.3;
+      if(!c.scrT||S.t-c.scrT>7){c.scrT=S.t;scream(.35);}
+      return;}}
+  c.panic=max(0,(c.panic||0)-dt);
   if(c.beh==='walk'){const w=c.path[c.pi];if(!w){c.beh=w===undefined&&c.path[c.path.length-1][1]>60?'sink':'sea';c.hold=1;}else{
       if(c.mo>=1.5&&c.mo<3.4&&c.cv>.4)c.mv=0;else if(crwGo(c,w,c.sp*(c.mo>3?1.15:c.mo>1.5?.85:1.4)*(c.cv>.3?.3:1),dt))c.pi++;}}
   else if(c.beh==='sink'){c.y-=dt*.45;c.mv=.3;if(c.y<-2.3){c.on=false;if(hypot(c.x-P.x,c.z-P.z)<40)SFX.bubbles();}}
@@ -57,18 +65,26 @@ function crwUpd(c,dt){if(!c.on)return;
   else if(c.beh==='sea')faceTo(c,0,dt,2);
   else if(c.lie){}
   else if(c.beh==='stand'&&c.mo<1.2&&!c.hold&&Math.random()<dt*.1)c.rot+=rr(-.5,.5);}
-// a hunter: wanders its points, hears, sees; once it has noticed it runs until the line of sight is broken or it catches
-function crwHunt(c,dt){const q=crwSees(c),M=c,pr=S.mode==='play'&&!S.inside;
-  if(c.hs==='idle'||c.hs==='search'){if(c.hs==='idle'){const w=c.pts[c.pi];c.mv=0;if(crwGo(c,w,c.sp,dt))c.pi=(c.pi+1)%c.pts.length;}else{c.t-=dt;c.rot+=sin(S.t*1.7)*dt*1.2;if(c.t<=0)c.hs='idle';}
-    if(pr){if(q.vis||q.hear)c.seen=min(1.2,c.seen+dt*(q.vis?1.5:1)*(1.3-q.dp/q.r*.7));else c.seen=max(0,c.seen-dt*.7);if(c.seen>=1){c.hs='alert';c.t=.8;SFX.roar(2,1.2);S.shake=.4;toast('<b>Оно заметило вас.</b> Бегите — разорвите линию взгляда.',3.5);}}
+// a hunter: wanders its points, hears, sees; once it has noticed it runs until the line of sight is broken or it catches. Idle, it also
+// watches for an ordinary resident within reach (c.vt) and goes for them instead — it does not spare its own kind's victims.
+function crwHunt(c,dt){const pr=S.mode==='play'&&!S.inside,vt=c.vt,tx=vt?vt.x:P.x,tz=vt?vt.z:P.z;
+  const q=vt?{dp:hypot(tx-c.x,tz-c.z),vis:los(c.x,c.z,tx,tz,false),hear:false,r:9}:crwSees(c),M=c;
+  if(c.hs==='idle'||c.hs==='search'){if(c.hs==='idle'){const w=c.pts[c.pi];c.mv=0;if(crwGo(c,w,c.sp,dt))c.pi=(c.pi+1)%c.pts.length;
+      let best=null,bd=6.5;for(const o2 of CRW){if(o2===c||!o2.on||o2.hunter||o2.mo>=3.5||o2.lie)continue;const dd=hypot(o2.x-c.x,o2.z-c.z);if(dd<bd&&los(c.x,c.z,o2.x,o2.z,false)){bd=dd;best=o2;}}
+      if(best){c.vt=best;c.hs='alert';c.t=.6;SFX.roar(1.6,1.25);return;}}
+    else{c.t-=dt;c.rot+=sin(S.t*1.7)*dt*1.2;if(c.t<=0){c.hs='idle';c.vt=null;}}
+    if(pr){if(q.vis||q.hear)c.seen=min(1.2,c.seen+dt*(q.vis?1.5:1)*(1.3-q.dp/q.r*.7)*(c.hs==='idle'?.6:1));else c.seen=max(0,c.seen-dt*.7);if(c.seen>=1){c.hs='alert';c.t=.8;c.vt=null;SFX.roar(2,1.2);S.shake=.4;toast('<b>Оно заметило вас.</b> Бегите — разорвите линию взгляда.',3.5);}}
     else c.seen=max(0,c.seen-dt);}
-  else if(c.hs==='alert'){c.t-=dt;faceTo(c,atan2(P.x-c.x,P.z-c.z),dt,10);if(c.t<=0){c.hs='chase';c.lost=0;}}
-  else if(c.hs==='chase'){goDir(M,P.x,P.z,4.5,dt);c.ph+=dt*4;if(q.dp<1.25&&S.mode==='play'){c.hs='search';c.t=5;die(c);return;}
-    if(!q.vis||S.inside)c.lost+=dt;else c.lost=max(0,c.lost-dt*2);if(c.lost>3.6||q.dp>36||S.inside){c.hs='search';c.t=4;c.seen=0;}}
+  else if(c.hs==='alert'){c.t-=dt;faceTo(c,atan2(tx-c.x,tz-c.z),dt,10);if(c.t<=0){c.hs='chase';c.lost=0;}}
+  else if(c.hs==='chase'){goDir(M,tx,tz,4.5,dt);c.ph+=dt*4;
+    if(q.dp<1.25){if(vt){vt.lie=1;c.hs='search';c.t=3;c.vt=null;}else if(S.mode==='play'){c.hs='search';c.t=5;die(c);}return;}
+    if(!q.vis||(!vt&&S.inside))c.lost+=dt;else c.lost=max(0,c.lost-dt*2);
+    if(c.lost>3.6||q.dp>36||(!vt&&S.inside)){c.hs='search';c.t=4;c.seen=0;c.vt=null;}}
   if(c.hs==='chase')c.mv=1;
   if(c.mv&&c.hs!=='alert'){c.sc=(c.sc||0)-dt;if(c.sc<=0){c.sc=c.hs==='chase'?.3:.62;mwStep(clamp(1.1-hypot(c.x-P.x,c.z-P.z)/45,0,1));}}}
 function crwPose(c){const t=S.t,r=moRig(c.mo,c.bd),o={ph:c.ph,mv:c.mv},cv=c.cv*(.5+.5*sin(t*33+c.ph));let hu=0;
   if(c.lie){o.lie=true;o.fall='collapse';o.fallDir=c.rot;o.mv=0;}
+  else if(c.panic>0){o.aR=-1.2+sin(c.ph)*.4;o.aL=-1.2-sin(c.ph)*.4;o.eR=.65;o.eL=.65;o.cR=1.1;o.cL=1.1;hu=.2;}
   else if(c.beh==='hold'){o.aR=-.85+sin(t*1.3+c.ph)*.08;o.eR=.7;o.cR=1;o.aL=-.15;o.look=sin(t*.5+c.ph)*.5;hu=.12;}
   else if(c.beh==='sea'){o.aR=-.18+sin(t*.8+c.ph)*.05;o.aL=-.16;o.look=sin(t*.35+c.ph)*.12;hu=.05;o.mv=0;}
   else if(c.beh==='rage'){const ch=c.hs==='chase',al=c.hs==='alert';if(ch||al){o.aR=-1.15+sin(c.ph)*.5;o.aL=-1.15-sin(c.ph)*.5;o.eR=.5;o.eL=.5;o.cR=1.4;o.cL=1.4;hu=.25;}else{o.look=sin(t*.9+c.ph)*.8;hu=.1;}}
@@ -312,7 +328,7 @@ function cityPlay(dt){if(!A4.on)return;const ph=A4.ph;
     if(P.z>25&&P.x<-85)cityCatastrophe();}
   if(ph==='escort'){if(P.z<30&&S.cp[1]>30)S.cp=[-100,30];if(!A4.esc&&P.z<27&&P.z>12)passageT();if(A4.esc===1&&P.z<11)S.cp=[-100,10];if(A4.esc===1&&P.z<3.5)visionT();
     if(A4.esc===2&&P.z<-3)S.cp=[-99,-5];}
-  if(ph==='origin2'||ph==='quay'){if(ph==='origin2'&&!S.inside){A4.ph='quay';}}
+  if(ph==='origin2'||ph==='quay'){if(ph==='origin2'&&!S.inside){A4.ph='quay';S.mark=[-88,55,null];}}
   if(A4.ph==='quay'){if(P.z>31&&S.cp[1]<31)S.cp=[-100,31];if(P.z>12&&S.cp[1]<12)S.cp=[-100,12];if(!A4.t22&&P.z>34){A4.t22=1;qSay([[BD,'*считает шёпотом* Прилив должен быть через четыре часа. А вода уже у рынка.',VO.doc]]);}
     if(P.z>50.6&&abs(P.x+88)<5)quayScene();}
   if(A4.ph==='girl'&&P.z>36&&!GIRL.on){GIRL.on=true;GIRL.x=GIRL_AT[0];GIRL.z=GIRL_AT[1];GIRL.hide=true;GIRL.rot=PI*.7;}}

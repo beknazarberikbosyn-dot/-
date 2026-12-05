@@ -11,7 +11,7 @@ CHF.paul=partSet('paul',()=>gVillager(3),{bodyName:'paul_body'});
 CHF.matt=partSet('matt',()=>gVillager(3),{bodyName:'matt_body'});
 const ACT2ST=['upstairs','paul','church','churchin','cave','rlyeh'];STAGES.push(...ACT2ST);
 const say2=(who,t,vo)=>say(who,t,vo);
-function lookAt(x,y,z){const h=P.lie?.35:S.seated?1.2:S.crouch?1.08:1.62;P.rot=atan2(x-P.x,z-P.z);CAM.yaw=P.rot;CAM.pitch=atan2(y-h,hypot(x-P.x,z-P.z));}
+function lookAt(x,y,z){const h=P.lie?.35:S.kneel?.95:S.seated?1.2:S.crouch?1.08:1.62;P.rot=atan2(x-P.x,z-P.z);CAM.yaw=P.rot;CAM.pitch=atan2(y-h,max(.3,hypot(x-P.x,z-P.z)));}
 const NPC2=(o)=>Object.assign({show:false,x:0,z:0,rot:0,ph:0,mv:0,walk:null,sp:1.4},o);
 const walkPath=(n,pts)=>{n.path=pts.slice(1);n.walk=pts[0];},walking=n=>!!n.walk;
 const PAUL=NPC2({faceP:1}),MATT=NPC2({faceP:1}),AD=NPC2({sp:4});   // AD: the doctor in the cave and in R'lyeh
@@ -72,6 +72,7 @@ const CH_IN=[214,-27.4];
  for(const z of[-29,-32.2,-35.4,-38.6,-41.8])for(const x of[207.05,220.95])if(!(x<214&&abs(z+32.2)<.1))IG.bx(x,1.2,z,.06,2.6,1,H(['#c9a24a','#7a9ab8','#b85a4a'][floor(abs(z))%3],.5));
  IG.bx(207.08,1.2,-32.2,.05,2.6,1,H('#050608'));for(let i=0;i<7;i++)IG.at(mM(mT(207.6+rr(0,.8),.02,-32.2+rr(-.6,.6)),mRy(rr(0,3))),()=>IG.bx(0,0,0,.12,.01,.07,H('#cfe0e0',.2)));   // the broken window and the glass on the floor
  for(const[x,z]of[[208,-44.5],[220,-44.5],[208,-28],[220,-28]]){IG.cyl(x,0,z,.08,.08,1.4,6,H('#2a2622'));IG.cyl(x,1.4,z,.1,.1,.08,6,H('#efe6c8',.6));}
+ iDoor(220.92,-43.7,-PI/2);IG.bx(220.94,1.98,-43.7,.1,.1,1.5,PAL.woodD);   // the vestry door, right of the altar
  LAMPS.push([214,3.4,-36,10,[1,.78,.5]],[214,1.9,-44.6,6,[1,.75,.4]],[208,1.7,-44.5,4,[1,.7,.35]],[220,1.7,-44.5,4,[1,.7,.35]],[208,1.7,-28,4,[1,.7,.35]],[220,1.7,-28,4,[1,.7,.35]]);}
 // the people sheltering in the church: [kind, variant, x, z, rot, pose]
 const CHU=[['w',6,209,-30,PI,'sit'],['k',3,210.2,-30,PI,'sit'],['w',4,211.6,-31.6,PI,'sit'],['m',FM[1],216.4,-30,PI,'sit'],['w',3,218.5,-31.6,PI,'sit'],['k',2,219.6,-31.6,PI,'sit'],
@@ -444,7 +445,7 @@ function drawRlyeh(){if(S.inside!=='rlyeh'||!M_rl)return;draw(M_rl,null,.05);con
   if(Math.random()<.02+k*.06){R.flash=max(R.flash,.25+k*.3);}}
 
 // ---------------------------------------------------------------- per-frame hooks, drawing, HUD, debug
-function act2Tick(dt){npcStep(PAUL,dt);npcStep(MATT,dt);if(!RL.on&&S.inside==='cave')npcStep(AD,dt);hallTick(dt);rlTick(dt);
+function act2Tick(dt){npcStep(PAUL,dt);if(!MWK.on)npcStep(MATT,dt);if(!RL.on&&S.inside==='cave')npcStep(AD,dt);hallTick(dt);rlTick(dt);
   if(CHANT&&Math.random()<dt*.5)for(const p of[66,74])mumble(1.8,p,false,.05,true);
   $('mask').style.display=S.disguise&&S.fpPlay&&!HL.on?'block':'none';}
 function act2Play(dt){rlPlay(dt);if(S.inside||HL.on)return;
