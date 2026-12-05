@@ -305,7 +305,7 @@ async function churchScene(){S.mode='talk';Object.assign(MATT,{show:true,x:214,z
   await say('Отец Мэттью','Он бедный человек, мистер Крейн. Бедный человек.',m);
   await say(HERO,'Тридцать два номера у него на доске. Он вам рассказывал, откуда они?',h);
   await say('Отец Мэттью','*долго молчит* Тайна исповеди не знает исключений. Так меня учили.',m);
-  await say('Отец Мэттью','Я повторял это каждый раз, когда на почте вешали новое «Разыскивается». Сначала помогало.',m);
+  await say('Отец Мэттью','Я повторял это каждый раз, когда на скамье в приходе становилось просторнее. Сначала помогало.',m);
   await say(HERO,'Бедный человек вколол мне яд, святой отец. В этом он тоже исповедовался?',h);
   S.shake=.15;await say('Отец Мэттью','*отшатывается* Нет. Этого… нет. *крестится* Господи, помилуй.',m);
   await say('Отец Мэттью','*смотрит на прихожан, потом на дверь* Найдите его. Если до рассвета от вас ничего — я пойду сам. Хватит с меня засова.',m);
@@ -453,7 +453,7 @@ function act2Play(dt){rlPlay(dt);if(S.inside||HL.on)return;
   else if(S.toCave&&!S.h3&&hypot(P.x-50,P.z+44)<11){S.h3=true;halluc(3);}}
 function drawAct2(){const t=S.t;
   if(S.inside==='doc2'&&PAUL.show)drawChar(CHF.paul,PAUL.x,0,PAUL.z,PAUL.rot,{ph:PAUL.ph,mv:PAUL.mv,aL:-.35,aR:PAUL.mv?null:-.6+sin(t*1.1)*.1});
-  if(S.inside==='church'){for(const c of CHU){const ch=c.k==='w'?CHF.wom[c.v]:c.k==='k'?CHF.kid[c.v]:CH.v[c.v];if(!ch)continue;const o={ph:c.ph};
+  if(S.inside==='church'&&!A4.on){for(const c of CHU){const ch=c.k==='w'?CHF.wom[c.v]:c.k==='k'?CHF.kid[c.v]:CH.v[c.v];if(!ch)continue;const o={ph:c.ph};
       if(c.pose==='sit'){o.sit=1;o.aR=-.7;o.aL=-.75;}else if(c.pose==='pray'){o.crouch=1;o.aR=o.aL=-1.6;o.cR=o.cL=.9;o.look=-.4;}drawChar(ch,c.x,0,c.z,c.rot,o);}
     if(MATT.show)drawChar(CHF.matt,MATT.x,0,MATT.z,MATT.rot,{ph:MATT.ph,mv:MATT.mv});}
   if(S.inside==='cave'||S.inside==='rlyeh'){if(AD.show){const o={ph:AD.ph,mv:AD.mv,aR:AD.aR,eR:AD.eR,aL:AD.aL,aRz:AD.aRz,aLz:AD.aLz,cL:AD.cL,cR:AD.cR,armed:!!AD.knife,wpn:M_knife};if(AD.pose==='pray'){o.crouch=1;o.aR=-2.2+sin(t*1.3)*.15;o.aL=-2.25+sin(t*1.3+.4)*.15;o.cR=o.cL=.1;o.look=-.5;}else if(AD.pose==='lie')o.lie=true;

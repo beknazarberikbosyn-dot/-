@@ -183,7 +183,7 @@ async function chapelScene(){A3.ph='chapel';S.inside='chapel';S.tied=true;setObj
   while(walking(MATT))await wait(.1);MATT.rot=atan2(PAUL.x-MATT.x,PAUL.z-MATT.z);PAUL.faceP=0;PAUL.rot=atan2(MATT.x-PAUL.x,MATT.z-PAUL.z);lookAt((MATT.x+PAUL.x)/2,1.5,(MATT.z+PAUL.z)/2);await wait(.9);
   PAUL.stab=.001;SFX.swing();await wait(.25);noise(.2,{f:3200,type:'highpass',vol:.2});S.shake=.3;
   await say('Доктор Бернсон','НЕ-Е-ЕТ! МЭТТЬЮ!!!',{pitch:130,vol:.36,dur:2.2});scream(1.6);
-  $('fade').style.transitionDuration='1800ms';$('fade').style.opacity=1;await wait(2.4);S.kneel=false;S.tied=false;PAUL.faceP=1;MATT.faceP=1;credits();}
+  await wait(.5);return matthewTurn();}   // no fade and no credits: the serum works, and the scene runs on into act IV (5f-act4.js)
 // ---------------------------------------------------------------- per-frame hooks, drawing, HUD, respawn, debug
 function act3Tick(dt){RIF.kick=max(0,RIF.kick-dt*5);RIF.flash-=dt;
   if(PAUL.syr)PAUL.arm=min(1,(PAUL.arm||0)+dt*1.2);if(PAUL.stab>0&&PAUL.stab<1)PAUL.stab=min(1,PAUL.stab+dt*5);
@@ -204,8 +204,10 @@ function drawAct3(){const t=S.t;
       drawChar(CH.c,c.x,c.y,c.z,c.rot,o);}
     if(RIF.flash>0){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e));light(e[0]+f[0]*1.2,e[1]+f[1]*1.2,e[2]+f[2]*1.2,14,[1,.8,.45]);}}
   if(S.inside==='chapel'&&A3.ph==='chapel'){const o={ph:PAUL.ph,aR:PAUL.gun?-1.42:PAUL.syr?lerp(lerp(-.15,-1.5,eas(PAUL.arm)),-.75,eas(PAUL.stab||0)):null,eR:PAUL.gun?.04:PAUL.syr?lerp(.9,.15,eas(PAUL.stab||0)):null,aRz:PAUL.gun?.12:0,armed:PAUL.gun||PAUL.syr,wpn:PAUL.gun?M_rev:M_syr,look:PAUL.faceP?undefined:0,cR:PAUL.gun||PAUL.syr?1.5:null};
-    drawChar(CHF.paul,PAUL.x,0,PAUL.z,PAUL.rot,o);drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{crouch:1,aR:-.4,aL:-.4,cR:1.2,cL:1.2});
-    drawChar(CHF.matt,MATT.x,0,MATT.z,MATT.rot,MATT.kneel?{crouch:1,aR:-.4,aL:-.4,cR:1.2,cL:1.2}:{ph:MATT.ph,mv:MATT.mv,aR:-.45,aL:-.45,cR:1.2,cL:1.2});
+    if(A4.on){o.who=PAUL;o.mv=PAUL.mv;o.lie=!!PAUL.down;o.fall='push';o.fallDir=PAUL.fd;a4PaulPose(o);}   // act IV: the priest turns (5f-act4.js)
+    if(PAUL.show)drawChar(CHF.paul,PAUL.x,0,PAUL.z,PAUL.rot,o);drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,A4.on?adPose():{crouch:1,aR:-.4,aL:-.4,cR:1.2,cL:1.2});
+    if(MT.on){if(!MT.hide)drawMatt(MATT.x,MATT.z,MATT.rot);}
+    else drawChar(CHF.matt,MATT.x,0,MATT.z,MATT.rot,MATT.kneel?{crouch:1,aR:-.4,aL:-.4,cR:1.2,cL:1.2}:{ph:MATT.ph,mv:MATT.mv,aR:-.45,aL:-.45,cR:1.2,cL:1.2});
     for(const n of ESCN)if(n.show){const m=drawChar(CH.c,n.x,0,n.z,n.rot,{ph:n.ph,mv:n.mv,armed:true,aR:-1.25});torchFx(m,n.ph);}}}
 // the rifle in first person: both hands on it, kick on the shot
 function drawFpRifle(e,f,r,up){const k=RIF.kick,b=vAdd(e,vAdd(vAdd(vSc(r,.15),vSc(up,-.2+k*.02)),vSc(f,.3-k*.07))),X=vSc(r,-1);

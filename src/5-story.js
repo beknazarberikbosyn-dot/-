@@ -269,7 +269,7 @@ addInter(-57.6,-34.4,1.5,'Записать вступление к выпуск�
   S.camFn=()=>{CAM.ge=[P.x+.6,1.75,P.z+2.5];CAM.gt=[P.x,1.45,P.z];};CAM.rate=3;recOn(true);SFX.click();await wait(.8);
   for(const t of REC_INTRO)await say(HERO+' · запись',t,VO.hero);
   recOn(false);SFX.click();S.camFn=null;CAM.rate=1.6;setTimeout(()=>CAM.rate=5,2000);S.explore=true;
-  await say(HERO,'(про себя) Сообщение от Уолтера: «Как заселишься — позвони». Позвоню. После пары кадров.',VO.hero);await say(HERO,'Так. Теперь — пройдусь по деревне и поговорю с местными. Блокнот под рукой, отмычки в кармане… на всякий случай.',VO.hero);
+  await say(HERO,'(про себя) Сообщение от Уолтера: «Как заселишься — позвони». Позвоню. И не скажу, что в кадре у меня «десять лет». Так свежее.',VO.hero);await say(HERO,'Так. Теперь — пройдусь по деревне и поговорю с местными. Блокнот под рукой, отмычки в кармане… на всякий случай.',VO.hero);
   setObj(exploreObj());S.mode='play';toast((touchUI()?'«Блокнот»':'<span class="kb">Tab</span>')+'— блокнот с заметками. Значок <b>…</b> над жителем — с ним можно поговорить (<span class="kb">E</span>).',6);},()=>S.inRoom&&!S.explore);
 addInter(-38,-18,2.6,'Машина',()=>{if(S.escaped||S.carSeen)toast('Все четыре шины проколоты, провода под капотом вырваны. На машине отсюда уже не уехать.',4);
   else say(HERO,'Уехать сейчас? Без единого кадра? Ну уж нет.',VO.hero);},()=>S.explore&&!S.inside&&(!S.alarm||S.escaped||S.carSeen));
@@ -346,7 +346,7 @@ function polaroids(){const c=document.createElement('canvas');c.width=480;c.heig
     x.fillStyle='#2a1f12';x.font='17px Caveat, cursive';x.textAlign='center';x.fillText(['№17 · день 2','№17 · день 5','№17 · день 9'][st],0,64);x.restore();});
   return c.toDataURL();}
 const EVID=[
- {id:'cage',x:188.5,z:-2.8,label:'Осмотреть клетки и кандалы',t:'Клетки и кандалы',b:'Три клетки из арматуры, сваренной кое-как. Прутья средней разогнуты — <b>изнутри</b>. На стене — кандалы: одно кольцо лопнуло по шву. На полу клетки кто-то нацарапал десятки чёрточек — счёт дней.<br><br><i>Прут — один. Кольцо — одно. А беглецов четверо, в разные годы. Все — через одну и ту же дыру. И за десять лет её никто не заварил.<br>«Кандалы и клетки плохого качества». Слово в слово, все четверо. Так не вспоминают. Так отвечают урок.</i>',
+ {id:'cage',x:188.5,z:-2.8,label:'Осмотреть клетки и кандалы',t:'Клетки и кандалы',b:'Три клетки из арматуры, сваренной кое-как. Прутья средней разогнуты — <b>изнутри</b>. На стене — кандалы: одно кольцо лопнуло по шву. На полу клетки кто-то нацарапал десятки чёрточек — счёт дней.<br><br><i>Прут — один. Кольцо — одно. А беглецов четверо. Все — через одну и ту же дыру. И за двадцать лет её никто не заварил.<br>«Кандалы и клетки плохого качества». Слово в слово, все четверо. Так не вспоминают. Так отвечают урок.</i>',
   note:'Клетка: один разогнутый прут, одно лопнувшее кольцо — а беглецов четверо. Дыру не заварили. «Плохие кандалы» — как выученный текст.'},
  {id:'photo',x:181.3,z:1.5,label:'Осмотреть фотографии на стене',t:'Фотографии на стене',b:()=>'<img src="'+(PHOTOS=PHOTOS||polaroids())+'" style="width:100%;margin:2px 0 6px">Десятки снимков на ржавых гвоздях. Люди в клетках — день за днём. На первых — испуганные, но обычные лица. На последних — чешуя на щеках, жаберные щели на шее, выпученные немигающие глаза, пальцы, сросшиеся перепонками.<br>И в этих глазах — ужас. И безумие.<br><br>Только четыре ряда обрываются на середине: жабры уже есть, а глаза — ещё свои. У этих четверых последнего снимка нет.',
   note:'Фотографии: люди день за днём превращаются. У четверых перемена обрывается на середине — и снимков дальше нет.'},
@@ -356,7 +356,7 @@ S.ev=0;
 for(const e of EVID)addInter(e.x,e.z,1.6,e.label,()=>{const b=typeof e.b==='function'?e.b():e.b;if(!e.seen){e.seen=1;S.ev++;S.noteCb=()=>{addNote(e.note);setObj(S.ev<3?'Осмотрите подвал: '+S.ev+' / 3':'Осмотрите рабочий стол у стены.');if(S.ev>=3)setMark([198,2.6,'cellar']);};}openNote(e.t,b);},()=>S.inside==='cellar'&&!S.alarm);
 addInter(198,2.6,1.6,'Осмотреть рабочий стол',()=>{if(S.ev<3){toast('Стол завален бумагами. Сначала — оглядеться.',2.5);return;}S.mark=null;
   S.noteCb=()=>{addNote('Записки со стола: культ «Спящего», опыты по превращению людей. Подпись — д-р Э. Бернсон, Холмовая ул., 9.');alarmSeq();};
-  openNote('Рабочий стол','Журнал наблюдений, исписанный аккуратным почерком:<br><i>«Объект 19. День 6. Чешуя на предплечьях, жаберные щели раскрылись. Во сне повторяет: „Он зовёт“. Перемена идёт хорошо.<br>Объект 20. День 3. Сердце не выдержало. Тело — в угол, до прилива.»</i><br><br>И записка, прижатая подсвечником:<br><i>«Неудачных — людям Пола. Пусть жгут на пирсе, раз им без костров никак. Им — огонь, мне — тишина.<br>Удачных — ко мне. Среднюю клетку не чинить.<br>Отчёт к новолунию.<br>— Д-р Э. Бернсон, Холмовая ул., 9»</i>');},()=>S.inside==='cellar'&&!S.alarm);
+  openNote('Рабочий стол','Журнал наблюдений, исписанный аккуратным почерком:<br><i>«Б-19. День 6. Чешуя на предплечьях, жаберные щели раскрылись. Во сне повторяет: „Он зовёт“. Перемена идёт хорошо.<br>Б-20. День 3. Сердце не выдержало. Тело — в угол, до прилива.»</i><br><br>И записка, прижатая подсвечником:<br><i>«Неудачных — людям Пола. Пусть жгут на пирсе, раз им без костров никак. Им — огонь, мне — тишина.<br>Удачных — ко мне. Среднюю клетку не чинить.<br>Отчёт к новолунию.<br>— Д-р Э. Бернсон, Холмовая ул., 9»</i>');},()=>S.inside==='cellar'&&!S.alarm);
 
 // --- the cellar: the owner comes down alone to knock the hero out quietly — and one of the "dead" fish-men wakes up behind him,
 // tears him down and feeds. His bat flies across the floor: pick it up and beat the thing to death before it turns on you.
@@ -451,14 +451,14 @@ function drawStory(){if(!M_int)M_int=mesh(IG);draw(M_int,null,.035);if(FIN.on||S
   if(S.inside==='cellar'){drawCellarFight();for(const[x,z,r,i]of DEADP)if(i!==2||!CF.on)drawChar(CH.v[DEAD[i]],x,0,z,r,{lie:true,noBlob:true,aR:.25,aL:.4});light(190,2.2,0,3+abs(sin(S.t*.7))*1.5,[.5,.45,.3]);}
   for(const l of ALARML)light(...l);
   if(S.mode==='play'){const T=markTarget();if(T)draw(M_beaconY,mM(mT(T[0],2.6+sin(S.t*2.4)*.15,T[1]),mRy(S.t*1.6)),0);}
-  drawAct3();drawAct2();drawStage();dbrDraw();}
+  drawAct3();drawAct2();drawAct4();drawStage();dbrDraw();}
 function storyHud(c,w,h){if(S.rec){const s=floor(S.t-S.recT0);$('recT').textContent='00:'+String(floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
   if(S.mode!=='play')return;c.textAlign='center';c.textBaseline='middle';
   const bub=(x,z)=>{if(hypot(x-P.x,z-P.z)>13)return;const p=proj(x,2.4,z);if(p.w<=0)return;c.save();c.translate(p.x*w,p.y*h);c.fillStyle='rgba(11,20,22,.82)';c.strokeStyle='#d9cdb0';c.lineWidth=2;
     c.beginPath();c.ellipse(0,0,17,12,0,0,7);c.fill();c.stroke();c.beginPath();c.moveTo(-4,10);c.lineTo(-9,19);c.lineTo(3,11);c.fill();c.fillStyle='#d9cdb0';for(const k of[-6,0,6]){c.beginPath();c.arc(k,0,2,0,7);c.fill();}c.restore();};
   if(S.explore&&!S.alarm&&!S.inside)for(const n of TOWN)if(!n.done)bub(n.x,n.z);
   if(S.inside==='pub'&&!S.backIn&&!S.kicked)for(const n of PUBN)if(n.lines&&!n.done)bub(n.x,n.z);
-  stageHud(c,w,h);act2Hud(c,w,h);act3Hud(c,w,h);
+  stageHud(c,w,h);act2Hud(c,w,h);act3Hud(c,w,h);act4Hud(c,w,h);
   if(crier.active&&crier.flee&&crier.yellT>0){const p=proj(crier.x,2.8,crier.z);if(p.w>0){c.font='bold 22px Georgia';c.lineWidth=5;c.strokeStyle='#0b1416';c.strokeText(crier.yell,p.x*w,p.y*h-12);c.fillStyle='#ff6a5a';c.fillText(crier.yell,p.x*w,p.y*h-12);}}}
 
 // --- debug: jump to a story stage ('town', 'pub', 'back', 'cellar', 'alarm', 'stalk', 'doctor', 'play')
@@ -477,5 +477,5 @@ function storySkip(st){S.booked=S.inRoom=S.explore=true;S.hud=true;$('hud').styl
   else if(st==='alarm'){S.ev=3;EVID.forEach(e=>e.seen=1);S.inside='cellar';P.x=197;P.z=2.6;alarmSeq();}
   else if(st==='stalk'){P.x=-6.4;P.z=-20.5;startStalk();}
   else if(st==='doctor'){startStalk();S.carSeen=S.guardsMet=true;S.inside='doc';P.x=269;P.z=-30;P.rot=PI;S.inDoc=true;setObj(docObj());}
-  else{startStalk();S.carSeen=S.guardsMet=S.inDoc=true;DOCEV.forEach(e=>e.seen=1);S.injected=true;stage2(true);S.inside='doc';P.x=271;P.z=-30;P.rot=PI;if(ACT2ST.includes(st))act2Skip(st);else if(ACT3ST.includes(st))act3Skip(st);}
+  else{startStalk();S.carSeen=S.guardsMet=S.inDoc=true;DOCEV.forEach(e=>e.seen=1);S.injected=true;stage2(true);S.inside='doc';P.x=271;P.z=-30;P.rot=PI;if(ACT2ST.includes(st))act2Skip(st);else if(ACT3ST.includes(st))act3Skip(st);else if(ACT4ST.includes(st))act4Skip(st);}
   camSnap();}

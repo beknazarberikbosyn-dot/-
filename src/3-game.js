@@ -87,8 +87,8 @@ function talkTick(dt){let tg=0;TK.on=false;
   TK.open+=(tg-TK.open)*min(1,dt*20);}
 function talkFrame(){TK.cur=TK.on?TK.cand:null;TK.cand=null;TK.cd=1e9;}
 // one arm from a shoulder matrix U: elbow flex e, finger curl; s = -1 right / +1 left. Returns the wrist matrix
-function drawArm(ch,U,s,e,curl,o,ws=1,kz=1){const S_=mS(ws,kz,ws);draw(ch.arm.up,mM(U,S_),o);const F=mM(U,mT(0,-RIG.ua*kz,0),mRx(-e));draw(ch.arm.lo,mM(F,S_),o);
-  const W=mM(F,mT(0,-RIG.fa*kz,0),mRx(-.08)),hi=s<0?0:1,oh=o*.35;draw(ch.hand[hi],mM(W,S_),oh);drawFingers(ch,mM(W,mT(0,-RIG.hand*kz,0)),hi,s,curl,S_,oh);return W;}
+function drawArm(ch,U,s,e,curl,o,ws=1,kz=1){const S_=mS(ws,kz,ws),hi=s<0?0:1,pk=m=>Array.isArray(m)?m[hi]:m;draw(pk(ch.arm.up),mM(U,S_),o);const F=mM(U,mT(0,-RIG.ua*kz,0),mRx(-e));draw(pk(ch.arm.lo),mM(F,S_),o);   // deep ones carry a mesh per side
+  const W=mM(F,mT(0,-RIG.fa*kz,0),mRx(-.08)),oh=o*.35;draw(ch.hand[hi],mM(W,S_),oh);drawFingers(ch,mM(W,mT(0,-RIG.hand*kz,0)),hi,s,curl,S_,oh);return W;}
 // relaxed fingers bend as one at the knuckles; past ~50° they are drawn rolled into a fist
 function drawFingers(ch,K,hi,s,curl,S_,o){if(curl>.85&&ch.fist[hi])draw(ch.fist[hi],S_?mM(K,S_):K,o);else draw(ch.fing[hi],S_?mM(K,mRz(-s*curl),S_):mM(K,mRz(-s*curl)),o);}
 function drawLegStraight(ch,U,kn,o){if(!ch.leg)return;if(ch.leg.up)draw(ch.leg.up,U,o);const K=mM(U,mT(0,-RIG.th,0),mRx(kn));draw(ch.leg.lo,K,o);draw(ch.leg.foot,mM(K,mT(0,-RIG.sh,0)),o);}
@@ -97,7 +97,8 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
   const A=poseAnim(ch,x,y,z,rot,p),st=A.st,dt=A.dt,o=p.out==null?.03:p.out,mv=A.mv,ph=A.ph,kz=ch.kz,sd=ch.sd*1.37+(p.seed||0),t=S.t,sw=sin(ph)*mv,legs=!!ch.leg;
   const lk=A.lk,lying=lk>.5,cr=A.cr,si=legs?A.si:0;x=A.x;y=A.y;z=A.z;rot=A.rot;
   let base=mM(mT(x,y+A.dy,z),mRy(rot));if(A.sl)base=mM(base,mT(0,0,-A.sl));if(A.th)base=mM(base,mT(0,A.lift,0),mRx(-A.th));
-  let dy=lerp(lerp(-abs(sw)*.04*kz,legs?-.3*kz:-abs(sw)*.04*kz,cr),-.42*kz,si),lean=lerp(lerp(.05*mv,legs?.32:.05*mv,cr),.04,si)+A.lean;
+  if(p.sc3)base=mM(base,mS(p.sc3[0],p.sc3[1],p.sc3[2]));   // body build of a mutant (p.sc3, p.hunch, p.al, p.sw, p.hs: see moRig in 5f-act4.js)
+  let dy=lerp(lerp(-abs(sw)*.04*kz,legs?-.3*kz:-abs(sw)*.04*kz,cr),-.42*kz,si),lean=lerp(lerp(.05*mv,legs?.32:.05*mv,cr),.04,si)+A.lean+(p.hunch||0);
   if(!legs&&cr>.001)base=mM(base,mS(1,1-.32*cr,1));
   const pel=mM(base,mT(0,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.09*mv,br=sin(t*1.8+sd)*.005;
   const B=mM(pel,mT(0,hy,0),mRx(lean),mRy(tw),mT(0,-hy,0));draw(ch.body,B,o);
@@ -108,7 +109,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
   if(p.look==null&&ch!==CH.hero&&!lying){const dx=P.x-x,dz=P.z-z,d=hypot(dx,dz);if(d<7&&d>.3){let a=atan2(dx,dz)-rot-tw;a=((a+PI)%(2*PI)+2*PI)%(2*PI)-PI;if(abs(a)<2.3)yaw=clamp(a,-1.05,1.05)*clamp((7-d)/2.5,0,1)*(1-.65*min(1,mv));}}
   if(!lying){yaw+=sin(t*.41+sd)*.07;pit+=sin(t*.29+sd*1.3)*.035+(talk?sin(t*4.1+sd)*.04:0);}
   yaw=spr(st,'hy',yaw,9,dt);pit=spr(st,'hp',pit,10,dt)+A.hp;
-  const nk=ch.neck,Hm=mM(B,mT(0,nk+br,0),mRy(yaw),mRx(pit),mT(0,-nk,0)),oH=o*.4;draw(ch.head,Hm,oH);   // thin outline: a 3 cm shell would cross the face from hats and braids
+  const nk=ch.neck,Hm=mM(B,mT(0,nk+br,0),mRy(yaw),mRx(pit),p.hs?mS(p.hs[0],p.hs[1],p.hs[2]):I4,mT(0,-nk,0)),oH=o*.4;draw(ch.head,Hm,oH);   // thin outline: a 3 cm shell would cross the face from hats and braids
   draw(ch.jaw,talk?mM(Hm,mT(0,-TK.open*.013,-TK.open*.003)):Hm,oH);if(ch.lids&&((t*.29+sd*.37)%1)<.035)draw(ch.lids,Hm,oH);
   // arms: shoulder swing/raise, automatic elbow bend, wrist, curled fingers; the right fist grips the weapon. A fall blends in its own arm pose (A.fl)
   let grip=null;const sh=ch.sh,sit=si>.5;
@@ -119,8 +120,8 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
     let az=(R_?p.aRz:p.aLz)||0;
     if(A.fl>0){const f=A.fl;a=lerp(a,A.fa[R_?0:1],f);e=lerp(e,A.fe,f);az=lerp(az,s*A.fz,f);if(!armed)c=lerp(c,A.fc,f);}
     a=spr(st,'a'+K,a,A.wA,dt);e=spr(st,'e'+K,e,A.wA,dt);az=spr(st,'z'+K,az,A.wA,dt);c=spr(st,'c'+K,c,14,dt);
-    const U=mM(B,mT(s*sh[0],sh[1]+br,0),mRx(a),mRz(az+s*(.06+(ch.f?.03:0))));
-    const W=drawArm(ch,U,s,e,c,o,ch.w,kz);if(R_){grip=W;if(armed){grip=mM(W,mT(.022*ch.w,-.1*kz,0));draw(p.wpn||ch.wpn,grip,o);}}}
+    const U=mM(B,mT(s*sh[0]*(p.sw||1),sh[1]+br,0),mRx(a),mRz(az+s*(.06+(ch.f?.03:0))));
+    const W=drawArm(ch,U,s,e,c,o,ch.w,kz*(p.al||1));if(R_){grip=W;if(armed){grip=mM(W,mT(.022*ch.w,-.1*kz,0));draw(p.wpn||ch.wpn,grip,o);}}}
   // legs: two-bone IK onto the ground; the swing foot lifts and rolls heel-to-toe; crouching / sitting feet blend in
   if(legs){const hp=ch.hip,l1=RIG.th*kz,l2=RIG.sh*kz,an=RIG.ank*kz,lw=ch.w,S_=mS(lw,kz,lw);
     for(const s of[-1,1]){const lp=ph+(s<0?0:PI),H0=[s*hp[0],hp[1],0];
@@ -129,9 +130,10 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
       if(si>.001){f=vLerp(f,[s*(hp[0]+.03),an,.42*kz],si);toe*=1-si;}
       f[1]-=dy;
       const q=ik2(H0,f,l1,l2,[s*hp[0]*1.3,H0[1]-.3,1.6]),kn=q.e,af=q.t,d1=vNorm(vSub(kn,H0)),d2=vNorm(vSub(af,kn));
-      if(ch.leg.up)draw(ch.leg.up,mM(pel,mBasis(H0,d1,[0,d1[2],-d1[1]]),S_),o);
-      draw(ch.leg.lo,mM(pel,mBasis(kn,d2,[0,d2[2],-d2[1]]),S_),o);
-      draw(ch.leg.foot,mM(pel,mT(af[0],af[1],af[2]),mRx(-toe),S_),o);}}
+      const lg=m=>Array.isArray(m)?m[s<0?0:1]:m;
+      if(ch.leg.up)draw(lg(ch.leg.up),mM(pel,mBasis(H0,d1,[0,d1[2],-d1[1]]),S_),o);
+      draw(lg(ch.leg.lo),mM(pel,mBasis(kn,d2,[0,d2[2],-d2[1]]),S_),o);
+      draw(lg(ch.leg.foot),mM(pel,mT(af[0],af[1],af[2]),mRx(-toe),S_),o);}}
   if(lk<.35&&!p.noBlob)draw(M_blob,mT(x,.03,z),0,.38*(1-lk/.35));return grip;}
 const CH={hero:partSet('hero',gHero),
   v:[0,1,2,3].map(v=>partSet('vill',()=>gVillager(v),{sh:[[.29,1.47],[.27,1.47],[.25,1.52],[.31,1.47]][v],body:{},arm:'vill_arm',armW:'vill_armW',leg:'vill_leg',armO:{pal:{cloth:H(VCOL[v][0])}},legO:{pal:{trousers:H(VCOL[v][1])}},bodyName:'vill_body_'+v})),
@@ -241,7 +243,7 @@ function playerAttack(shove){if(S.mode!=='play'||S.pause||P.cd>0||P.block)return
   if(best.state!=='ko'&&best.state!=='chase')alertE(best);}
 async function die(e){if(e&&e.kind==='c'&&S.curfew){S.hp=0;sacrifice();return;}S.mode='dead';S.deaths++;P.lie=true;SFX.thud();toast('Удар… темнота.',3);await fade(1,900);await wait(1.2);
   S.inside=S.cpRoom||null;P.x=S.cp[0];P.z=S.cp[1];P.lie=false;S.hp=75;S.st=100;S.crouch=false;for(const e of EN){if(!e.active||e.kind==='f')continue;if(e.state!=='ko'){e.x=e.hx;e.z=e.hz;e.state='patrol';e.aw=0;e.wind=0;e.stun=0;e.st=0;e.wi=0;}}
-  act3Respawn();if(S.cellarFight){cellarReset();toast('Тварь вцепилась вам в горло… Ещё раз — бита лежит у клеток.',4);}else toast('Вы очнулись в тени. Кажется, вас потеряли из виду…',4);S.mode='play';camSnap();await fade(0,900);}
+  act3Respawn();act4Respawn();if(S.cellarFight){cellarReset();toast('Тварь вцепилась вам в горло… Ещё раз — бита лежит у клеток.',4);}else toast('Вы очнулись в тени. Кажется, вас потеряли из виду…',4);S.mode='play';camSnap();await fade(0,900);}
 
 // --- input
 addEventListener('keydown',e=>{if(e.code==='Tab'||e.code==='Space')e.preventDefault();if(K[e.code])return;K[e.code]=1;onKey(e.code);});

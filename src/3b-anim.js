@@ -25,7 +25,7 @@ function poseAnim(ch,x,y,z,rot,p){const st=poseSt(ch,x,z,p),dt=PZ.dt,want=p.lie?
   if(!st.lie&&!st.F)st.ly=null;
   const A={st,dt,x,y,z,rot,mv:0,ph:p.ph||0,cr:0,si:0,lk:0,th:0,lift:0,sl:0,dy:0,lean:0,hp:0,fl:0,fa:[0,0],fe:.2,fz:0,fc:.4,wA:16};
   const rT=st.ly!=null?st.ly:rot;A.rot=spr(st,'r',st.r==null?rT:st.r+wrapA(rT-st.r),st.F?12:9,dt);
-  let mvT=p.mv||0,cr=spr(st,'cr',p.crouch?1:0,9,dt),si=spr(st,'si',p.sit?1:0,7,dt),lk=p.lieK!=null?p.lieK:st.lie,th=lk*PI/2,lift=.22*lk,sl=st.sl||0;
+  let mvT=p.mv||0,cr=spr(st,'cr',+p.crouch||0,9,dt),si=spr(st,'si',p.sit?1:0,7,dt),lk=p.lieK!=null?p.lieK:st.lie,th=lk*PI/2,lift=.22*lk,sl=st.sl||0;
   const F=st.F;
   if(F){F.t+=dt;const T=FALLT[F.k],u=min(1,F.t/T),k=F.k;mvT=0;A.wA=k==='shot'||k==='hit'?20:12;
     if(k==='rise'){const e=eas(u);th=PI/2*(1-e);lift=.22*(1-e);sl=F.sl0*(1-e);cr=max(cr,.85*sin(PI*min(1,u*1.1)));
