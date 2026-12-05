@@ -48,7 +48,7 @@ function devSave(){try{localStorage.setItem('zovDev',JSON.stringify({fly:DEV.fly
 const DEV_ST=[['Деревня',[['town','Прибытие в деревню'],['pub','Паб «Дьяволов риф»'],['back','Чёрный ход паба'],['cellar','Подвал'],['alarm','Тревога в подвале'],['stalk','Слежка'],['doctor','Дом доктора'],['play','Комендантский час']]],
   ['Акт 2',[['upstairs','Второй этаж'],['paul','Отец Пол, роба'],['church','У новой церкви'],['churchin','Внутри церкви'],['cave','Дорога к пещере'],['rlyeh','Р\'льех']]],
   ['Акт 3',[['return','Возвращение с доктором'],['chase','Погоня'],['defense','Оборона дома'],['escort','Конвой'],['chapelend','Финал в часовне']]],
-  ['Акт 4',[['act4_chapel','Мэттью выбивает дверь'],['act4_street','Улица к церкви'],['act4_church','Церковь, беженцы'],['act4_records','Книги прихода']]]];
+  ['Акт 4',[['act4_chapel','Мэттью выбивает дверь'],['act4_street','Улица к церкви'],['act4_church','Церковь, беженцы'],['act4_records','Книги прихода'],['act4_first_change','Первые перемены в церкви'],['act4_market','Рынок: пробуждение'],['act4_city','Дорога к причалу'],['act4_escort','Девочка, горящий склад'],['act4_revelation','Откуда они (вестиарий)'],['act4_quay','Дорога на причал'],['act4_finale','Причал: Пол и море']]]];
 function devJump(st){devSave();location.hash='dev='+st;location.reload();}
 function devBuild(){if($('dev'))return;const d=document.createElement('div');d.id='dev';
   d.style.cssText='position:fixed;top:12px;right:12px;width:300px;max-height:calc(100vh - 24px);overflow:auto;z-index:60;background:rgba(8,14,15,.93);border:1px solid #5fd6a0;color:#d9cdb0;font:13px/1.35 Georgia,serif;padding:10px 12px;display:none;border-radius:4px';

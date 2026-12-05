@@ -19,7 +19,7 @@ function moRig(m,v){v=v||MV.std;const u=m/4,s2=sstep(1.4,4,m);return{hunch:v.hu*
 // a person turning (or turned): e.base the ordinary rig, e.bn its body name, e.v a build, e.wk pose memory per stage. Two meshes dissolve into each other:
 // the first stays solid while the next grows in over it, then the old one thins out (no pop where it was bigger)
 function drawMorph(e,m,x,y,z,rot,p){p=p||{};m=clamp(m,0,4);const k=min(3,floor(m)),f=m>=4?1:m-k,A_=k?deepSet(k,e.bn):e.base,B_=deepSet(k+1,e.bn);if(!A_||!B_)return drawChar(e.base,x,y,z,rot,Object.assign({who:e},p));
-  const w=e.wk||(e.wk=[{},{},{},{},{}]),q=Object.assign(moRig(m,e.v),p),go=(ch,who,a)=>{if(a<.012){if(m>0&&m<4){const od=draw;draw=()=>{};try{drawChar(ch,x,y,z,rot,Object.assign({who,noBlob:true},q));}finally{draw=od;}}return;}   // the hidden stage keeps its pose memory, so it joins without a lag
+  const w=e.wk||(e.wk=[{},{},{},{},{}]),q0=Object.assign(moRig(m,e.v),p),go=(ch,who,a)=>{const q=e.ks&&ch!==e.base?Object.assign({},q0,{sc3:q0.sc3.map(s=>s*e.ks)}):q0;if(a<.012){if(m>0&&m<4){const od=draw;draw=()=>{};try{drawChar(ch,x,y,z,rot,Object.assign({who,noBlob:true},q));}finally{draw=od;}}return;}   // the hidden stage keeps its pose memory, so it joins without a lag
     if(a>.99)return drawChar(ch,x,y,z,rot,Object.assign({who},q));
     const od=draw;draw=(mm,mt,o,al,md)=>od(mm,mt,o,(al==null?1:al)*a,md);try{drawChar(ch,x,y,z,rot,Object.assign({who,noBlob:true},q));}finally{draw=od;}};
   if(m>=4)return go(B_,w[4],1);
@@ -225,7 +225,7 @@ function mwPlay(dt){if(!MWK.on||!MATT.show)return;const M=MATT,dx=P.x-M.x,dz=P.z
     if(MWK.lost>3.6||dp>34||S.inside){MWK.st='search';MWK.t=4;MT.pose='listen';MWK.seen=0;}}
   if(MWK.st==='search'){MT.pose='listen';MWK.t-=dt;if(MWK.t<=0){MWK.st='walk';MT.pose='walk';}}
   if(M.mv){MWK.step-=dt;if(MWK.step<=0){MWK.step=MWK.st==='chase'?.3:.62;mwStep(clamp(1.1-dp/45,0,1));}}}
-function act4Respawn(){if(!MWK.on)return;const x=S.cp[0]-24;let i=MWK.path.findIndex(w=>w[0]<x);if(MWK.path===MW_ROAD){mwReset(i<0?MWK.path.length-1:max(1,i));MWK.held={};MWK.st='walk';}else{MWK.st='walk';MWK.wi=min(MWK.path.length-1,MWK.wi);}A4Q.length=0;}
+function act4Respawn(){cityRespawn();if(!MWK.on)return;const x=S.cp[0]-24;let i=MWK.path.findIndex(w=>w[0]<x);if(MWK.path===MW_ROAD){mwReset(i<0?MWK.path.length-1:max(1,i));MWK.held={};MWK.st='walk';}else{MWK.st='walk';MWK.wi=min(MWK.path.length-1,MWK.wi);}A4Q.length=0;}
 // the beats on the road: Edward and the doctor talk as they walk, the town speaks from behind its shutters
 const BEATS=[
  {x:20,l:[[HERO,'Тихо. Для комендантского часа слишком тихо. Где ваши братья?','h'],[BD,'Видели то же, что и мы. Факелы бросили у часовни. Сидят по домам, за засовами.','d']]},
@@ -257,10 +257,10 @@ function refPose(c){const t=S.t,o={ph:c.ph,who:c.who},d=hypot(P.x-c.x,P.z-c.z);c
     case'door':o.aR=-.9+sin(t*3.1)*.12;o.aL=-.9-sin(t*3.1)*.12;o.eR=1.5;o.eL=1.5;o.cR=.8;o.cL=.8;break;
     case'hide':o.aR=.3;o.aL=.3;o.eR=.2;o.eL=.2;break;}
   o.hunch=(o.hunch||0)+c.fl*.22+(c.hide?.1:0);return o;}
-function drawRefs(){for(const c of REF){const ch=c.k==='w'?CHF.wom[c.v]:c.k==='k'?CHF.kid[c.v]:CH.v[c.v];if(!ch)continue;
-  if(c.mo>.02){drawMorph(c.me||(c.me={base:ch,bn:c.bn,v:c.mv||MV.std}),c.mo,c.x,0,c.z,c.rot,refPose(c));}else drawChar(ch,c.x,0,c.z,c.rot,refPose(c));}}
+function drawRefs(){for(const c of REF){if(c.off)continue;const ch=c.k==='w'?CHF.wom[c.v]:c.k==='k'?CHF.kid[c.v]:CH.v[c.v];if(!ch)continue;
+  if(c.mo>.02){drawMorph(c.me||(c.me={base:ch,bn:c.bn,v:c.mv||MV.std,ks:c.ks}),c.mo,c.x,0,c.z,c.rot,refPose(c));}else drawChar(ch,c.x,0,c.z,c.rot,refPose(c));}}
 function refBarks(dt){if(A4.ph!=='church'&&A4.ph!=='siege'&&A4.ph!=='barricade'&&A4.ph!=='vestry')return;if(sub)return;
-  for(const c of REF){c.bt-=dt;if(c.bk&&c.bt<=0&&hypot(P.x-c.x,P.z-c.z)<2.6){const t=c.bk[c.i%c.bk.length];c.i++;c.bt=40;if(c.i===1)A4.talked++;say(c.name,t,VO[c.vo]);break;}}}
+  for(const c of REF){c.bt-=dt;if(!c.off&&c.bk&&c.bt<=0&&hypot(P.x-c.x,P.z-c.z)<2.6){const t=c.bk[c.i%c.bk.length];c.i++;c.bt=40;if(c.i===1)A4.talked++;say(c.name,t,VO[c.vo]);break;}}}
 addInter(-87,-11.05,1.7,'Постучать в дверь церкви',()=>churchKnock(),()=>!S.inside&&(A4.ph==='street'||A4.ph==='door')&&MWK.st!=='church'&&MWK.st!=='alert'&&MWK.st!=='chase'&&(MWK.st==='gone'||MWK.path===MW_QUAY||hypot(MATT.x+87,MATT.z+10.6)>16));
 async function churchKnock(){A4.ph='knock';S.mode='talk';S.mark=null;lookAt(-87,1.4,-12);const hv=VO.hero,dv=VO.doc;SFX.door();await wait(.4);
   await say(HERO,'*стучит* Откройте! Это Крейн. Я был у вас ночью — через окно.',hv);
@@ -301,7 +301,7 @@ Object.assign(ROOMS,{vestry:{x0:302,z0:-7,x1:314,z1:7,amb:[.36,.32,.27],fog:[.03
  IG.cyl(303.6,0,5.6,.2,.2,.9,6,wd2);for(const[x,z]of[[305,5.2],[306.4,5.7]])IG.bx(x,0,z,.9,.5,.7,wd);
  LAMPS.push([308.6,1.9,1.2,9,[1,.74,.46]],[304,2.4,-4,5,[.8,.7,.5]]);iCol(307,.9,310.2,2.4,.9);iCol(303.4,-7,308,-6.2,2);iCol(311.3,-7,313.5,-5.7,2);iCol(312.3,2.2,314,6.6,.5);}
 addInter(220.4,-43.7,1.7,'Войти в вестиарий',()=>enterRoom('vestry',303.7,0,PI/2),()=>S.inside==='church'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'));
-addInter(302.7,0,1.5,'Выйти в церковь',()=>enterRoom('church',219.7,-43.7,-PI/2),()=>S.inside==='vestry'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'||A4.ph==='back'));
+addInter(302.7,0,1.5,'Выйти в церковь',()=>enterRoom('church',219.7,-43.7,-PI/2),()=>S.inside==='vestry'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'||A4.ph==='origin2'||A4.ph==='back'));
 const VD=[
  {x:303.5,z:-4,label:'Осмотреть доску с вырезками',t:'«Аркхем Эдвертайзер», сентябрь 1908',
   b:'<b>ГРЕЙХЕЙВЕН: ЛЕТО БЕЗ ВОЗВРАЩЕНИЙ</b><br><i>«С июня в окрестностях рыбацкого посёлка бесследно пропали двадцать три человека: коммивояжёры, художник, две семьи из Бостона. Констебль Харгрейв винит туман и неосторожность. Четверо, найденные на Аркхемской дороге, помещены в лечебницу; их рассказ о подвале и клетках редакция не печатает из уважения к читателю».</i><br><br>На обороте карандашом: <i>«Запрос из Бостона, ноябрь 1927. Копию выслать. Спросить у П., кто интересуется».</i>',
@@ -367,12 +367,12 @@ function a4Meshes(){if(M_wet)return;const g=new Geo(.01),col=H('#14262e'),col2=H
 function a4World(){
   if(!S.inside){a4Meshes();if(A3.ph==='act4'||A4.ph==='street'||A4.ph==='door'){draw(M_wet,null,0);draw(M_bent,null,.03);light(-36.8,2.2,-6.4,4,[.7,.62,.4]);}
     if(MWK.on&&MATT.show&&!MT.hide){drawMatt(MATT.x,MATT.z,MATT.rot,{ph:MATT.ph,mv:MATT.mv});if(MT.glow>.1)light(MATT.x,1.2,MATT.z,3.5,[.12,.5,.4]);}
-    if(A4.follow&&AD.show&&A3.ph==='act4')drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:AD.mv});}
+    cityWorld();if(A4.follow&&AD.show&&A3.ph==='act4')drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:AD.mv});}
   else if(S.inside==='church'||S.inside==='vestry'){if(S.inside==='church')drawRefs();if(A4.follow&&AD.show)drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:AD.mv});}}
 // ---------------------------------------------------------------- per-frame hooks
 function act4Play(dt){if(!A4.on)return;
   if(A4.follow&&AD.show&&S.mode==='play')adFollow(dt);
-  mwPlay(dt);a4Beats();refBarks(dt);
+  mwPlay(dt);a4Beats();refBarks(dt);cityPlay(dt);if(A4.ph==='first'&&S.inside==='church'&&S.mode==='play')firstChanges();
   if(A4.ph==='out'&&!S.inside&&S.mode==='play')streetStart();
   if(A4.ph==='street'){for(const x of[-14,-44,-72])if(P.x<x&&S.cp[0]>x+1)S.cp=[x+3,-9.4];if(P.x<-68&&hypot(P.x+87,P.z+10.6)<16){A4.ph='door';if(MWK.st==='church')toast('Мэттью у двери церкви. <b>Не подходите</b> — подождите, пока он уйдёт.',5);}}
   if(A4.ph==='church'){A4.inT+=dt;if((A4.talked>=3&&A4.inT>6)||A4.inT>80)churchSiege();}}
@@ -381,7 +381,7 @@ function act4Hud(c,w,h){if(MWK.on&&MWK.seen>.03&&S.mode==='play'&&!S.inside){con
 const ACT4ST=['act4_chapel','act4_street','act4_church','act4_records'];STAGES.push(...ACT4ST);
 function a4Clear(){for(const e of EN){if(e.kind==='f')continue;e.active=false;e.show=false;e.state='patrol';}S.chased=0;}   // the old patrols of acts I–III are gone: the town hides behind its shutters
 function act4Skip(st){a4Clear();S.up=S.paulScene=S.paul=S.robe=true;S.h1=S.h2=S.h3=S.knock=S.rock=S.winBroken=S.church=S.toCave=S.inCave=S.caveTalk=true;tearRobe();S.cp=[-87,-9.4];
-  A4.on=true;A4.follow=false;A4.dn=0;A4.talked=0;A4.inT=0;A4.barred=false;S.tied=false;S.kneel=false;S.frozen=false;P.vis=true;S.hp=100;S.mode='play';S.camFn=null;CAM.fp=false;VD.forEach(d=>d.seen=0);BEATS.forEach(b=>b.done=0);
+  A4.on=true;A4.follow=false;A4.dn=0;A4.talked=0;A4.inT=0;A4.barred=false;S.tied=false;S.kneel=false;S.frozen=false;P.vis=true;S.hp=100;S.mode='play';S.camFn=null;CAM.fp=false;VD.forEach(d=>d.seen=0);if(typeof VD2!=='undefined')VD2.forEach(d=>d.seen=0);BEATS.forEach(b=>b.done=0);
   Object.assign(MT,{on:true,mo:4,goal:4,rate:.1,pose:'stand',kn:0,st:4,quake:0,face:null,hide:false,jolt:0,trem:0,tremG:0});
   Object.assign(PAUL,{show:false,down:false,gun:false,syr:false,spread:false});
   if(st==='act4_chapel'){S.inside='chapel';A3.ph='chapel';P.x=290;P.z=-1.9;P.rot=PI;S.kneel=true;S.tied=true;P.vis=false;S.mode='talk';
@@ -390,4 +390,5 @@ function act4Skip(st){a4Clear();S.up=S.paulScene=S.paul=S.robe=true;S.h1=S.h2=S.
   else{A3.ph='act4';A4.follow=true;MWK.on=false;MATT.show=false;Object.assign(AD,{show:true,walk:null});
     if(st==='act4_church'){S.inside='church';P.x=214;P.z=-28.6;P.rot=PI;AD.x=213;AD.z=-29;A4.ph='church';S.cp=[214,-28.6];S.cpRoom='church';setObj('Поговорите с людьми в церкви. Кто-то из них видел Мэттью.');}
     else if(st==='act4_records'){S.inside='vestry';P.x=303.7;P.z=0;P.rot=PI/2;AD.x=303;AD.z=-.9;A4.ph='vestry';A4.barred=true;setObj('Прочесть книги прихода в вестиарии: 0 / 6');S.cp=[303.7,0];S.cpRoom='vestry';}
+    else citySkip(st);
     camSnap();}}

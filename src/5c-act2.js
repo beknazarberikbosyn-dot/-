@@ -313,7 +313,7 @@ async function churchScene(){S.mode='talk';Object.assign(MATT,{show:true,x:214,z
   walkPath(MATT,[[213.9,-35.6],[213.9,-28]]);S.church=true;S.toCave=true;S.cp=[-87,-9.4];S.cpRoom=null;
   setObj('Доберитесь до пещеры у северного обрыва — за старой каменоломней, на северо-востоке.<br><span style="font-size:15px">Маскировки больше нет: культисты узнают вас. Бегите и прячьтесь.</span>');S.mark=[214,-26.6,'church'];S.mode='play';}
 function murmur(){for(let i=0;i<5;i++)mumble(1.4,150+i*30,false,.06,true);}
-addInter(214,-26.7,1.3,'Выйти через дверь',async()=>{MATT.show=false;S.mark=[50,-43,null];await leaveRoom(XD.church);SFX.door();toast('За спиной лязгнул засов.',2.5);},()=>S.inside==='church'&&S.church);
+addInter(214,-26.7,1.3,'Выйти через дверь',async()=>{MATT.show=false;S.mark=[50,-43,null];await leaveRoom(XD.church);SFX.door();toast('За спиной лязгнул засов.',2.5);},()=>S.inside==='church'&&S.church&&!A4.on);
 
 // ---------------------------------------------------------------- the cave
 addInter(50,-43.05,1.8,'Войти в пещеру',()=>enterCave(),()=>!S.inside&&S.toCave&&!S.inCave);
