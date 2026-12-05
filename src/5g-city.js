@@ -288,7 +288,11 @@ function citySnd(dt){const k=CITY.int,I=S.inside?.35:1,sn=CITY.snd;if(S.mode==='
   if(CITY.st>=3){sn.bell=(sn.bell||0)-dt;if(sn.bell<=0){sn.bell=6.2;tone(196,3.4,{type:'sine',vol:.09*I,att:.01,to:190});tone(196*2.76,2.4,{type:'sine',vol:.035*I,att:.01});tone(196*1.5,3,{type:'sine',vol:.03*I,att:.01});}}
   if(CITY.v>=2){sn.rm=(sn.rm||0)-dt;if(sn.rm<=0){sn.rm=rr(3.6,7);tone(30,3.4,{type:'sawtooth',vol:.12,lp:110,att:.8,to:24});noise(2.4,{f:90,type:'lowpass',vol:.12,att:.6});}}}
 // ---------------------------------------------------------------- per-frame (called from act4Play) and drawing hooks
+// the meshes of every deep-one stage are built one per frame in advance (the first appearance of a person must not stall the frame)
+const WARM=[];
+function warmStart(){crwInit();const seen={};for(const c of[...REF,...CRW])if(c.bn&&!seen[c.bn]){seen[c.bn]=1;for(let s=1;s<=4;s++)WARM.push([s,c.bn]);}}
 function cityPlay(dt){if(!A4.on)return;const ph=A4.ph;
+  if(WARM.length){const w=WARM.shift();deepSet(w[0],w[1]);}if(!A4.warm&&(A4.ph==='street'||A4.ph==='door'||A4.ph==='first'||A4.ph==='vestry')){A4.warm=1;warmStart();}
   if(CITY.st>=2){CITY.t+=dt;if(CITY.st>=2&&CITY.ts[2]==null)CITY.ts[2]=0;}
   CITY.int=max(CITY.int,CITY.st>=3?.75:CITY.st>=2?.4+.3*sstep(0,40,CITY.t):CITY.st>=1?.15:0);if(CITY.st>=3)CITY.fire=min(1,CITY.fire+dt*.045);
   if(CITY.st>=2)CITY.flood=max(CITY.flood,min(1,.05+(CITY.st>=3?(CITY.t-(CITY.ts[3]||0))*.012:0)));
