@@ -256,7 +256,7 @@ const SKG=`#ifdef SKIN
 attribute vec3 aBi,aBw;uniform vec4 uB[72];
 vec4 skr(float r){return uB[int(aBi.x*3.+r+.5)]*aBw.x+uB[int(aBi.y*3.+r+.5)]*aBw.y+uB[int(aBi.z*3.+r+.5)]*aBw.z;}
 #endif`;
-const VS=`attribute vec3 aP,aN,aO;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uOut,uTime,uMat,uWave;uniform vec2 uWind;uniform vec4 uRip;varying vec3 vW,vN;varying vec4 vC;
+const VS=`attribute vec3 aP,aN,aO;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uOut,uTime,uMat,uWave;uniform vec2 uWind;uniform vec4 uRip;varying vec3 vW,vN;varying vec4 vC;varying vec3 localPos;
 ${WAVE}
 ${SKG}
 void main(){vec3 p=aP,nl=aN,ol=aO;
@@ -267,10 +267,10 @@ void main(){vec3 p=aP,nl=aN,ol=aO;
  vec4 w=uM*vec4(p,1.);vec3 n=mat3(uM)*nl;vec4 c=aC;
  if(uMat>1.5&&uMat<2.5){float h=wh(w.xz);w.y+=h;n=normalize(vec3(h-wh(w.xz+vec2(.6,0.)),.6,h-wh(w.xz+vec2(0.,.6))));c.a=h;}
  if(uMat>2.5&&uMat<3.5){float k=c.a;float ph=dot(w.xz,vec2(.31,.23));w.xz+=uWind*(sin(uTime*2.1+ph)*.45+.55+sin(uTime*5.3+ph*2.)*.15)*k*.35;c.a=0.;}
- vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
-const FS=`precision highp float;varying vec3 vW,vN;varying vec4 vC;uniform sampler2D uNz;
+ vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;localPos=aP;vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
+const FS=`precision highp float;varying vec3 vW,vN;varying vec4 vC;varying vec3 localPos;uniform sampler2D uNz;
 uniform vec3 uFog,uAmb,uSunD,uSunC,uFocus,uCam;uniform float uFogD,uOut,uHatch,uAlpha,uFogMin,uMat,uTime,uFlash,uWet,uFogH;uniform vec4 uL[${NL}];uniform vec3 uLC[${NL}];
-void main(){vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW);
+void main(){if(uMat>5.5&&uMat<6.5){gl_FragColor=vec4(.015,.018,.02,uAlpha*(1.-smoothstep(.09,.55,length(localPos.xz))));return;}vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW);
  if(uOut>0.){col=vec3(.02,.045,.05);em=0.;}
  else{vec3 base=vC.rgb;float spec=0.;
   if(uMat>.5&&uMat<1.5){em=0.;vec4 a=texture2D(uNz,vW.xz*.017),b=texture2D(uNz,vW.xz*.11),c=texture2D(uNz,vW.xz*.73);
@@ -278,12 +278,22 @@ void main(){vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW
    float blade=smoothstep(.55,.9,texture2D(uNz,vW.xz*vec2(2.3,1.7)).a);base=mix(base,base*1.25,blade*.35);spec=uWet*.4*b.r;}
   else if(uMat>1.5&&uMat<2.5){em=0.;float h=vC.a;vec4 a=texture2D(uNz,vW.xz*.03+vec2(uTime*.01,uTime*.006)),b=texture2D(uNz,vW.xz*.09-vec2(uTime*.02,0.));
    n=normalize(n+vec3(a.r-.5,0.,b.g-.5)*.5);base=mix(vec3(.04,.11,.12),vec3(.09,.2,.2),a.g);float fr=pow(1.-max(dot(n,V),0.),3.);base+=fr*vec3(.12,.2,.22);
-   float foam=smoothstep(.62,.98,b.r+h*.45)*(.08+.45*clamp(h,0.,1.));base=mix(base,vec3(.45,.56,.55),clamp(foam,0.,.55));spec=.9;}
+   float foam=smoothstep(.58,.96,b.r+h*.45+.09*a.g)*(.08+.45*clamp(h,0.,1.));base=mix(base,vec3(.45,.56,.55),clamp(foam,0.,.55));spec=.9;}
   else if(uMat>4.5&&uMat<5.5){vec3 an=abs(n);vec4 s1=texture2D(uNz,vW.zy*.09)*an.x+texture2D(uNz,vW.xz*.09)*an.y+texture2D(uNz,vW.xy*.09)*an.z;
    vec4 s2=texture2D(uNz,vW.zy*.31)*an.x+texture2D(uNz,vW.xz*.31)*an.y+texture2D(uNz,vW.xy*.31)*an.z;
    float scale=smoothstep(.08,.42,s2.a);base*=.55+.6*s1.r;base*=.7+.42*scale;base=mix(base,base*vec3(.75,1.15,1.05),s1.g*.5);spec=.75*(1.-scale*.4);}
-  vec3 l=uAmb+uSunC*max(dot(n,uSunD),0.);vec3 sp=vec3(0.);
-  for(int i=0;i<${NL};i++){vec3 d=uL[i].xyz-vW;float ds=length(d);float a=max(0.,1.-ds/uL[i].w);a*=a;vec3 L=d/max(ds,.001);l+=uLC[i]*a*(.45+.55*max(dot(n,L),0.));
+  // Cool sky fill, warm reflected light and grazing highlights on wet surfaces.
+  float sky=.5+.5*n.y;
+  vec3 l=uAmb*mix(vec3(.79,.73,.68),vec3(1.13,1.17,1.22),sky)+uSunC*max(dot(n,uSunD),0.);
+  float rim=pow(1.-clamp(dot(n,V),0.,1.),3.);
+  if(uMat<.5){
+    float warm=smoothstep(.025,.16,base.r-base.b);
+    float grain=texture2D(uNz,vec2(localPos.x+localPos.z,localPos.y*6.+localPos.z*.7)*.28).r;
+    base*=1.+(grain-.5)*(.07+.13*warm);
+    spec+=uWet*sky*.18*(1.-warm);
+  }
+  l+=vec3(.045,.083,.092)*rim*sky;vec3 sp=vec3(0.);
+  for(int i=0;i<${NL};i++){vec3 d=uL[i].xyz-vW;float ds=length(d);float a=max(0.,1.-ds/uL[i].w);a*=a;vec3 L=d/max(ds,.001);l+=uLC[i]*a*(.32+.85*max(dot(n,L),0.));
    if(spec>0.)sp+=uLC[i]*a*pow(max(dot(reflect(-L,n),V),0.),18.)*spec;}
   l+=uFlash*vec3(.75,.85,1.)*(.35+.65*max(n.y,0.)+.5*pow(1.-max(dot(n,V),0.),2.));sp+=uFlash*spec*vec3(.8,.9,1.)*pow(max(dot(reflect(vec3(0.,-1.,0.),n),V),0.),10.)*1.5;
   col=base*l+sp;float lum=dot(col,vec3(.3,.6,.1));
@@ -364,18 +374,19 @@ const R={items:[],lights:[],fog:[.075,.15,.165],fogD:1/30,fogMin:0,fogH:.15,focu
   t:0,wind:[1,.35],wave:0,flash:0,wet:0,rip:[0,0,0,0],mist:{on:true,den:1,top:3.4,col:[.32,.44,.45],steps:10,maxD:90},eye:[0,0,0],uw:0};
 const I4=mT(0,0,0);
 // mat: 0 default, 1 ground, 2 water, 3 vegetation (sway), 5 creature skin
-function draw(m,mat,out=.035,alpha=1,mode=0){R.items.push({m,mat:mat||I4,out,alpha,mode});}
+function draw(m,mat,out=.035,alpha=1,mode=0){R.items.push({m,mat:mat||I4,out,alpha,mode});if(m.sleeve)R.items.push({m:m.sleeve,mat:mat||I4,out:0,alpha:alpha*.42,mode});}
 function light(x,y,z,r,c){R.lights.push([x,y,z,r,c[0],c[1],c[2]]);}
 function bindMesh(m,A){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(A.aP,3,gl.FLOAT,false,52,0);if(A.aN!=null&&A.aN>=0)gl.vertexAttribPointer(A.aN,3,gl.FLOAT,false,52,12);if(A.aC!=null&&A.aC>=0)gl.vertexAttribPointer(A.aC,4,gl.FLOAT,false,52,24);if(A.aO!=null&&A.aO>=0)gl.vertexAttribPointer(A.aO,3,gl.FLOAT,false,52,40);}
 function bindSkin(m,P){gl.bindBuffer(gl.ARRAY_BUFFER,m.sk);gl.vertexAttribPointer(P.A.aBi,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(P.A.aBw,3,gl.FLOAT,false,24,12);gl.uniform4fv(P.U.uB,m.bones);}
 function useAttrs(A,list){for(let i=0;i<8;i++)gl.disableVertexAttribArray(i);for(const k of list)if(A[k]!=null&&A[k]>=0)gl.enableVertexAttribArray(A[k]);}
 function resize(){const w=floor(innerWidth*R.scale),h=floor(innerHeight*R.scale);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}R.w=w;R.h=h;const hc=$('hud2d');if(hc.width!==innerWidth||hc.height!==innerHeight){hc.width=innerWidth;hc.height=innerHeight;}}
 function setCommon(U){gl.uniformMatrix4fv(U.uVP,false,R.vp);if(U.uTime)gl.uniform1f(U.uTime,R.t);if(U.uWave)gl.uniform1f(U.uWave,R.wave);if(U.uRip)gl.uniform4fv(U.uRip,R.rip);if(U.uWind)gl.uniform2fv(U.uWind,R.wind);if(U.uCam)gl.uniform3fv(U.uCam,R.eye);}
+const localLightData=new Float32Array(NL*4),localLightColors=new Float32Array(NL*3);
 function render(eye,tgt,fov,up){
   resize();R.eye=eye;R.vp=mMul(mPersp(fov,R.w/R.h,.3,900),mLook(eye,tgt,up||[0,1,0]));
   const f=R.focus;R.lights.sort((a,b)=>(hypot(a[0]-f[0],a[2]-f[2])-a[3])-(hypot(b[0]-f[0],b[2]-f[2])-b[3]));
-  const L=new Float32Array(NL*4),LC=new Float32Array(NL*3);for(let i=0;i<NL&&i<R.lights.length;i++){const l=R.lights[i];L.set(l.slice(0,4),i*4);LC.set(l.slice(4),i*3);}
-  for(let i=R.lights.length;i<NL;i++){L[i*4+1]=-999;L[i*4+3]=1;}
+  const L=localLightData,LC=localLightColors;for(let i=0;i<NL&&i<R.lights.length;i++){const l=R.lights[i];for(let j=0;j<4;j++)L[i*4+j]=l[j];for(let j=0;j<3;j++)LC[i*3+j]=l[j+4];}
+  for(let i=R.lights.length;i<NL;i++){LC.fill(0,i*3,i*3+3);L[i*4+1]=-999;L[i*4+3]=1;}
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,NZ);
   const mist=R.mist.on&&R.mist.den>0;
   // 1) depth pass for the mist
@@ -423,7 +434,7 @@ const PT=(()=>{const MAX=9000,F=8;const pts={x:new Float32Array(MAX*3),v:new Flo
     // rain: box around the camera, world anchored
     rainN=floor(2600*clamp(R.rain||0,0,1));const box=[34,30,34];if(rainN&&!rainInit){for(let i=0;i<2600;i++){RAIN[i*3]=cam[0]+(Math.random()-.5)*box[0]*2;RAIN[i*3+1]=cam[1]+(Math.random()-.5)*box[1]*2;RAIN[i*3+2]=cam[2]+(Math.random()-.5)*box[2]*2;}rainInit=true;}
     const vy=-26,vx=R.wind[0]*5,vz=R.wind[1]*5;for(let i=0;i<rainN;i++){RAIN[i*3]+=vx*dt;RAIN[i*3+1]+=vy*dt;RAIN[i*3+2]+=vz*dt;for(let a=0;a<3;a++){const d=RAIN[i*3+a]-cam[a];if(d>box[a])RAIN[i*3+a]-=box[a]*2;else if(d<-box[a])RAIN[i*3+a]+=box[a]*2;}
-      if(RAIN[i*3+1]<-.4){if(Math.random()<.05)add(1,RAIN[i*3],0,RAIN[i*3+2],0,1.2,0,.12,.22,[.6,.7,.72,.35],5);RAIN[i*3+1]+=box[1]*2;}}
+      if(RAIN[i*3+1]<-.4){if(Math.random()<.05)add(1,RAIN[i*3],0,RAIN[i*3+2],rr(-.36,.36),rr(.7,1.7),rr(-.36,.36),.09,.23,[.6,.7,.72,.35],5);RAIN[i*3+1]+=box[1]*2;}}
     for(const b of bolts)b.t-=dt;for(let i=bolts.length-1;i>=0;i--)if(bolts[i].t<=0)bolts.splice(i,1);}
   function bolt(x0,y0,z0,x1,y1,z1,width=1.4){const segs=[];const sub=(a,b,d,w)=>{if(d===0){segs.push([a,b,w]);return;}const m=vLerp(a,b,.5),L=vLen(vSub(b,a));m[0]+=(Math.random()-.5)*L*.35;m[1]+=(Math.random()-.5)*L*.12;m[2]+=(Math.random()-.5)*L*.25;sub(a,m,d-1,w);sub(m,b,d-1,w);
       if(d>2&&Math.random()<.35){const e=vAdd(m,[(Math.random()-.5)*L*.7,-L*(.25+Math.random()*.3),(Math.random()-.5)*L*.5]);sub(m,e,d-2,w*.5);}};
@@ -435,7 +446,7 @@ const PT=(()=>{const MAX=9000,F=8;const pts={x:new Float32Array(MAX*3),v:new Flo
     gl.enable(gl.BLEND);gl.depthMask(false);gl.enable(gl.DEPTH_TEST);
     // streaks (rain + falling water)
     gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1f(U.uPt,0);
-    const rl=.75,wx=R.wind[0]*5*.03,wz=R.wind[1]*5*.03;for(let i=0;i<rainN&&n<MAX*2-2;i++){const x=RAIN[i*3],y=RAIN[i*3+1],z=RAIN[i*3+2];put(x,y,z,.62,.72,.78,.26+R.flash*.4,1);put(x-wx*rl*10,y+rl,z-wz*rl*10,.62,.72,.78,0,1);}
+    const wx=R.wind[0]*5*.03,wz=R.wind[1]*5*.03;for(let i=0;i<rainN&&n<MAX*2-2;i++){const rl=.38+.055*(i%11),x=RAIN[i*3],y=RAIN[i*3+1],z=RAIN[i*3+2];put(x,y,z,.62,.72,.78,.26+R.flash*.4,1);put(x-wx*rl*10,y+rl,z-wz*rl*10,.62,.72,.78,0,1);}
     for(let i=0;i<pts.n&&n<MAX*2-2;i++){if(pts.k[i]!==3)continue;const a=pts.life[i]/pts.max[i],x=pts.x[i*3],y=pts.x[i*3+1],z=pts.x[i*3+2],L=pts.s[i];const c=pts.c.subarray(i*4,i*4+4);
       put(x,y,z,c[0],c[1],c[2],c[3]*min(1,a*3),1);put(x-pts.v[i*3]*.05*L,y-pts.v[i*3+1]*.05*L,z-pts.v[i*3+2]*.05*L,c[0],c[1],c[2],0,1);}
     if(n){gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,n*F),gl.DYNAMIC_DRAW);bind();gl.drawArrays(gl.LINES,0,n);}
@@ -467,7 +478,7 @@ function auInit(){if(AU.ctx)return;const C=window.AudioContext||window.webkitAud
   // storm layers start silent and are raised by stormAudio()
   AU.rainL=loop('highpass',2600,.4,0,.3);AU.gust=loop('bandpass',300,1.2,0,.07);AU.surf=loop('lowpass',220,.6,0,.05);
   for(const f of[49,49.7,73.6]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=170;const g=c.createGain();g.gain.value=.045;o.connect(fl);fl.connect(g);g.connect(AU.amb);o.start();}
-  auVol();}catch(e){AU.ctx=null;}}
+  auVol();}catch(e){console.error('Web Audio',e);AU.ctx?.close();AU.ctx=null;}}
 function auVol(){if(!AU.ctx)return;AU.master.gain.value=AU.vol;AU.amb.gain.value=AU.ambVol;}
 // room acoustics: wet reverb in stone halls and the cave, a short dry room indoors, open air outside
 function auRoom(){if(!AU.ctx||!AU.rvb)return;const r=S.inside,w=r==='cave'||r==='rlyeh'?.85:r==='church'||r==='cellar'?.6:r?.28:S.halluc||S.vision?.5:.12;AU.rvb.gain.setTargetAtTime(w,AU.ctx.currentTime,.4);}
@@ -673,7 +684,7 @@ prop('altar',10,0,76,0,1,{pal:{blood:H('#2a0e0c'),rune:H('#7a2a1a',.25)}},()=>{W
 for(const[bx,bz]of[[3.2,69.2],[16.8,69.2],[3.2,80.8],[16.8,80.8]])prop('brazier',bx,0,bz,0,1,null,()=>{W.cyl(0,0,0,.25,.2,1.6,5,PAL.stone);W.cyl(0,1.6,0,.4,.3,.3,5,PAL.dark);W.cyl(0,1.9,0,.25,0,.6,5,H('#ff8a2a',1));});
 const BRAZ=[[3.2,69.2],[16.8,69.2],[3.2,80.8],[16.8,80.8]];
 const pierGate=col(7,48.3,13,48.9,2.2);
-for(const r of[[-300,47,7,400],[13,47,300,68],[-300,68,2,400],[18,68,300,400],[2,82,18,400]])col(r[0],r[1],r[2],r[3],0);
+for(const r of[[-300,47,-89.5,400],[-86.5,47,7,400],[-89.5,61.5,-86.5,400],[13,47,300,68],[-300,68,2,400],[18,68,300,400],[2,82,18,400]])col(r[0],r[1],r[2],r[3],0);
 // world bounds
 col(-300,-400,-141.5,400,0);col(63.5,-400,112,400,0);col(112,18,300,400,0);col(-300,-400,300,-47.5,0);// x 112..300, z -47.5..18 is left for the interiors (src/5-story.js)
 
@@ -753,8 +764,11 @@ function field(tx,tz,cache){let ti=cellI(tx),tj=cellJ(tz);
     if(j>0&&!blocked[k-GW]&&F[k-GW]<0){F[k-GW]=d;q[qt++]=k-GW;}if(j<GH-1&&!blocked[k+GW]&&F[k+GW]<0){F[k+GW]=d;q[qt++]=k+GW;}}
   if(cache)fieldCache.set(key,F);return F;}
 // --- collision helpers
-function hitAt(x,z,r){for(let i=0;i<cols.length;i++){const c=cols[i];if(c.off)continue;const nx=clamp(x,c.x0,c.x1),nz=clamp(z,c.z0,c.z1),dx=x-nx,dz=z-nz;if(dx*dx+dz*dz<r*r)return true;}return false;}
-function moveC(o,dx,dz,r=.36){let m=false;if(dx&&!hitAt(o.x+dx,o.z,r)){o.x+=dx;m=true;}if(dz&&!hitAt(o.x,o.z+dz,r)){o.z+=dz;m=true;}return m;}
+function hitAt(x,z,r,y=-1){for(let i=0;i<cols.length;i++){const c=cols[i];if(c.off||c.h<y)continue;const nx=clamp(x,c.x0,c.x1),nz=clamp(z,c.z0,c.z1),dx=x-nx,dz=z-nz;if(dx*dx+dz*dz<r*r)return true;}return false;}
+function moveC(o,dx,dz,r=.36){let m=false;
+  const steps=Math.ceil(max(abs(dx),abs(dz))/.16);
+  if(steps>1){for(let i=0;i<steps;i++)m=moveC(o,dx/steps,dz/steps,r)||m;return m;}
+  if(dx&&!hitAt(o.x+dx,o.z,r)){o.x+=dx;m=true;}if(dz&&!hitAt(o.x,o.z+dz,r)){o.z+=dz;m=true;}return m;}
 function los(x0,z0,x1,z1,low){const dx=x1-x0,dz=z1-z0;for(let i=0;i<cols.length;i++){const c=cols[i];if(c.off||c.h<(low?.8:1.5))continue;let t0=0,t1=1;
     if(abs(dx)<1e-6){if(x0<c.x0||x0>c.x1)continue;}else{let a=(c.x0-x0)/dx,b=(c.x1-x0)/dx;if(a>b){const t=a;a=b;b=t;}t0=max(t0,a);t1=min(t1,b);if(t0>t1)continue;}
     if(abs(dz)<1e-6){if(z0<c.z0||z0>c.z1)continue;}else{let a=(c.z0-z0)/dz,b=(c.z1-z0)/dz;if(a>b){const t=a;a=b;b=t;}t0=max(t0,a);t1=min(t1,b);if(t0>t1)continue;}
@@ -862,12 +876,12 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
   if(p.sc3)base=mM(base,mS(p.sc3[0],p.sc3[1],p.sc3[2]));   // body build of a mutant (p.sc3, p.hunch, p.al, p.sw, p.hs: see moRig in 5f-act4.js)
   let dy=lerp(lerp(-abs(sw)*.04*kz,legs?-.3*kz:-abs(sw)*.04*kz,cr),-.42*kz,si),lean=lerp(lerp(.05*mv,legs?.32:.05*mv,cr),.04,si)+A.lean+(p.hunch||0);
   if(!legs&&cr>.001)base=mM(base,mS(1,1-.32*cr,1));
-  const pel=mM(base,mT(0,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.09*mv,br=sin(t*1.8+sd)*.005;
+  const pel=mM(base,mT(0,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.115*mv+.22*A.turn,br=sin(t*1.8+sd)*.005;
   const B=mM(pel,mT(0,hy,0),mRx(lean),mRy(tw),mT(0,-hy,0));draw(ch.body,B,o);
   // head: turns to the player when he is close, idles, nods while talking; lower lip, blinking
   const dC=hypot(x-CAM.eye[0],z-CAM.eye[2]);if(TK.on&&ch!==CH.hero&&!lying&&dC<9&&dC<TK.cd){TK.cd=dC;TK.cand={ch,x,z};}
   const talk=p.talk||(TK.cur&&TK.cur.ch===ch&&abs(TK.cur.x-x)+abs(TK.cur.z-z)<1);
-  let yaw=p.look!=null?p.look:0,pit=-lean*.7;
+  let yaw=p.look!=null?p.look:A.turn*.5,pit=-lean*.7+.033*mv*sin(ph*2+sd*.15);
   if(p.look==null&&ch!==CH.hero&&!lying){const dx=P.x-x,dz=P.z-z,d=hypot(dx,dz);if(d<7&&d>.3){let a=atan2(dx,dz)-rot-tw;a=((a+PI)%(2*PI)+2*PI)%(2*PI)-PI;if(abs(a)<2.3)yaw=clamp(a,-1.05,1.05)*clamp((7-d)/2.5,0,1)*(1-.65*min(1,mv));}}
   if(!lying){yaw+=sin(t*.41+sd)*.07;pit+=sin(t*.29+sd*1.3)*.035+(talk?sin(t*4.1+sd)*.04:0);}
   yaw=spr(st,'hy',yaw,9,dt);pit=spr(st,'hp',pit,10,dt)+A.hp;
@@ -890,13 +904,22 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
       const AM=.23*mv*kz*(p.stride||1)*(ch.skirt?.6:1),up=max(0,cos(lp));let f=[s*(hp[0]+.006),an+up*(ch.skirt?.06:.12)*mv*kz,sin(lp)*AM+.012],toe=up*sin(lp)*.45*mv;
       if(cr>.001){f=vLerp(f,[s*(hp[0]+.05),an,(s<0?.2:-.06)*kz],cr);toe*=1-cr;}
       if(si>.001){f=vLerp(f,[s*(hp[0]+.03),an,.42*kz],si);toe*=1-si;}
+      // Keep the supporting foot in world space until the next lift.
+      const key=s<0?'leftPlant':'rightPlant',plant=st[key];
+      if(up>0||mv<.5||cr>.15||si>.1||lk>.01||st.snap)st[key]=null;
+      else if(!plant)st[key]=[x+cos(rot)*f[0]+sin(rot)*f[2],z-sin(rot)*f[0]+cos(rot)*f[2]];
+      else{
+        const dx=plant[0]-x,dz=plant[1]-z,weight=min(1,-cos(lp)*4);
+        f[0]+=weight*clamp(dx*cos(rot)-dz*sin(rot)-f[0],-.07,.07);
+        f[2]+=weight*clamp(dx*sin(rot)+dz*cos(rot)-f[2],-.13,.13);
+      }
       f[1]-=dy;
       const q=ik2(H0,f,l1,l2,[s*hp[0]*1.3,H0[1]-.3,1.6]),kn=q.e,af=q.t,d1=vNorm(vSub(kn,H0)),d2=vNorm(vSub(af,kn));
       const lg=m=>Array.isArray(m)?m[s<0?0:1]:m;
       if(ch.leg.up)draw(lg(ch.leg.up),mM(pel,mBasis(H0,d1,[0,d1[2],-d1[1]]),S_),o);
       draw(lg(ch.leg.lo),mM(pel,mBasis(kn,d2,[0,d2[2],-d2[1]]),S_),o);
       draw(lg(ch.leg.foot),mM(pel,mT(af[0],af[1],af[2]),mRx(-toe),S_),o);}}
-  if(lk<.35&&!p.noBlob)draw(M_blob,mT(x,.03,z),0,.38*(1-lk/.35));return grip;}
+  if(lk<.35&&!p.noBlob)draw(M_blob,mM(mT(x,.026,z),mRy(rot),mS(.83,1,1.04+.3*mv)),0,.52*(1-lk/.35),6);return grip;}
 const CH={hero:partSet('hero',gHero),
   v:[0,1,2,3].map(v=>partSet('vill',()=>gVillager(v),{sh:[[.29,1.47],[.27,1.47],[.25,1.52],[.31,1.47]][v],body:{},arm:'vill_arm',armW:'vill_armW',leg:'vill_leg',armO:{pal:{cloth:H(VCOL[v][0])}},legO:{pal:{trousers:H(VCOL[v][1])}},bodyName:'vill_body_'+v})),
   c:partSet('cult',gCultist,{armW:'cult_armT',noLeg:true,sh:[.3,1.45]})};
@@ -942,7 +965,22 @@ const EGGS=[
  {id:'idol',x:17.6,z:5.5,r:1.6,y:1.7,t:'Статуэтка в окне',b:'За мутным стеклом — фигурка из зеленоватого камня: существо с головой спрута, перепончатыми крыльями и когтистыми лапами сидит на постаменте, исписанном неведомыми знаками. Она стоит в каждом втором окне этой деревни.'},
 ];
 function openNote(t,b){$('ntT').textContent=t;$('ntB').innerHTML=b;$('note').style.display='flex';S.pause=true;SFX.page();}
-function closeNote(){$('note').style.display='none';S.pause=false;if(S.noteCb){const f=S.noteCb;S.noteCb=null;f();}}
+// Serialize note reactions. Actions that deliberately hand control back
+// (for example the lunge) still use their own phase predicates.
+let noteInProgress=false;
+async function runInteraction(fn,receiver){
+  try{await fn.call(receiver);}
+  catch(err){
+    console.error('Ошибка взаимодействия',S.inside,S.obj,err);
+    doorDone();
+    S.camFn=null;S.fpPose=null;CAM.rate=5;CAM.fp=false;
+    $('fade').style.opacity=0;
+    if(A4.ph==='cut'&&S.tied){A4.ph='knife';A4.syr={...floorSyr};S.frozen=true;}
+    if(S.mode==='talk')S.mode='play';
+    toast('Не удалось завершить действие. Попробуйте ещё раз.',4);
+  }
+}
+function closeNote(){$('note').style.display='none';S.pause=false;if(S.noteCb){const f=S.noteCb;S.noteCb=null;noteInProgress=true;runInteraction(f).finally(()=>{noteInProgress=false;});}}
 EGGS.forEach(e=>{W;addInter(e.x,e.z,e.r,'Осмотреть: '+e.t,()=>{if(!S.eggs[e.id]){S.eggs[e.id]=1;}openNote(e.t,e.b);},()=>e.id=='book'?S.inRoom:S.explore&&!S.inside);});
 
 // --- enemies
@@ -992,7 +1030,7 @@ function strike(e,d){e.cd=e.kind==='c'?1.5:e.kind==='f'?1.15:1.25;e.atk=.3;SFX.s
   if(P.block&&facing){if(e.kind!=='c'){e.stun=e.kind==='f'?.9:1.3;S.st=max(0,S.st-10);SFX.parry();toast('Парировано! Бейте, пока он оглушён.',2);return;}S.st=max(0,S.st-30);damage(18,e);return;}
   damage(e.kind==='c'?34:e.kind==='f'?30:14,e);}
 function damage(n,e){if(S.mode!=='play'||DEV.god)return;S.hp-=n;P.hurt=.5;S.shake=max(S.shake,.35);SFX.hurt();if(e){const a=atan2(P.x-e.x,P.z-e.z);moveC(P,sin(a)*.7,cos(a)*.7);}S.lastHurt=S.t;if(S.hp<=0){S.hp=0;die(e);}}
-function playerAttack(shove){if(S.mode!=='play'||S.pause||P.cd>0||P.block)return;if(S.rifle){fireRifle();return;}const cost=shove?14:9;if(S.st<cost){toast('Нет сил...',1.5);return;}S.st-=cost;P.cd=shove?.6:.42;P.atk=.28;P.shove=shove;SFX.swing();
+function playerAttack(shove){if(S.frozen||S.mode!=='play'||S.pause||P.cd>0||P.block)return;if(S.rifle){fireRifle();return;}const cost=shove?14:9;if(S.st<cost){toast('Нет сил...',1.5);return;}S.st-=cost;P.cd=shove?.6:.42;P.atk=.28;P.shove=shove;SFX.swing();
   let best=null,bd=2.05;for(const e of EN){if(!e.active||e.state==='ko')continue;const d=hypot(e.x-P.x,e.z-P.z);if(d<bd&&cos(P.rot-atan2(e.x-P.x,e.z-P.z))>-.2){bd=d;best=e;}}
   if(!best){P.combo=0;return;}
   if(best.kind==='f'){hitFish(best);return;}
@@ -1008,13 +1046,21 @@ async function die(e){if(e&&e.kind==='c'&&S.curfew){S.hp=0;sacrifice();return;}S
   act3Respawn();act4Respawn();if(S.cellarFight){cellarReset();toast('Тварь вцепилась вам в горло… Ещё раз — бита лежит у клеток.',4);}else toast('Вы очнулись в тени. Кажется, вас потеряли из виду…',4);S.mode='play';camSnap();await fade(0,900);}
 
 // --- input
-addEventListener('keydown',e=>{if(e.code==='Tab'||e.code==='Space')e.preventDefault();if(K[e.code])return;K[e.code]=1;onKey(e.code);});
-addEventListener('keyup',e=>{K[e.code]=0;});addEventListener('blur',()=>{for(const k in K)K[k]=0;P.block=false;});
-cv.addEventListener('mousedown',e=>{if(subAdvance())return;if(S.mode==='play'&&!S.pause&&document.pointerLockElement!==cv){try{cv.requestPointerLock();}catch(_){}return;}if(e.button===0)playerAttack(false);if(e.button===2)K.RMB=1;});
+addEventListener('keydown',e=>{if(e.code==='Tab'||e.code==='Space')e.preventDefault();if(e.repeat||K[e.code])return;K[e.code]=1;onKey(e.code);});
+addEventListener('keyup',e=>{K[e.code]=0;});addEventListener('blur',()=>{for(const k in K)K[k]=0;P.block=false;P.vx=P.vz=0;TJ.on=false;TJ.x=TJ.y=0;});
+function lockFailed(err){console.warn('Pointer lock',err);toast('Щёлкните по игре для захвата мыши. Стрелки ← → поворачивают камеру.',3);}
+document.addEventListener('pointerlockerror',lockFailed);
+document.addEventListener('pointerlockchange',()=>{K.RMB=0;P.block=false;});
+cv.addEventListener('mousedown',e=>{if(S.mode!=='play'&&subAdvance())return;if(S.mode==='play'&&!S.pause&&document.pointerLockElement!==cv){try{cv.requestPointerLock()?.catch(lockFailed);}catch(err){lockFailed(err);}return;}if(e.button===0)playerAttack(false);if(e.button===2)K.RMB=1;});
 addEventListener('mousemove',e=>{if(document.pointerLockElement!==cv||S.mode!=='play'||S.pause||S.camFn)return;P.rot-=e.movementX*.0025*S.sens;CAM.pitch=clamp(CAM.pitch-e.movementY*.0022*S.sens,-1.25,1.2);});
 addEventListener('mouseup',e=>{if(e.button===2)K.RMB=0;});addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{CAM.zoom=clamp(CAM.zoom+Math.sign(e.deltaY)*.08,.7,1.3);},{passive:true});
-function curInter(){let b=null,bd=1e9;for(const o of inter){if(!o.on())continue;const d=hypot(o.x-P.x,o.z-P.z);if(d<o.r&&d<bd){bd=d;b=o;}}return b;}
+function curInter(){if(noteInProgress&&!S.frozen)return null;let b=null,bd=1e9;for(const o of inter){if(!o.on())continue;const d=hypot(o.x-P.x,o.z-P.z);if(d>=o.r)continue;
+    const dx=o.x-P.x,dz=o.z-P.z,aim=(dx*sin(P.rot)+dz*cos(P.rot))/(d||1);
+    // Doors and wall props can end inside their own collider.
+    if(!S.frozen&&aim<-.55&&d>.85)continue;
+    if(!S.frozen&&d>.65&&!los(P.x,P.z,o.x-dx*.5/d,o.z-dz*.5/d,false))continue;
+    const score=d*(1-.42*aim);if(score<bd){bd=score;b=o;}}return b;}
 function onKey(c){
   if(LP.on){if(c==='KeyE'||c==='Space'||c==='Enter'||c==='KeyJ')lpPress();else if(c==='Escape')lpClose(false);return;}
   if(c==='Escape'&&SAC.on){sacSkip();return;}
@@ -1024,7 +1070,8 @@ function onKey(c){
   if(S.pause)return;
   if((c==='Space'||c==='Enter')&&subAdvance())return;
   if(S.mode!=='play')return;
-  if(c==='KeyE'){const o=curInter();if(o)o.fn();}
+  if(c==='KeyE'){const o=curInter();if(o)runInteraction(o.fn,o);}
+  if(S.frozen)return;
   if(c==='KeyJ')playerAttack(false);if(c==='KeyF')playerAttack(true);
   if(c==='KeyC'||c==='ControlLeft'){S.crouch=!S.crouch;}
 }
@@ -1039,15 +1086,26 @@ $('sSub').onchange=e=>{document.documentElement.style.setProperty('--subsz',e.ta
 function updPlayer(dt){
   // first person: W/S along the view, A/D strafe, arrows ←/→ turn; the joystick works the same way
   let sx=(K.KeyD?1:0)-(K.KeyA?1:0),fw=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);if(TJ.on&&hypot(TJ.x,TJ.y)>.18){sx=TJ.x;fw=-TJ.y;}
+  if(S.frozen){P.mv=0;P.running=P.block=false;P.vx=P.vz=0;return;}
   if(devFly(dt))return;
   P.rot+=((K.ArrowLeft?1:0)-(K.ArrowRight?1:0))*dt*2.2;CAM.yaw=P.rot;
   const fx=sin(P.rot),fz=cos(P.rot);let mx=fx*fw-fz*sx,mz=fz*fw+fx*sx;const mov=!!(sx||fw);
   P.block=!!(K.KeyK||K.RMB)&&P.atk<=0;S.st=100;S.tired=false;   // no stamina any more
   P.running=mov&&(K.ShiftLeft||K.ShiftRight||(TJ.on&&hypot(TJ.x,TJ.y)>.92))&&!S.tired&&!S.crouch&&!P.block;
   const sp=S.crouch?2.2:P.running?6.7:P.block?1.7:4.1;
-  if(mov){const l=hypot(mx,mz);mx/=l;mz/=l;moveC(P,mx*sp*dt,mz*sp*dt);P.ph+=dt*sp*2.3;P.stepT-=dt*sp;if(P.stepT<=0){P.stepT=S.crouch?3.2:2.6;if(!S.crouch)SFX.step();}}
-  P.mv=mov?1:0;
-  if(S.frozen){P.mv=0;CAM.yaw=P.rot;return;}
+  const len=hypot(mx,mz)||1,blend=1-exp(-dt*(mov?15:23));
+  P.vx=lerp(P.vx||0,mx/len*sp,blend);P.vz=lerp(P.vz||0,mz/len*sp,blend);
+  if(!mov&&hypot(P.vx,P.vz)<.04)P.vx=P.vz=0;
+  const x0=P.x,z0=P.z;
+  moveC(P,P.vx*dt,P.vz*dt);
+  const ds=hypot(P.x-x0,P.z-z0);
+  if(P.x===x0)P.vx=0;if(P.z===z0)P.vz=0;
+  P.mv=ds>.0001?1:0;
+  if(!P.mv)P.running=false;
+  P.ph+=ds*2.3;P.stepT-=ds;
+  if(P.mv&&P.stepT<=0){P.stepT=S.crouch?1.85:PI/2.3;if(!S.crouch)SFX.step();}
+  const terrain=S.inside||P.z>45?0:groundH(P.x,P.z);
+  P.eyeOffset=lerp(P.eyeOffset||0,terrain-(S.crouch?.54:0),1-exp(-dt*13));
   if(S.hp<100&&S.t-(S.lastHurt||0)>6&&!(S.chased>0)&&!DEF.on)S.hp=min(100,S.hp+dt*3);   // no medkits: wounds close while he stays out of trouble
   P.atk-=dt;P.cd-=dt;P.hurt-=dt;if(P.comboT>0){P.comboT-=dt;if(P.comboT<=0)P.combo=0;}
   if(!S.explore&&!S.inside&&(P.x>-24.6||P.z>-6.4)){P.x=min(P.x,-24.6);P.z=min(P.z,-6.4);if(toastT<=0)toast(S.booked?'Сначала — в номер: занести вещи и записать вступление к выпуску.':'Ночь, туман… Сначала нужно снять комнату в мотеле.',3);}
@@ -1075,7 +1133,7 @@ function updHud(dt){
   $('flash').style.opacity=clamp(P.hurt*2.2,0,.95)+(S.hp<30&&S.mode==='play'?.18+.1*sin(S.t*5):0);
   if(S.chased>0){S.chased-=dt;S.hbT=(S.hbT||0)-dt;if(S.hbT<=0){SFX.heart();S.hbT=.75;}}}
 function hud2d(){const c=hctx,w=c.canvas.width,h=c.canvas.height;c.clearRect(0,0,w,h);if(!S.hud||CAM.fp||S.mode==='finale')return;c.textAlign='center';c.textBaseline='middle';
-  if(S.fpPlay&&S.mode==='play'){c.fillStyle='rgba(230,225,205,.7)';c.beginPath();c.arc(w/2,h/2,2.4,0,7);c.fill();if(document.pointerLockElement!==cv&&!document.body.classList.contains('touch')){c.font='15px Georgia';c.fillStyle='rgba(230,225,205,.8)';c.fillText('Щёлкните, чтобы управлять взглядом мышью',w/2,h/2+34);}}
+  if(S.fpPlay&&S.mode==='play'){c.fillStyle='rgba(230,225,205,.7)';c.beginPath();c.arc(w/2,h/2,2.4,0,7);c.fill();if(!S.frozen&&!curInter()&&document.pointerLockElement!==cv&&!document.body.classList.contains('touch')){c.font='15px Georgia';c.fillStyle='rgba(230,225,205,.8)';c.fillText('Щёлкните, чтобы управлять взглядом мышью',w/2,h/2+34);}}
   for(const e of EN){if(!e.active||e.state==='ko')continue;const ch=e.state==='chase';if(!ch&&e.aw<.06&&e.state!=='search'&&e.stun<=0&&e.wind<=0)continue;const p=proj(e.x,2.5,e.z);if(p.w<=0)continue;const x=p.x*w,y=p.y*h;
     if(e.wind>0){c.fillStyle='#fff';c.font='bold 30px Georgia';c.fillText('⚔',x,y-4);continue;}if(e.stun>0){c.fillStyle='#f0c060';c.font='22px Georgia';c.fillText('✶✶',x,y);continue;}
     if(!ch)continue;c.font='bold 30px Georgia';c.lineWidth=5;c.strokeStyle='#0b1416';c.strokeText('!',x,y);c.fillStyle='#ff5a48';c.fillText('!',x,y);}
@@ -1085,9 +1143,9 @@ function hud2d(){const c=hctx,w=c.canvas.width,h=c.canvas.height;c.clearRect(0,0
 function edgeArrow(c,w,h,wx,wz,col,icon){const p=proj(wx,1.5,wz);let x=(p.x-.5),y=(p.y-.5);if(p.w<=0){x=-x;y=-y;}
   if(p.w>0&&abs(x)<.44&&abs(y)<.42)return;const a=atan2(y*h,x*w),rx=w/2-46,ry=h/2-86,k=1/max(abs(cos(a))/rx,abs(sin(a))/ry),px=w/2+cos(a)*k,py=h/2+sin(a)*k;
   c.save();c.translate(px,py);c.fillStyle='rgba(11,20,22,.8)';c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();c.arc(0,0,19,0,7);c.fill();c.stroke();icon();c.rotate(a);c.fillStyle=col;c.beginPath();c.moveTo(31,0);c.lineTo(23,-7);c.lineTo(23,7);c.fill();c.restore();}
-function camSnap(){camGoal();CAM.eye=CAM.ge.slice();CAM.tgt=CAM.gt.slice();S.camBlend=0;}
+function camSnap(){P.vx=P.vz=P.eyeOffset=P.mv=0;camGoal();CAM.eye=CAM.ge.slice();CAM.tgt=CAM.gt.slice();S.camBlend=0;}
 function camGoal(){S.fpPlay=false;if(S.camFn){S.hadCam=1;S.camFn();return;}if(S.hadCam){S.hadCam=0;S.camBlend=1.1;CAM.rate=4;}S.fpPlay=true;CAM.fov=1.15;
-  const h=(P.lie?.35:S.kneel?.95:S.seated?1.2:S.crouch?1.08:1.62)+(DEV.fly?DEV.fy||0:0),bob=P.mv&&!P.lie?sin(P.ph*1)*.035:0,pt=CAM.pitch+(S.rifle?RIF.kick*.035:0),cp=cos(pt);CAM.ge=[P.x,h+bob,P.z];CAM.gt=[P.x+sin(P.rot)*cp*10,h+bob+sin(pt)*10,P.z+cos(P.rot)*cp*10];}
+  const h=(P.lie?.35:S.kneel?.95:S.seated?1.2:1.62+(P.eyeOffset||0))+(DEV.fly?DEV.fy||0:0),bob=P.mv&&!P.lie?sin(P.ph*1)*.035:0,pt=CAM.pitch+(S.rifle?RIF.kick*.035:0),cp=cos(pt);CAM.ge=[P.x,h+bob,P.z];CAM.gt=[P.x+sin(P.rot)*cp*10,h+bob+sin(pt)*10,P.z+cos(P.rot)*cp*10];}
 // ================= ANIMATION: pose continuity, falls, door and stair transitions =================
 // drawChar() is told a pose every frame and used to show exactly that pose, so a switch (standing → lying, arm down → arm up,
 // walking → stopped) happened in one frame. Here every drawChar call is matched to the same person's state from the previous
@@ -1116,6 +1174,9 @@ function poseAnim(ch,x,y,z,rot,p){const st=poseSt(ch,x,z,p),dt=PZ.dt,want=p.lie?
   const A={st,dt,x,y,z,rot,mv:0,ph:p.ph||0,cr:0,si:0,lk:0,th:0,lift:0,sl:0,dy:0,lean:0,hp:0,fl:0,fa:[0,0],fe:.2,fz:0,fc:.4,wA:16};
   const rT=st.ly!=null?st.ly:rot;A.rot=spr(st,'r',st.r==null?rT:st.r+wrapA(rT-st.r),st.F?12:9,dt);
   let mvT=p.mv||0,cr=spr(st,'cr',+p.crouch||0,9,dt),si=spr(st,'si',p.sit?1:0,7,dt),lk=p.lieK!=null?p.lieK:st.lie,th=lk*PI/2,lift=.22*lk,sl=st.sl||0;
+  A.turn=clamp(wrapA(rT-A.rot),-.8,.8)*(1-lk);
+  const sway=.034*sin(A.ph+ch.sd*.13)*mvT*(1-si)*(1-lk);
+  A.x+=cos(rot)*sway;A.z-=sin(rot)*sway;
   const F=st.F;
   if(F){F.t+=dt;const T=FALLT[F.k],u=min(1,F.t/T),k=F.k;mvT=0;A.wA=k==='shot'||k==='hit'?20:12;
     if(k==='rise'){const e=eas(u);th=PI/2*(1-e);lift=.22*(1-e);sl=F.sl0*(1-e);cr=max(cr,.85*sin(PI*min(1,u*1.1)));
@@ -1138,6 +1199,9 @@ function poseAnim(ch,x,y,z,rot,p){const st=poseSt(ch,x,z,p),dt=PZ.dt,want=p.lie?
   // falling from a height (the window sill): the body drops to the floor
   if(st.lie&&y>0){st.yk=min(1,(st.yk||0)+dt*2.4);A.y=y*(1-st.yk*st.yk);}else st.yk=0;
   if(F&&F.k==='push'&&mvT>0){st.mv=mvT;st.vmv=0;A.mv=mvT;}else A.mv=spr(st,'mv',mvT,8,dt);
+  if(sl>0&&hitAt(x-sin(A.rot)*sl,z-cos(A.rot)*sl,.22)){
+    while(sl>0&&hitAt(x-sin(A.rot)*sl,z-cos(A.rot)*sl,.22))sl=max(0,sl-.05);
+  }
   Object.assign(A,{cr,si,lk:th/(PI/2),th,lift,sl});return A;}
 
 // --- first-person hands: the hand target (in the camera's own axes) and the finger curl ease toward the requested pose
@@ -1172,7 +1236,7 @@ async function stairWalk(o){if(S.fast)return()=>{};const e0=[CAM.eye[0],CAM.eye[
     if(on&&i!==last){last=i;SFX.step();}
     const ex=lerp(e0[0],o.x,w),ez=on?top[2]+o.dz*s:lerp(e0[2],top[2],w),ey=y0+(on?o.dy*(i+sstep(.15,.75,f))-.05*sin(PI*f):0);
     CAM.ge=[ex,ey,ez];CAM.gt=[ex,ey+(o.dy<0?-1.3:.9)*sstep(0,.3,u),ez+Math.sign(o.dz)*4];S.fpPlay=true;CAM.fov=1.15;};
-  await wait(T*.72);return()=>{S.camFn=cf;CAM.rate=rate;};}
+  await wait(T*.85);return()=>{S.camFn=cf;CAM.rate=rate;};}
 // ================= JOURNAL & TOUCH CONTROLS =================
 function el(tag,props,...kids){const e=document.createElement(tag);if(props)for(const k in props){if(k==='style')e.style.cssText=props[k];else if(k==='html')e.innerHTML=props[k];else e[k]=props[k];}for(const k of kids)if(k)e.append(k);return e;}
 // the lockpick minigame shares the #puz panel: Esc / the button only close it
@@ -1196,7 +1260,7 @@ function renderJournal(){const j=$('jbody');j.innerHTML='';j.append(el('p',{html
   const end=e=>{for(const t of e.changedTouches)if(t.identifier===jid){jid=null;TJ.on=false;TJ.x=TJ.y=0;knob.style.transform='';}};J.addEventListener('touchend',end);J.addEventListener('touchcancel',end);
   for(const b of document.querySelectorAll('#tbtn b,#tbtn2 b')){const k=b.dataset.k;
     b.addEventListener('touchstart',e=>{e.preventDefault();auInit();if(b.dataset.t){if(k==='KeyC'){onKey('KeyC');}else{K[k]=K[k]?0:1;}b.classList.toggle('on',k==='KeyC'?S.crouch:!!K[k]);return;}
-      if(subAdvance())return;K[k]=1;onKey(k);b.classList.add('on');},{passive:false});
+      if(S.mode!=='play'&&subAdvance())return;K[k]=1;onKey(k);b.classList.add('on');},{passive:false});
     const up=e=>{e.preventDefault();if(b.dataset.t)return;K[k]=0;b.classList.remove('on');};b.addEventListener('touchend',up);b.addEventListener('touchcancel',up);}
   // tap anywhere else: advance subtitles; tap the "E" prompt to interact
   let lid=null,lx=0,ly=0;cv.addEventListener('touchstart',e=>{subAdvance();const t=e.changedTouches[0];lid=t.identifier;lx=t.clientX;ly=t.clientY;},{passive:true});
@@ -1438,10 +1502,10 @@ const lpWin=()=>.11-LP.k*.012;
 function lpTick(){if(!LP.on)return;lpDraw();LP.raf=requestAnimationFrame(lpTick);}
 function lpPress(){if(!LP.on||LP.done)return;const p=lpPos();
   if(abs(p-LPT)<lpWin()){LP.k++;tone(900+LP.k*120,.07,{type:'triangle',vol:.14});noise(.04,{f:4000,type:'highpass',vol:.1});LP.msg.textContent='Щёлк. Штифт на месте ('+LP.k+' / '+LP.n+').';LP.t0=performance.now()-Math.random()*900;
-    if(LP.k>=LP.n){LP.done=true;LP.msg.textContent='Замок поддался!';SFX.door();setTimeout(()=>lpClose(true),650);}}
+    if(LP.k>=LP.n){LP.done=true;LP.msg.textContent='Замок поддался!';SFX.door();LP.timer=setTimeout(()=>lpClose(true),650);}}
   else{tone(1500,.05,{type:'square',vol:.07});noise(.12,{f:2600,type:'highpass',vol:.14});LP.msg.textContent=LP.k?'Сорвалось! Предыдущий штифт упал.':'Мимо. Ещё раз.';if(LP.k>0)LP.k--;
     if(S.hunt)for(const e of EN){if(!e.active||e.state==='ko'||e.state==='chase')continue;if(hypot(e.x-P.x,e.z-P.z)<9){e.aw=min(1,e.aw+.3);e.rot=atan2(P.x-e.x,P.z-e.z);if(e.aw>=1)alertE(e);}}}}
-function lpClose(ok){if(!LP.on)return;LP.on=false;cancelAnimationFrame(LP.raf);$('puz').style.display='none';S.pause=false;S.camFn=null;CAM.fp=false;CAM.rate=5;if(ok&&LP.ok)LP.ok();}
+function lpClose(ok){if(!LP.on)return;clearTimeout(LP.timer);LP.on=false;cancelAnimationFrame(LP.raf);$('puz').style.display='none';S.pause=false;S.camFn=null;CAM.fp=false;CAM.rate=5;if(ok&&LP.ok)LP.ok();}
 function lpDraw(){const c=LP.ctx,n=LP.n,p=lpPos(),sy=112,amp=58,rest=sy+amp*LPT,xs=k=>70+k*(240/max(1,n-1));c.clearRect(0,0,380,220);c.lineJoin='round';c.lineCap='round';
   c.fillStyle='#b08d3c';c.strokeStyle='#2a1f08';c.lineWidth=3;c.beginPath();c.moveTo(30,14);c.arcTo(366,14,366,210,16);c.arcTo(366,210,14,210,16);c.arcTo(14,210,14,14,16);c.arcTo(14,14,366,14,16);c.fill();c.stroke();
   c.fillStyle='#9a7a32';c.fillRect(26,sy,328,88);c.strokeRect(26,sy,328,88);
@@ -1653,7 +1717,7 @@ function story(dt){
 const M_beaconY=(()=>{const g=new Geo(.02);g.cyl(0,0,0,.28,0,.45,4,H('#ffd77a',1));g.cyl(0,-.45,0,0,.28,.45,4,H('#e0b050',1));return mesh(g);})();
 const DEADP=[[197.5,-5,1.45,0],[198.8,-3.9,1.8,1],[196.5,-3.7,1.05,2]];
 const drawNPC=n=>drawChar(CH.v[n.v],n.x,0,n.z,n.rot,{sit:n.sit,aR:n.sit?-1.1:null,aL:n.sit?-1.1:null});
-function drawStory(){if(!M_int)M_int=mesh(IG);draw(M_int,null,.035);if(FIN.on||S.mode==='finale')return;
+function drawStory(){if(S.inside==='cellar'){light(188,1.8,-2.7,5,[.34,.53,.56]);light(182,1.6,1.4,3.6,[.65,.42,.23]);}if(!M_int)M_int=mesh(IG);draw(M_int,null,.035);if(FIN.on||S.mode==='finale')return;
   if(!S.curfew&&!S.inside)for(const n of TOWN)drawNPC(n);
   if(S.inside==='pub'||S.inside==='cellar'){for(const n of PUBN)if(n.room===S.inside)drawNPC(n);}
   if(S.inside==='pub')light(147,.9,-4.6,8+sin(S.t*11)*.6+sin(S.t*23)*.4,[1,.55,.25]);
@@ -1685,7 +1749,7 @@ function storySkip(st){S.booked=S.inRoom=S.explore=true;S.hud=true;$('hud').styl
   else if(st==='cellar'){S.inside='cellar';P.x=183.6;P.z=-2.3;setObj('Осмотрите подвал: 0 / 3');}
   else if(st==='alarm'){S.ev=3;EVID.forEach(e=>e.seen=1);S.inside='cellar';P.x=197;P.z=2.6;alarmSeq();}
   else if(st==='stalk'){P.x=-6.4;P.z=-20.5;startStalk();}
-  else if(st==='doctor'){startStalk();S.carSeen=S.guardsMet=true;S.inside='doc';P.x=269;P.z=-30;P.rot=PI;S.inDoc=true;setObj(docObj());}
+  else if(st==='doctor'){startStalk();S.carSeen=S.guardsMet=true;S.inside='doc';P.x=269;P.z=-29.2;P.rot=PI;S.inDoc=true;setObj(docObj());}
   else{startStalk();S.carSeen=S.guardsMet=S.inDoc=true;DOCEV.forEach(e=>e.seen=1);S.injected=true;stage2(true);S.inside='doc';P.x=271;P.z=-30;P.rot=PI;if(ACT2ST.includes(st))act2Skip(st);else if(ACT3ST.includes(st))act3Skip(st);else if(ACT4ST.includes(st))act4Skip(st);}
   camSnap();}
 // ================= STAGES: the townsfolk, the plain-clothes cult, Dr Bernson's house, the visions, the curfew =================
@@ -1888,7 +1952,7 @@ const DOCEV=[
  {x:261.4,z:-31.2,label:'Прочесть личный дневник',t:'Личный дневник Э. Бернсона',b:'<i>«Мне было двенадцать, когда я упал за борт отцовской лодки. Внизу был город — зелёные башни, углы, которых не бывает. И Он. Он открыл глаза.<br><br>С тех пор я понимаю всё. И вижу Его — ночью, теперь и днём.<br><br>Когда Он встанет, людей не останется. Останутся те, кого Он не тронет. Значит, надо успеть стать другими. Всем: вдове Томаса, детям со школьного двора, Мэттью.<br><br><b>Сент. 1908.</b> На своих у меня не поднимается рука. Поэтому — чужие. Тридцать два чужих против тысячи своих. Имён я не записываю. Я бы не смог.<br><br>P.S. Мэттью снова звал «отдохнуть от голосов». За его засовом Он говорит тише».</i>',
   note:'Дневник Бернсона: тонул в 12 лет, увидел Его. Хочет «успеть сделать всех другими». Опыты — на чужих: «на своих не поднимается рука» (запись 1908-го). Имён не пишет.'}];
 const docObj=()=>'Осмотрите дом доктора: '+DOCEV.filter(e=>e.seen).length+' / '+DOCEV.length;
-for(const e of DOCEV)addInter(e.x,e.z,1.5,e.label,()=>{const b=typeof e.b==='function'?e.b():e.b;if(!e.seen){e.seen=1;S.noteCb=async()=>{addNote(e.note);if(e.after)await e.after();setObj(docObj());const left=DOCEV.filter(q=>!q.seen);S.mark=left.length&&left.length<3?[left[0].x,left[0].z,'doc']:null;if(!left.length)injection();};}openNote(e.t,b);},()=>S.inside==='doc'&&!S.escaped&&!S.injected);
+for(const e of DOCEV)addInter(e.x,e.z,1.5,e.label,()=>{const b=typeof e.b==='function'?e.b():e.b;if(!e.seen){e.seen=1;S.noteCb=async()=>{addNote(e.note);if(e.after)await e.after();setObj(docObj());const left=DOCEV.filter(q=>!q.seen);S.mark=left.length&&left.length<3?[left[0].x,left[0].z,'doc']:null;if(!left.length&&!S.injected)return injection();};}openNote(e.t,b);},()=>S.inside==='doc'&&!S.escaped&&!S.injected);
 async function enterDoc(){S.inDoc=true;S.mark=null;await goRoom(XD.doc);S.mode='talk';
   await say(HERO,'(шёпотом) Дом уважаемого доктора. Формалин и морская вода. Рыбная лавка при морге… Не смешно.',VO.hero);setObj(docObj());S.mode='play';}
 
@@ -1916,9 +1980,15 @@ function visionAtmo(M){const hl=S.halluc;   // each hallucination has its own sk
   R.fog=[.3*fl,.12*fl,.05];R.fogD=1/120;R.fogMin=.02;R.fogH=.1;R.amb=[.62*fl,.38*fl,.26];R.sunC=[.55,.26,.14];M.den=.32;M.top=7;M.col=[.3*fl,.12*fl,.05];M.maxD=130;}
 function whisper(){mumble(3.2,46,false,.32,true);noise(3,{f:240,vol:.18,att:.8,to:90});tone(55,3.4,{type:'sawtooth',vol:.12,to:41,lp:300});}
 // first person all the way: he comes up from behind without a cut, the hero turns — the syringe is already raised — and it goes into the neck
+const syringeSleeve=(()=>{const g=new Geo(0);
+  g.at(mRx(PI/2),()=>g.cyl(0,0,0,.018,.018,.16,16,H('#b9e6ea',.22)));
+  return mesh(g);})();
 const M_syr=(()=>{const g=new Geo(.012),gl=H('#d8ece6',.25),lq=H('#5fd6a0',.7),mt=H('#9aa0a2',.2);g.at(mRx(PI/2),()=>{   // along +Z of the fist: plunger below, glass and needle above
   g.cyl(0,-.12,0,.008,.008,.12,5,mt);g.cyl(0,-.13,0,.022,.022,.012,6,mt);g.cyl(0,-.005,0,.026,.026,.012,6,mt);
-  g.cyl(0,.0,0,.017,.017,.16,8,gl);g.cyl(0,.02,0,.013,.013,.12,7,lq);g.cyl(0,.16,0,.012,.004,.025,6,mt);g.cyl(0,.18,0,.0022,.0015,.09,4,H('#e2e6e6',.35));});return mesh(g);})();
+  for(const y of [0,.15])g.cyl(0,y,0,.018,.018,.01,12,gl);
+  for(let i=1;i<14;i++)g.bx(0,i*.01,-.018,i%5?.009:.021,.002,.002,H('#233b42'));
+  g.cyl(0,.009,0,.015,.015,.011,12,H('#1e3239'));g.cyl(0,.02,0,.013,.013,.12,7,lq);g.cyl(0,.16,0,.012,.004,.025,6,mt);g.cyl(0,.18,0,.0022,.0015,.09,4,H('#e2e6e6',.35));});return mesh(g);})();
+M_syr.sleeve=syringeSleeve;
 async function injection(){S.injected=true;S.mode='talk';S.mark=null;const fx=sin(P.rot),fz=cos(P.rot);
   Object.assign(DOC,{show:true,x:clamp(P.x-fx*3.4,259,279),z:clamp(P.z-fz*3.4,-41.2,-28.8),rot:P.rot,walk:null,flee:false,syr:false,arm:0,stab:0});
   await say(HERO,'(про себя) Здесь всё: номера, опыты, его безумие. Ни одного имени. Нужно уходить, пока хозяин не…',VO.hero);
@@ -2035,7 +2105,7 @@ function lookAt(x,y,z){const h=P.lie?.35:S.kneel?.95:S.seated?1.2:S.crouch?1.08:
 const NPC2=(o)=>Object.assign({show:false,x:0,z:0,rot:0,ph:0,mv:0,walk:null,sp:1.4},o);
 const walkPath=(n,pts)=>{n.path=pts.slice(1);n.walk=pts[0];},walking=n=>!!n.walk;
 const PAUL=NPC2({faceP:1}),MATT=NPC2({faceP:1}),AD=NPC2({sp:4});   // AD: the doctor in the cave and in R'lyeh
-function npcStep(n,dt){n.mv=0;if(n.walk&&hypot(n.walk[0]-n.x,n.walk[1]-n.z)<=.2)n.walk=n.path&&n.path.length?n.path.shift():null;if(n.walk&&hypot(n.walk[0]-n.x,n.walk[1]-n.z)>.2){const dx=n.walk[0]-n.x,dz=n.walk[1]-n.z,d=hypot(dx,dz),s=min(d,n.sp*dt);n.x+=dx/d*s;n.z+=dz/d*s;n.rot=atan2(dx,dz);n.mv=1;n.ph+=dt*n.sp*2.3;}else if(n.faceP&&n.show)faceTo(n,atan2(P.x-n.x,P.z-n.z),dt,4);}
+function npcStep(n,dt){n.mv=0;if(n.walk&&hypot(n.walk[0]-n.x,n.walk[1]-n.z)<=.2)n.walk=n.path&&n.path.length?n.path.shift():null;if(n.walk&&hypot(n.walk[0]-n.x,n.walk[1]-n.z)>.2){const dx=n.walk[0]-n.x,dz=n.walk[1]-n.z,d=hypot(dx,dz),s=min(d,n.sp*dt);n.x+=dx/d*s;n.z+=dz/d*s;n.rot=atan2(dx,dz);n.mv=1;n.ph+=s*2.3;}else if(n.faceP&&n.show)faceTo(n,atan2(P.x-n.x,P.z-n.z),dt,4);}
 
 // ---------------------------------------------------------------- rooms
 Object.assign(ROOMS,{
@@ -2300,7 +2370,7 @@ async function throwRock(){const near=EN.find(e=>e.active&&e.kind!=='f'&&e.state
   if(near){toast('Рядом культист — увидит или услышит. <b>Дождитесь, пока он отойдёт.</b>',3);return;}
   S.mode='talk';S.mark=null;lookAt(-94,2.2,-18.2);await wait(.3);SFX.swing();await wait(.35);glassBreak();debris(-94.3,1.9,-18.2,14,'glass',{vx:-.7,sp:1.4,vy:1,sz:.14});S.winBroken=true;S.shake=.2;await wait(.8);
   await say(HERO,'(шёпотом) Тихо… Никто не видел. Теперь — внутрь.',VO.hero);
-  await fade(1,500);noise(.5,{f:2600,type:'highpass',vol:.12});await wait(.3);noise(.3,{f:900,vol:.2});tearRobe();S.inside='church';P.x=208.4;P.z=-32.2;P.rot=PI/2;CAM.pitch=0;camSnap();await fade(0,600);
+  await fade(1,500);noise(.5,{f:2600,type:'highpass',vol:.12});await wait(.3);noise(.3,{f:900,vol:.2});tearRobe();S.inside='church';P.x=208.4;P.z=-32.4;P.rot=PI/2;CAM.pitch=0;camSnap();await fade(0,600);
   setObj('Поговорите с отцом Мэттью.');S.cp=[-96.4,-18.2];
   await say(HERO,'Роба разошлась по швам, маска вдребезги. Снова просто чужак с камерой. Хоть что-то знакомое.',VO.hero);
   toast('<b>Маскировки больше нет.</b> На улице культисты снова узнают вас — бегите и прячьтесь.',6);
@@ -2491,7 +2561,7 @@ function act2Skip(st){S.inside=null;S.mark=null;
     if(st==='paul'){P.x=-110;P.z=-33;P.rot=0;setObj('Доберитесь до новой церкви отца Мэттью — белое здание напротив рыночной улицы.');S.mark=[-87,-11,null];}
     else if(st==='church'){S.h1=true;P.x=-89;P.z=-8;P.rot=PI;S.knock=false;setObj('Войдите в новую церковь.');}
     else{S.h1=S.knock=S.rock=S.winBroken=true;tearRobe();
-      if(st==='churchin'){S.inside='church';P.x=208.4;P.z=-32.2;P.rot=PI/2;churchScene();}
+      if(st==='churchin'){S.inside='church';P.x=208.4;P.z=-32.4;P.rot=PI/2;churchScene();}
       else{S.church=S.toCave=true;S.h2=true;S.cp=[-87,-9.4];
         if(st==='cave'){P.x=47;P.z=-36;P.rot=PI;setObj('Доберитесь до пещеры у северного обрыва.');S.mark=[50,-43,null];}
         else{S.h3=S.inCave=S.caveTalk=true;S.inside='cave';P.x=217;P.z=-8.4;Object.assign(AD,{show:true,x:217,z:-10.6});rlStart(false);}}}}}
@@ -2578,9 +2648,21 @@ const M_rifle=(()=>{const g=new Geo(.01),wd=H('#5a3a22'),mt=H('#3a3c3e',.1);g.bx
   g.at(mM(mT(0,.0,-.12),mRx(PI/2)),()=>{g.cyl(0,0,0,.016,.016,.26,6,mt);g.cyl(0,.26,0,.011,.011,.62,6,mt);});g.bx(.03,-.005,-.09,.04,.012,.012,mt);g.bx(0,.02,.84,.008,.025,.012,mt);g.bx(0,-.06,-.04,.016,.05,.05,mt);return mesh(g);})();
 const M_rev=(()=>{const g=new Geo(.01),mt=H('#2e3032',.15),wd=H('#4a2e1a');g.cyl(0,-.2,.02,.009,.009,.2,6,mt);g.cyl(0,-.06,.02,.022,.022,.05,6,mt);g.bx(0,-.03,-.04,.022,.05,.1,wd);g.bx(0,-.02,.0,.012,.03,.03,mt);return mesh(g);})();
 const M_chair=modelMesh('chair')||(()=>{const g=new Geo(.02);g.bx(0,0,0,.45,.45,.45,PAL.wood);return mesh(g);})();
+const chairStop=col(268.75,-28.98,269.25,-28.46,.95);
+chairStop.off=true;
+function drawDoorChair(){
+  const elapsed=A3.chairAt==null?1:S.t-A3.chairAt;
+  const k=sstep(0,.42,elapsed),angle=-.42*k;
+  // Lift the lowest foot to the floor as the chair pivots against the door.
+  const vertices=getModel('chair')?.pos,c=cos(angle),s=sin(angle);
+  let bottom=0;
+  if(vertices)for(let i=1;i<vertices.length;i+=3)bottom=min(bottom,vertices[i]*c-vertices[i+1]*s);
+  const h=-bottom+.095*sin(k*PI);
+  draw(M_chair,mM(mT(269+.48*(1-k),h,-28.75-.26*(1-k)),mRy(PI+.22*(1-k)),mRx(angle)),.03);
+}
 async function houseIn(){A3.ph='house';S.mode='talk';S.mark=null;for(const e of[...ENC])e.active=false;for(const e of EN)if(e.state==='chase'){e.state='search';e.st=2;}
   SFX.door();await fade(1,300);S.inside='doc';P.x=269;P.z=-29.4;P.rot=PI;Object.assign(AD,{x:268,z:-30.2,rot:PI,pose:'stand'});CAM.pitch=0;camSnap();await fade(0,300);
-  P.rot=0;lookAt(269,.8,-28.2);await wait(.3);SFX.thud();A3.chair=true;S.shake=.2;
+  P.rot=0;lookAt(269,.8,-28.2);A3.chair=true;A3.chairAt=S.t;SFX.creak();await wait(.42);SFX.thud();S.shake=.2;
   await say(HERO,'Стул — под ручку. Долго не удержит.',VO.hero);
   AD.walk=[271.4,-29.4];lookAt(271.4,1.6,-29.4);await say('Доктор Бернсон','Сыворотка — в лаборатории, записи — наверху, в сейфе. Держите дверь!',VO.doc);
   await wait(1);AD.show=false;SFX.creak();await wait(1.2);
@@ -2591,10 +2673,10 @@ async function houseIn(){A3.ph='house';S.mode='talk';S.mark=null;for(const e of[
   await say('Доктор Бернсон','Держите! Винтовка отца — из спальни. Заряжена. Стреляйте в каждого, кто полезет в окно.',VO.doc);
   await say('Доктор Бернсон','Мне нужно две минуты. Всего две минуты!',VO.doc);
   Object.assign(AD,{walk:[271.4,-36.6],pose:'work'});S.rifle=true;SFX.pick();defStart();}
-function defStart(){Object.assign(DEF,{on:true,t:0,next:1.5,cul:[],adHp:100,lab:0,labT:0});AD.walk=LABP[0];AD.pose='work';DEF.broken=DEF.broken||[false,false,false,false];S.cp=[269,-31];S.cpRoom='doc';S.hp=100;
+function defStart(){chairStop.off=false;Object.assign(DEF,{on:true,t:0,next:1.5,cul:[],adHp:100,lab:0,labT:0});AD.walk=LABP[0];AD.pose='work';DEF.broken=DEF.broken||[false,false,false,false];S.cp=[270,-31];S.cpRoom='doc';S.hp=100;
   setObj('Отстреливайтесь от культистов в окнах, пока доктор заканчивает сыворотку.');S.mode='play';
   toast((touchUI()?'«Удар»':'<span class="kb">ЛКМ</span>')+' — выстрел. Цельтесь в тех, кто лезет в окна, — и не дайте им добраться до доктора.',6);}
-function defTick(dt){if(!DEF.on)return;DEF.t+=dt;RIF.cd-=dt;
+function defTick(dt){if(!DEF.on||S.mode!=='play')return;DEF.t+=dt;RIF.cd-=dt;
   DEF.labT-=dt;if(!walking(AD)&&DEF.labT<=0){DEF.labT=3+Math.random()*3;DEF.lab=(DEF.lab+1+floor(Math.random()*(LABP.length-1)))%LABP.length;AD.walk=LABP[DEF.lab];AD.sp=1.5;}
   if(DEF.t>=DEF.dur){defEnd();return;}
   DEF.next-=dt;const alive=DEF.cul.filter(c=>c.st!=='dead').length;
@@ -2606,14 +2688,14 @@ function defTick(dt){if(!DEF.on)return;DEF.t+=dt;RIF.cd-=dt;
     if(c.st==='sill'){c.t+=dt;const k=min(1,c.t/5);c.x=w.x+w.n[0]*(.3+1.1*k);c.z=w.z+w.n[1]*(.3+1.1*k);c.y=k<.85?.86:(v=>.86*(1-v*v)+.12*sin(PI*v))((k-.85)/.15);if(k>=1){c.st='in';c.y=0;}}
     else if(c.st==='in'){const dp=hypot(P.x-c.x,P.z-c.z),dd=hypot(AD.x-c.x,AD.z-c.z),toDoc=c.goDoc??(c.goDoc=Math.random()<.45);   // some go for the hero, some for the doctor
       const tx=toDoc?AD.x:P.x,tz=toDoc?AD.z:P.z,dx=tx-c.x,dz=tz-c.z,d=hypot(dx,dz)||.01;c.rot=atan2(dx,dz);c.atk-=dt;c.mv=0;
-      if(d>1.2){const s=2.2*dt;if(!moveC(c,dx/d*s,dz/d*s,.3)){c.x+=dx/d*s;c.z+=dz/d*s;}c.mv=1;c.ph+=dt*7;}
+      if(d>1.2){const s=2.2*dt;const ox=c.x,oz=c.z;if(!moveC(c,dx/d*s,dz/d*s,.3))moveC(c,-dz/d*s,dx/d*s,.3);const ds=hypot(c.x-ox,c.z-oz);c.mv=+(ds>0);c.ph+=ds*3.1;}
       else if(c.atk<=0&&S.mode==='play'){c.atk=1.4;c.swing=.3;SFX.swing();if(toDoc){DEF.adHp-=20;SFX.hurt();S.shake=.15;if(DEF.adHp<=0){defFail();return;}if(!sub)say('Доктор Бернсон','Крейн! Помогите!',{pitch:120,vol:.3,dur:1.4});}else damage(15,null);}
       if(c.swing>0)c.swing-=dt;}
     else c.dead+=dt;}
   DEF.cul=DEF.cul.filter(c=>c.dead<4);}
 function fireRifle(){if(RIF.cd>0){return;}RIF.cd=.8;RIF.kick=1;RIF.flash=.08;   // the kick is only visual: the aim comes back by itself
   SFX.shot();setTimeout(()=>SFX.bolt(),420);{const o=CAM.eye,d=vNorm(vSub(CAM.tgt,o)),m=vAdd(o,vSc(d,.9));for(let i=0;i<6;i++)PT.add(4,m[0],m[1]-.1,m[2],d[0]*1.5+rr(-.3,.3),.3+rr(0,.4),d[2]*1.5+rr(-.3,.3),.14,1.1,[.55,.55,.52,.35],-.3);}   // muzzle smoke
-  const o=CAM.eye,d=vNorm(vSub(CAM.tgt,o));let best=null,bt=1e9;
+  const o=CAM.eye,d=vNorm(vSub(CAM.tgt,o));let best=null,bt=rayHit(o,d,40)+.18;
   for(const c of DEF.cul){if(c.st==='dead')continue;for(let h=.35;h<=1.75;h+=.2){const q=[c.x,c.y+h,c.z],v=vSub(q,o),t=vDot(v,d);if(t<.2)continue;const off=vLen(vSub(v,vSc(d,t)));if(off<.33&&t<bt){bt=t;best=c;}}}
   if(best){best.st='dead';best.dead=0;best.fd=atan2(best.x-o[0],best.z-o[2]);SFX.hit();for(let i=0;i<12;i++)PT.add(1,best.x,best.y+1.3,best.z,rr(-1.5,1.5),rr(0,2.5),rr(-1.5,1.5),.05,.9,[.45,.04,.03,.95],1);mumble(.5,90,false,.14,true);}
   else{const t=rayHit(o,d,40),p=vAdd(o,vSc(d,t));for(let i=0;i<5;i++)PT.add(5,p[0],p[1],p[2],rr(-1,1),rr(0,1),rr(-1,1),.04,.4,[1,.8,.4,.9],-.2);
@@ -2629,7 +2711,7 @@ async function defEnd(){DEF.on=false;S.mode='talk';for(const c of DEF.cul)if(c.s
   await say('Доктор Бернсон','*тихо* Простите, мистер Крейн. Я не могу дать ему умереть.',VO.doc);
   AD.walk=[271.4,-36.6];AD.pose='work';await wait(1.4);for(let i=0;i<5;i++){tone(900+i*120,.12,{type:'triangle',vol:.05});await wait(.7);}
   await say('Доктор Бернсон','…Готово. Да простит меня Бог.',VO.doc);
-  S.rifle=false;A3.chair=false;await fade(1,900);escortStart();}
+  S.rifle=false;await fade(1,900);A3.chair=false;chairStop.off=true;escortStart();}
 // ---------------------------------------------------------------- 4. tied, the walk to the old chapel
 const ESC_PATH=[[-110,-30.6],[-110,-9],[-60,-8.4],[0,-8.4],[24,-8.4]];
 async function escortStart(){A3.ph='escort';S.inside=null;S.tied=true;P.x=-110;P.z=-31.6;P.rot=0;CAM.pitch=0;A3.ei=1;
@@ -2695,7 +2777,7 @@ function drawAct3(){const t=S.t;
   if(A3.ph==='escort'&&!S.inside){drawChar(CHF.paul,PAUL.x,0,PAUL.z,PAUL.rot,{ph:PAUL.ph,mv:1});drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:1,aR:-.55,aL:-.55,cR:1.2,cL:1.2});
     drawChar(CHF.matt,MATT.x,0,MATT.z,MATT.rot,{ph:MATT.ph,mv:1,aR:-.55,aL:-.55,cR:1.2,cL:1.2});for(const n of ESCN){const m=drawChar(CH.c,n.x,0,n.z,n.rot,{ph:n.ph,mv:1,armed:true,aR:-1.25});torchFx(m,n.ph);}}
   if(S.inside==='doc'){for(const[i,w]of DWIN.entries()){const side=w.n[0]!==0,M=mM(mT(w.x+w.n[0]*.02,.97,w.z+w.n[1]*.02),mRy(side?PI/2:0));draw(DEF.broken&&DEF.broken[i]?M_hole:M_pane,M,0);}
-    if(A3.chair)draw(M_chair,mM(mT(269,0,-28.75),mRy(PI),mRx(-.42),mT(0,0,0)),.03);
+    if(A3.chair)drawDoorChair();
     if(A3.ph==='house'&&AD.show){const wk=AD.pose==='work'&&!AD.mv;drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:AD.mv,aR:wk?-1.1+sin(t*5)*.25:null,aL:wk?-1.0+sin(t*4+1)*.25:null});}
     for(const c of DEF.cul){const o={noBlob:c.st==='sill',who:c,fall:c.fd!=null?'shot':'collapse',fallDir:c.fd};if(c.st==='sill'){o.crouch=1;o.aR=-1.5;o.aL=-1.6;}else if(c.st==='in'){o.ph=c.ph;o.mv=c.mv;o.aR=c.swing>0?lerp(.3,-2.4,c.swing/.3):-2.2;o.aL=-1.2;}else{o.lie=true;}
       drawChar(CH.c,c.x,c.y,c.z,c.rot,o);}
@@ -2715,13 +2797,13 @@ function drawFpRifle(e,f,r,up){const k=RIF.kick,b=vAdd(e,vAdd(vAdd(vSc(r,.15),vS
 function act3Hud(c,w,h){if(!DEF.on||S.mode!=='play')return;
   if(RIF.cd>0){c.font='15px Georgia';c.fillStyle='#d9cdb0';c.fillText('перезарядка…',w/2,h/2+46);}}
 async function defFail(){S.mode='talk';scream(1.2);await say('Доктор Бернсон','А-а-а…',{pitch:110,dur:1.4});await fade(1,600);
-  P.x=269;P.z=-31;P.rot=PI;Object.assign(AD,{x:LABP[0][0],z:LABP[0][1],walk:null});camSnap();act3Respawn();await fade(0,600);S.mode='play';}
-function act3Respawn(){if(DEF.on){Object.assign(DEF,{t:0,next:2,cul:[],adHp:100});S.hp=100;setObj('Отстреливайтесь от культистов в окнах, пока доктор заканчивает сыворотку.');toast(DEF.adHp<=0?'Доктора убили… Защищайте и его. Ещё раз.':'Они прорвались… Ещё раз.',4);DEF.adHp=100;}
+  P.x=270;P.z=-31;P.rot=PI;Object.assign(AD,{x:LABP[0][0],z:LABP[0][1],walk:null});camSnap();act3Respawn();await fade(0,600);S.mode='play';}
+function act3Respawn(){if(DEF.on){const doctorLost=DEF.adHp<=0;Object.assign(DEF,{t:0,next:2,cul:[],adHp:100});S.hp=100;setObj('Отстреливайтесь от культистов в окнах, пока доктор заканчивает сыворотку.');toast(doctorLost?'Доктора убили… Защищайте и его. Ещё раз.':'Они прорвались… Ещё раз.',4);DEF.adHp=100;}
   if(A3.ph==='chase'){Object.assign(AD,{x:P.x-1.2,z:P.z-1,ci:0});A3.chaseT=S.t+1;for(const[i,e]of ENC.entries()){e.active=false;e.x=e.hx=P.x+18+i;e.z=e.hz=-6+i;e.state='patrol';}}}
 function act3Skip(st){S.up=S.paulScene=S.paul=S.robe=true;S.h1=S.h2=S.h3=S.knock=S.rock=S.winBroken=S.church=S.toCave=S.inCave=S.caveTalk=true;tearRobe();S.cp=[-87,-9.4];
   if(st==='return'){S.inside=null;P.x=50.4;P.z=-42;P.rot=PI;walkStart();}
   else if(st==='chase'){S.inside=null;P.x=34;P.z=-8.4;P.rot=-PI/2;Object.assign(AD,{show:true,x:33,z:-9.4});ENC.forEach((e,i)=>{e.x=26.6-i;e.z=-5;});startChase();}
-  else if(st==='defense'){S.inside='doc';P.x=269;P.z=-31;P.rot=PI;A3.ph='house';A3.chair=true;Object.assign(AD,{show:true,x:271.4,z:-36.6,rot:PI,pose:'work'});DEF.broken=[true,false,false,false];S.rifle=true;defStart();}
+  else if(st==='defense'){S.inside='doc';P.x=270;P.z=-31;P.rot=PI;A3.ph='house';A3.chair=true;Object.assign(AD,{show:true,x:271.4,z:-36.6,rot:PI,pose:'work'});DEF.broken=[true,false,false,false];S.rifle=true;defStart();}
   else if(st==='escort'){S.mode='talk';escortStart();}
   else{S.mode='talk';chapelScene();}}
 
@@ -2737,25 +2819,33 @@ function debris(x,y,z,n,kind='stone',o={}){const sz=o.sz||.18,sp=o.sp==null?3:o.
       rx:Math.random()*6,ry:Math.random()*6,rz:Math.random()*6,wx:rr(-9,9),wy:rr(-6,6),wz:rr(-9,9),
       s:[s*(kind==='glass'?1.3:kind==='wood'?2.4:1),s*(kind==='glass'?.12:kind==='wood'?.5:.8+Math.random()*.4),s*(kind==='glass'?1:kind==='wood'?.5:1)],
       fl,m:dbrMesh(kind,i%3),life:o.life||(6+Math.random()*3),sleep:0,room:S.inside,kind});}}
-function dbrTick(dt){for(let i=DBR.length-1;i>=0;i--){const d=DBR[i];d.life-=dt;if(d.life<=0||d.room!==S.inside){DBR.splice(i,1);continue;}if(d.sleep)continue;
+function dbrTick(dt){
+  const steps=max(1,Math.ceil(dt*60));
+  for(let i=0;i<steps;i++)debrisStep(dt/steps);
+}
+function debrisHalfHeight(d){
+  const cx=abs(cos(d.rx));
+  return .5*(cx*(abs(sin(d.rz))*d.s[0]+abs(cos(d.rz))*d.s[1])+abs(sin(d.rx))*d.s[2]);
+}
+function debrisStep(dt){for(let i=DBR.length-1;i>=0;i--){const d=DBR[i];d.life-=dt;if(d.life<=0||d.room!==S.inside){DBR.splice(i,1);continue;}if(d.sleep)continue;
     d.vy-=19.6*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;d.rx+=d.wx*dt;d.ry+=d.wy*dt;d.rz+=d.wz*dt;
-    if(hitAt(d.x,d.z,.05)&&d.y<3){d.x-=d.vx*dt;d.z-=d.vz*dt;d.vx*=-.35;d.vz*=-.35;}   // walls kick it back
-    const lo=d.fl+d.s[1]*.5;if(d.y<lo){d.y=lo;if(d.vy<-1.2){d.vy=-d.vy*(d.kind==='glass'?.18:.32);if(d.kind==='glass'&&Math.random()<.3)tone(2600+Math.random()*1800,.05,{type:'triangle',vol:.02,to:1800});}else d.vy=0;
+    if(hitAt(d.x,d.z,.05,d.y)){d.x-=d.vx*dt;d.z-=d.vz*dt;d.vx*=-.35;d.vz*=-.35;}   // walls kick it back
+    const lo=d.fl+debrisHalfHeight(d);if(d.y<lo){d.y=lo;if(d.vy<-1.2){d.vy=-d.vy*(d.kind==='glass'?.18:.32);if(d.kind==='glass'&&Math.random()<.3)tone(2600+Math.random()*1800,.05,{type:'triangle',vol:.02,to:1800});}else d.vy=0;
       d.vx*=.72;d.vz*=.72;d.wx*=.6;d.wy*=.6;d.wz*=.6;
-      if(abs(d.vy)<.2&&hypot(d.vx,d.vz)<.12){d.sleep=1;d.rx=Math.round(d.rx/(PI/2))*PI/2;d.rz=Math.round(d.rz/(PI/2))*PI/2;}}}}   // settle flat on a face
+      if(abs(d.vy)<.2&&hypot(d.vx,d.vz)<.12){d.sleep=1;d.rx=Math.round(d.rx/(PI/2))*PI/2;d.rz=Math.round(d.rz/(PI/2))*PI/2;d.y=d.fl+debrisHalfHeight(d);}}}}   // settle flat on a face
 function dbrDraw(){for(const d of DBR){const f=min(1,d.life/1.2);draw(d.m,mM(mT(d.x,d.y-(1-f)*d.s[1],d.z),mRy(d.ry),mRx(d.rx),mRz(d.rz),mS(d.s[0],d.s[1],d.s[2])),.02);}}
 // first wall hit along a ray (walls are columns in the collision grid; the ground stops it too)
-function rayHit(o,d,maxT){for(let t=.5;t<maxT;t+=.2){const x=o[0]+d[0]*t,y=o[1]+d[1]*t,z=o[2]+d[2]*t;if(y<=0||y<3.2&&hitAt(x,z,.03))return t;}return maxT;}
+function rayHit(o,d,maxT){for(let t=.5;t<maxT;t+=.2){const x=o[0]+d[0]*t,y=o[1]+d[1]*t,z=o[2]+d[2]*t;if(y<=0||hitAt(x,z,.03,y))return t;}return maxT;}
 // dust puff: grey soft points that grow and drift up
 function dust(x,y,z,n,s=1,col=[.4,.42,.4,.35]){for(let i=0;i<n;i++)PT.add(4,x+rr(-.4,.4)*s,y+rr(0,.3)*s,z+rr(-.4,.4)*s,rr(-1.6,1.6)*s,rr(.2,1.2)*s,rr(-1.6,1.6)*s,(.3+Math.random()*.4)*s,1.4+Math.random(),col,-.15);}
 
 // a layered fire: wide dark-orange body, bright core licking faster, embers and smoke above
 function bigFire(x,y,z,sc,ph,t,smoke=true){const k=1+sin(t*13+ph)*.12+sin(t*29+ph*2)*.06;
-  draw(M_flame,mM(mT(x,y,z),mRy(t*1.6+ph),mS(2.4*sc*k,3*sc*(1+sin(t*7+ph)*.18),2.4*sc*k)),0);
-  for(let j=0;j<2;j++){const a=ph+j*2.1+t*.7,r=.35*sc;draw(M_flame,mM(mT(x+cos(a)*r,y,z+sin(a)*r),mRy(-t*3+j),mS(1.2*sc,(1.5+sin(t*11+j*1.7+ph)*.4)*sc,1.2*sc)),0);}
+  draw(M_flame,mM(mT(x,y,z),mRy(t*1.6+ph),mRz(.18*sin(t*5+ph)),mS(2.4*sc*k,3*sc*(1+sin(t*7+ph)*.18),2.4*sc*k)),0);
+  for(let j=0;j<2;j++){const a=ph+j*2.1+t*.7,r=.35*sc;draw(M_flame,mM(mT(x+cos(a)*r,y,z+sin(a)*r),mRy(-t*3+j),mRx(.25*sin(t*6+ph+j)),mS(1.2*sc,(1.5+sin(t*11+j*1.7+ph)*.4)*sc,1.2*sc)),0);}
   draw(M_flame,mM(mT(x,y+.1*sc,z),mRy(-t*4+ph),mS(1.1*sc*k,1.8*sc*(1+sin(t*17+ph)*.25),1.1*sc*k)),0);
-  if(Math.random()<.22*sc)PT.add(5,x+rr(-.8,.8)*sc,y+rr(.5,1.5)*sc,z+rr(-.8,.8)*sc,R.wind[0]*.8+rr(-.6,.6),1.6+Math.random()*2.4,R.wind[1]*.8+rr(-.6,.6),.05+Math.random()*.07,1.2+Math.random()*1.4,[1,.45+Math.random()*.35,.12,.95],-.6);
-  if(smoke&&Math.random()<.06*sc)PT.add(4,x+rr(-.5,.5)*sc,y+3.2*sc,z+rr(-.5,.5)*sc,R.wind[0]*1.2,1.2+Math.random(),R.wind[1]*1.2,(.8+Math.random()*.8)*sc,3+Math.random()*2,[.06,.04,.035,.18],-.08);}
+  if(Math.random()<R.fxDt*9*sc)PT.add(5,x+rr(-.8,.8)*sc,y+rr(.5,1.5)*sc,z+rr(-.8,.8)*sc,R.wind[0]*.8+rr(-.6,.6),1.6+Math.random()*2.4,R.wind[1]*.8+rr(-.6,.6),.05+Math.random()*.07,1.2+Math.random()*1.4,[1,.45+Math.random()*.35,.12,.95],-.6);
+  if(smoke&&Math.random()<R.fxDt*2.7*sc)PT.add(4,x+rr(-.5,.5)*sc,y+3.2*sc,z+rr(-.5,.5)*sc,R.wind[0]*1.2,1.2+Math.random(),R.wind[1]*1.2,(.8+Math.random()*.8)*sc,3+Math.random()*2,[.06,.04,.035,.18],-.08);}
 function fireLight(x,y,z,r,ph,t){const f=1+sin(t*9+ph)*.12+sin(t*23+ph*3)*.08+(Math.random()-.5)*.1;light(x,y,z,r*f,[.55,.22+.04*sin(t*5+ph),.06]);}
 
 // R'lyeh: glyph pulses, spores rising toward the throne, light breathing with the Sleeper
@@ -2850,7 +2940,7 @@ const mrel=(d,l,h)=>{const f=[sin(MATT.rot),cos(MATT.rot)];return[MATT.x+f[0]*d+
 function a4shot(E,G,o={}){const s={t0:S.t,d:o.d||8,fov:o.fov||1.05,fv:o.fv,sh:o.sh||0},at=(v,v2,u)=>typeof v==='function'?v(u):v2?vLerp(v,v2,u):v;
   S.camFn=()=>{const u=sstep(0,1,(S.t-s.t0)/s.d),e=at(E,o.e2,u),g=at(G,o.g2,u),t=S.t,h=(s.sh+MT.quake*1.2)*.012;
     CAM.fp=true;CAM.rate=14;CAM.ge=[e[0]+sin(t*37)*h,e[1]+sin(t*29+1)*h,e[2]+sin(t*41+2)*h];CAM.gt=g;CAM.fov=s.fv?lerp(s.fov,s.fv,u):s.fov;};
-  if(!o.soft)camSnap();}
+  const eyeStart=at(E,o.e2,0);if(!o.soft&&hypot(CAM.eye[0]-eyeStart[0],CAM.eye[2]-eyeStart[2])>3)camSnap();}
 function a4shotEnd(){S.camFn=null;CAM.fp=false;CAM.rate=4;}
 function mtCross(st){if(st===1){SFX4.skin();SFX4.gasp();}else if(st===2){SFX4.wet(1.8);SFX4.bone();SFX.bubbles();}
   else if(st===3){SFX4.tear();SFX4.bone();setTimeout(SFX4.bone,260);setTimeout(SFX4.bone,520);SFX4.groan(2.4);S.shake=max(S.shake,.25);}}
@@ -2885,6 +2975,7 @@ const M_cdoor=(()=>{const g=new Geo(.02),wd=H('#4a3626'),wd2=H('#3e2c20'),ir=H('
   for(const y of[.4,1.55])g.bx(.39,y,.05,.76,.1,.025,ir);g.bx(.7,.95,.06,.06,.16,.03,ir);return mesh(g);})();
 const A4={on:false,ph:null,lab:null,dr:0,drV:0,knife:null,title:false};
 // ---------------------------------------------------------------- the scene (text: scenarist, T1/T2)
+const floorSyr={x:290.55,z:-3.55};
 const CHP={ed:[290,.95,-1.9],bern:[288.8,1.05,-2]};
 const mto=(g,secs)=>{MT.goal=g;MT.rate=max(.02,abs(g-MT.mo)/secs);};
 async function matthewTurn(){
@@ -2929,7 +3020,7 @@ async function matthewTurn(){
   MT.face={x:290,z:7};mto(4,6);await wait(1.8);
   a4shot([293,1.45,-1.8],[290.4,1.2,-4.8],{d:5,fov:.95,sh:.5});
   await say(PL,'*почти шёпотом* Почему он меня не слышит…',{pitch:70,vol:.22});
-  PAUL.syr=false;PAUL.gun=true;A4.syr={x:290.55,z:-3.55};SFX.click();await wait(.8);SFX.shot();S.shake=.9;PAUL.flash=.14;MT.jolt=.3;await wait(.9);
+  PAUL.syr=false;PAUL.gun=true;A4.syr={...floorSyr};SFX.click();await wait(.8);SFX.shot();S.shake=.9;PAUL.flash=.14;MT.jolt=.3;await wait(.9);
   await say(HERO,'(про себя) Пулю он не заметил. Он заметил дверь.',hv);
   return act4Start();}
 // ---------------------------------------------------------------- 2. act IV opens: the title over the live scene, the chapel door, the ropes (text: T2)
@@ -2951,18 +3042,21 @@ async function act4Start(){const pv=VO.paul,dv=VO.doc,hv=VO.hero,cv=VO.cult,PL='
   PAUL.walk=[290,3.2];await say(PL,'*в пустой проём, вслед* Стой! Он послушен мне! Слышите вы?! Он — мой!',pv);
   await say(PL,'*тише* Вернётся. Голодный пёс всегда возвращается к тому, кто кормил.',pv);
   await say('Доктор Бернсон','Он не голоден, Пол. Ты видел его глаза? Он что-то… вспомнил.',dv);
-  a4shotEnd();P.vis=true;S.kneel=true;P.x=290;P.z=-1.9;lookAt(290.55,.1,-3.55);await wait(.4);
+  a4shotEnd();P.vis=true;S.kneel=true;P.x=290;P.z=-1.9;lookAt(floorSyr.x,.1,floorSyr.z);await wait(.4);
   await say(HERO,'(про себя) Шприц. Пол уронил шприц. Стекло… Ну же. Ну же.',hv);
   return act4Chapel();}
 async function act4Chapel(){const pv=VO.paul,dv=VO.doc;A4.ph='chapel2';
   PAUL.rot=PI;await say('Отец Пол','*оборачивается, револьвер в руке дрожит* Вы двое — сидеть. Я… вернусь за вами.',pv);
   await say('Доктор Бернсон','Куда ты, старик? Он и тебя не узнает.',dv);
   PAUL.walk=[290,6.6];await say('Отец Пол','Кто-то должен держать вожжи, Эдмунд. Пусть даже последний человек в этом городе. *уходит в туман*',pv);
-  while(PAUL.z<6.5)await wait(.1);PAUL.show=false;
+  while(walking(PAUL))await wait(.1);PAUL.show=false;
   setObj('Освободиться от верёвок. Шприц Пола лежит на полу.');S.frozen=true;S.mode='play';A4.ph='knife';}
-addInter(290.55,-3.55,3.2,'Дотянуться до шприца',()=>cutRopes(),()=>A4.ph==='knife'&&S.inside==='chapel');
+addInter(floorSyr.x,floorSyr.z,3.2,'Дотянуться до шприца',()=>cutRopes(),()=>A4.ph==='knife'&&S.inside==='chapel');
 async function cutRopes(){A4.ph='cut';S.frozen=false;S.mode='talk';const dv=VO.doc,hv=VO.hero;
   S.kneel=true;for(let i=0;i<22;i++){P.x+=(290.5-P.x)*.14;P.z+=(-3.1-P.z)*.14;await wait(.06);}SFX.step();
+  const pickup=S.t;
+  while(!S.fast&&A4.syr&&S.t-pickup<.48){A4.syr.lift=eas((S.t-pickup)/.48);await wait(.015);}
+  A4.syr=null;
   for(let i=0;i<4;i++){SFX.swing();noise(.12,{f:1800,type:'bandpass',q:3,vol:.05});await wait(.6);}
   S.tied=false;A4.syr=null;SFX.click();await wait(.6);
   await say(HERO,'*верёвка лопается* Руки. Есть. Повернитесь, доктор.',hv);S.kneel=false;
@@ -2978,7 +3072,7 @@ async function cutRopes(){A4.ph='cut';S.frozen=false;S.mode='talk';const dv=VO.d
 function adPose(){const t=S.t,fr=A4.ph==='out'||A4.ph==='street'||A4.ph==='cut'&&!S.tied,tr=sin(t*31)*.03;let look;if(MT.on&&!MT.hide&&!fr){let a=atan2(MATT.x-AD.x,MATT.z-AD.z)-AD.rot;a=((a+PI)%(2*PI)+2*PI)%(2*PI)-PI;look=clamp(a,-1.05,1.05);}
   return fr?{ph:AD.ph,mv:AD.mv}:{crouch:1,aR:-.45+tr,aL:-.4-tr,cR:1.2,cL:1.2,look,hunch:MT.mo>1?.12:0};}
 function a4PaulPose(o){if(PAUL.spread){o.aR=-1.2;o.aL=-1.2;o.aRz=.85;o.aLz=.85;o.eR=.2;o.eL=.2;o.armed=false;}}
-function act4Tick(dt){mtTick(dt);a4TitleTick(dt);a4QTick(dt);PAUL.flash=max(0,(PAUL.flash||0)-dt);
+function act4Tick(dt){if(A4.on)citySceneTick(dt);mtTick(dt);a4TitleTick(dt);a4QTick(dt);PAUL.flash=max(0,(PAUL.flash||0)-dt);
   if(A4.drV){A4.dr+=A4.drV*dt;A4.drV*=1-min(1,dt*2.2);if(A4.dr>1.5){A4.dr=1.5;A4.drV*=-.3;}if(abs(A4.drV)<.25&&A4.dr>1.2)A4.drV=0;}}
 // the chapel's changes of light: lamps stutter with the change, the priest glows faintly green, a flash in the revolver's mouth
 function a4Lamps(){const on=MT.on&&S.inside==='chapel';if(!MT.lamps){if(!on)return;MT.lamps=LAMPS.filter(l=>l[0]>281&&l[0]<299&&l[2]>-7&&l[2]<7).map(l=>[l,l[3]]);}
@@ -2987,7 +3081,9 @@ function drawAct4(){
   if(A4.lab){const L=A4.lab;for(let i=0;i<(L.n||5);i++){const e=L.e[i%L.e.length];drawMorph(e,L.m!=null?L.m:i,L.x+i*(L.sp||1.3),0,L.z,L.rot==null?PI:L.rot,L.p);}}
   if(A4.on&&S.inside==='chapel'){
     for(const[hx,s]of[[289.25,1],[290.75,-1]])draw(M_cdoor,mM(mT(hx,0,7.02),mRy(s>0?-A4.dr:PI+A4.dr)),.02);
-    if(A4.syr){const k=A4.syr;draw(M_syr,mM(mT(k.x,.07,k.z),mRy(.6),mRz(PI/2),mS(2.4,2.4,2.4)),.02);if(A4.ph==='knife')light(k.x,.35,k.z,2.4+sin(S.t*3)*.5,[.55,.8,.7]);}
+    if(A4.syr){const k=A4.syr;const lift=k.lift||0;
+      draw(M_syr,mM(mT(k.x-.18*lift,.065+.43*lift,k.z+.2*lift),mRy(.95+.45*lift),mRx(-.48*lift),mRz(PI),mS(2,2,2)),.012);
+      if(A4.ph==='knife'||A4.ph==='chapel2')light(k.x,.35,k.z,2.4+sin(S.t*3)*.5,[.55,.8,.7]);}
     if(MT.on&&!MT.hide){const g=MT.glow;if(g>.01)light(MATT.x,1.3,MATT.z,3+MT.mo*1.3,[.15*g,.7*g,.55*g]);}
     if(PAUL.flash>0)light(PAUL.x+sin(PAUL.rot)*.8,1.5,PAUL.z+cos(PAUL.rot)*.8,9,[1,.82,.5]);
     a4Lamps();}
@@ -3100,13 +3196,45 @@ Object.assign(ROOMS,{vestry:{x0:302,z0:-5.2,x1:314,z1:6.3,amb:[.36,.32,.27],fog:
  IG.bx(308.6,0,1.6,3,.78,1.2,wd2);IG.bx(308.6,.78,1.6,3.2,.06,1.4,wd);IG.bx(308.6,0,2.9,.7,.5,.7,wd2);IG.bx(308.6,.5,3.15,.7,.5,.08,wd);   // desk, chair
  IG.bx(308.2,.84,1.3,.7,.06,.5,H('#5a2a2a'));IG.bx(308.2,.9,1.3,.64,.03,.44,pp);IG.bx(310.2,.84,1.5,.5,.03,.38,pp);IG.cyl(309.4,.84,1.9,.06,.06,.3,6,H('#b08d3c',.3));
  for(let k=0;k<4;k++){IG.bx(305.5,.4+k*.62,-4.8,3.6,.05,.5,wd);for(let i=0;i<14;i++)IG.bx(303.9+i*.25,.46+k*.62,-4.8,.19,.5-(i%3)*.04,.34,H(['#4a3626','#3a2c24','#5a4630','#2f3a34','#6a2c2c'][(i*3+k)%5]));}   // shelves of ledgers
- IG.bx(312.4,0,-4.4,2,1.9,.8,H('#3e3228'));for(let k=0;k<3;k++)IG.bx(312.4,.2+k*.58,-3.98,1.8,.5,.04,H('#2f261e'));
+ IG.bx(312.4,0,-4.4,2,1.9,.8,H('#3e3228'));for(const k of [0,2])IG.bx(312.4,.2+k*.58,-3.98,1.8,.5,.04,H('#2f261e'));
  IG.bx(302.12,.9,-4,.05,1.3,1.8,H('#8a7050'));for(let k=0;k<6;k++)IG.bx(302.17,1.15+(k%3)*.3,-4.6+(k*.31)%1.6,.02,.22,.17,pp);   // the cork board and the clippings
  IG.bx(313,0,4.4,1.4,.4,2.4,wd2);IG.bx(313,.4,4.4,1.3,.14,2.2,H('#6a6a62'));IG.bx(313.4,.54,5.2,.5,.1,.6,pp);   // a cot with a grey blanket
  IG.cyl(303.6,0,5.6,.2,.2,.9,6,wd2);for(const[x,z]of[[305,5.2],[306.4,5.7]])IG.bx(x,0,z,.9,.5,.7,wd);
+ // Brass fittings, candle saucer, pen and ruled pages.
+ const brass=H('#bb9450',.08),ink=H('#372a25');
+ for(const k of [0,2])for(const x of [312,312.8]){
+   IG.cyl(x,.44+k*.58,-3.91,.045,.045,.055,8,brass);
+   IG.bx(x,.46+k*.58,-3.9,.14,.024,.05,brass);
+ }
+ for(let i=0;i<9;i++)IG.bx(308.19,.931,1.15+i*.034,.42-.035*(i%4),.002,.006,ink);
+ IG.bx(307.91,.934,1.3,.018,.004,.42,H('#813832'));
+ IG.cyl(309.4,.842,1.9,.145,.12,.034,16,brass);
+ IG.cyl(309.4,1.14,1.9,.012,.005,.055,6,ink);
+ IG.sph(309.4,1.21,1.9,.024,.064,.024,H('#ffd98a',1),7,4);
+ IG.cyl(308.9,.842,1.5,.076,.06,.105,10,H('#152128'));
+ IG.cyl(308.9,.947,1.5,.045,.045,.028,10,brass);
+ for(const x of [303.7,305.5,307.3])IG.bx(x,0,-4.82,.09,2.65,.56,wd2);
+ LAMPS.push([309.4,1.32,1.9,2.3,[1,.55,.22]]);
  LAMPS.push([308.6,1.9,1.2,9,[1,.74,.46]],[304,2.4,-4,5,[.8,.7,.5]]);iCol(307,.9,310.2,2.4,.9);iCol(303.4,-5.2,308,-4.4,2);iCol(311.3,-5.2,313.5,-3.9,2);iCol(312.3,2.2,314,6.15,.5);}
 addInter(220.4,-43.7,1.7,'Войти в вестиарий',()=>enterRoom('vestry',303.7,0,PI/2),()=>S.inside==='church'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'));
 addInter(302.7,0,1.5,'Выйти в церковь',()=>enterRoom('church',219.7,-43.7,-PI/2),()=>S.inside==='vestry'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'||A4.ph==='origin2'||A4.ph==='back'));
+const parishDrawer=(()=>{
+  const g=new Geo(.01),wood=H('#493426'),brass=H('#bb9450',.08);
+  g.bx(0,0,0,1.8,.5,.055,H('#2f261e'));
+  g.bx(0,0,-.28,1.76,.04,.54,wood);
+  g.bx(0,.04,-.25,.58,.045,.36,H('#cebb91'));
+  for(const side of [-1,1]){
+    g.bx(side*.85,0,-.28,.045,.32,.54,wood);
+    g.bx(side*.4,.23,.06,.14,.035,.08,brass);
+  }
+  return mesh(g);
+})();
+async function drawerRead(read){
+  const before=S.mode;
+  S.mode='talk';S.drawerStart=S.t;
+  try{SFX.creak();await wait(.46);read();SFX.click();}
+  finally{S.mode=before;S.drawerStart=null;S.drawerClose=S.t;}
+}
 const VD=[
  {x:303.5,z:-4,label:'Осмотреть доску с вырезками',t:'«Аркхем Эдвертайзер», сентябрь 1908',
   b:'<b>ГРЕЙХЕЙВЕН: ЛЕТО БЕЗ ВОЗВРАЩЕНИЙ</b><br><i>«С июня в окрестностях рыбацкого посёлка бесследно пропали двадцать три человека: коммивояжёры, художник, две семьи из Бостона. Констебль Харгрейв винит туман и неосторожность. Четверо, найденные на Аркхемской дороге, помещены в лечебницу; их рассказ о подвале и клетках редакция не печатает из уважения к читателю».</i><br><br>На обороте карандашом: <i>«Запрос из Бостона, ноябрь 1927. Копию выслать. Спросить у П., кто интересуется».</i>',
@@ -3132,8 +3260,8 @@ const VD=[
   b:'<i>«Б-11. Д. М., 26 л., отступник (письмо в Бостон перехвачено). Доставлен отцом. Чистота 1:40. Видение: дно. Сердце — день 3.<br>Б-17. Т. П., 38 л., доброволец. Просил не говорить жене. Чистота 1:12. Видение: дно. День 9.<br>Б-22. С. К., 31 г., долг товариществу (лодка). Чистота 1:6. Видение: дно. День 5.<br><br>Каждый раз дно. Каждый раз одно и то же. Значит, Он не лжёт».</i>',
   note:'Лист из журнала Э. Б.: Б-11 (Д. М., отступник, доставлен отцом), Б-17 (Т. П., доброволец), Б-22 (С. К., долг за лодку). «Каждый раз дно. Значит, Он не лжёт».',
   after:[[HERO,'(про себя) «Б» — не серия. «Брат». Двадцать лет он работал на своих, под инициалами.','h']]}];
-VD.forEach((d,i)=>addInter(d.x,d.z,1.5,d.label,()=>readDoc(i),()=>S.inside==='vestry'&&A4.ph==='vestry'&&A4.dn===i&&!d.seen));
-function readDoc(i){const d=VD[i];d.seen=1;A4.dn=i+1;S.noteCb=async()=>{addNote(d.note);setObj('Прочесть книги прихода в вестиарии: '+A4.dn+' / 6');for(const[w,t,v]of d.after)await say(w,t,V4[v]());if(A4.dn>=6)vestryEnd();};openNote(d.t,d.b);}
+VD.forEach((d,i)=>addInter(d.x,d.z,1.5,d.label,()=>i===3?drawerRead(()=>readDoc(i)):readDoc(i),()=>S.inside==='vestry'&&A4.ph==='vestry'&&A4.dn===i&&!d.seen));
+function readDoc(i){const d=VD[i];d.seen=1;A4.dn=i+1;S.noteCb=async()=>{addNote(d.note);setObj('Прочесть книги прихода в вестиарии: '+A4.dn+' / 6');for(const[w,t,v]of d.after)await say(w,t,V4[v]());if(i===5&&A4.ph==='vestry')return vestryEnd();};openNote(d.t,d.b);}
 async function vestryEnd(){A4.ph='talk6';S.mode='talk';S.mark=null;const hv=VO.hero;await wait(.4);
   await say(HERO,'Вступление. «Четверо выживших рассказывают». Двадцать лет рассказывают. Им разрешили. Им велели.',hv);
   await say(HERO,'Подвал. «Б-19». Я думал, это буква серии. Это «брат». В тех клетках сидели свои. Соседи.',hv);
@@ -3167,6 +3295,10 @@ async function vestryTalk(){const hv=VO.hero,dv=VO.doc,sh=(who,pt)=>a4shot(()=>[
 let M_bent=null;
 function a4Meshes(){if(M_bent)return;const b=new Geo(.02),pl=H('#2c2b28');b.cyl(-36,0,-6.4,.07,.06,1.6,6,pl);b.at(mM(mT(-36,1.6,-6.4),mRx(.9),mRz(.15)),()=>{b.cyl(0,0,0,.06,.05,1.3,6,pl);b.sph(0,1.3,0,.2,.2,.2,H('#6a6a58'),5,3);});M_bent=mesh(b);}
 function a4World(){
+  if(S.inside==='vestry'){
+    const open=S.drawerStart!=null?sstep(0,.46,S.t-S.drawerStart):S.drawerClose!=null?1-sstep(0,.38,S.t-S.drawerClose):0;
+    draw(parishDrawer,mT(312.4,.78,-3.98+.42*open),.01);
+  }
   if(!S.inside){a4Meshes();if(A3.ph==='act4'||A4.ph==='street'||A4.ph==='door'){draw(M_bent,null,.03);light(-36.8,2.2,-6.4,4,[.7,.62,.4]);}
     if(MWK.on&&MATT.show&&!MT.hide){drawMatt(MATT.x,MATT.z,MATT.rot,{ph:MATT.ph,mv:MATT.mv});if(MT.glow>.1)light(MATT.x,1.2,MATT.z,3.5,[.12,.5,.4]);}
     cityWorld();if(A4.follow&&AD.show&&A3.ph==='act4')drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:AD.mv});}
@@ -3186,7 +3318,7 @@ function act4Skip(st){a4Clear();S.up=S.paulScene=S.paul=S.robe=true;S.h1=S.h2=S.
   A4.on=true;A4.follow=false;A4.dn=0;A4.talked=0;A4.inT=0;A4.barred=false;S.tied=false;S.kneel=false;S.frozen=false;P.vis=true;S.hp=100;S.mode='play';S.camFn=null;CAM.fp=false;VD.forEach(d=>d.seen=0);if(typeof VD2!=='undefined')VD2.forEach(d=>d.seen=0);BEATS.forEach(b=>b.done=0);
   Object.assign(MT,{on:true,mo:4,goal:4,rate:.1,pose:'stand',kn:0,st:4,quake:0,face:null,hide:false,jolt:0,trem:0,tremG:0});
   Object.assign(PAUL,{show:false,down:false,gun:false,syr:false,spread:false});
-  if(st==='act4_chapel'){S.inside='chapel';A3.ph='chapel';P.x=290;P.z=-1.9;P.rot=PI;S.kneel=true;S.tied=true;P.vis=false;S.mode='talk';
+  if(st==='act4_chapel'){A4.syr={...floorSyr};setObj('Старая часовня отца Пола.');S.inside='chapel';A3.ph='chapel';P.x=290;P.z=-1.9;P.rot=PI;S.kneel=true;S.tied=true;P.vis=false;S.mode='talk';
     Object.assign(PAUL,{show:true,x:290,z:-5.9,rot:0,gun:true});Object.assign(AD,{show:true,x:288.8,z:-2,rot:PI,walk:null});Object.assign(MATT,{show:true,x:290.7,z:-3.8,rot:atan2(-.7,3.8),walk:null});MT.face={x:290,z:7};camSnap();act4Start();}
   else if(st==='act4_street'){A3.ph='act4';S.inside=null;P.x=26;P.z=-11.5;P.rot=0;Object.assign(AD,{show:true,x:27,z:-11,walk:null});A4.follow=true;camSnap();streetStart();}
   else{A3.ph='act4';A4.follow=true;MWK.on=false;MATT.show=false;Object.assign(AD,{show:true,walk:null});
@@ -3305,7 +3437,7 @@ function refTick(dt){for(const c of REF)if(c.goal!==c.mo){const m0=c.mo;c.mo+=cl
 // ---------------------------------------------------------------- 7. episode 5: the first changes in the church (T7-01..08)
 const rs=(c,dx=0,f=.85)=>a4shot(()=>[c.x+dx+sin(S.t*.3)*.15,1.5,c.z-2.5],()=>[c.x,1.4,c.z],{d:6,fov:f});   // a shot of a person in the church, from the altar side
 async function firstChanges(){A4.ph='fc';crwInit();cityMeshes();S.mode='talk';S.mark=null;CITY.st=1;CITY.on=true;const hv=VO.hero,dv=VO.doc,hu=refBy('Хью'),fi=refBy('Рыбак у прилавка'),me=refBy('Мужчина у церкви'),tr=refBy('Торговка рыбой'),bi=refBy('Билли');
-  rs(hu);hu.goal=1.7;hu.rate=.28;fi.goal=2.1;fi.rate=.22;tr.goal=1.4;tr.rate=.2;bi.goal=1.2;bi.rate=.16;
+  AD.x=215.6;AD.z=-29;rs(hu);hu.goal=1.7;hu.rate=.28;fi.goal=2.1;fi.rate=.22;tr.goal=1.4;tr.rate=.2;bi.goal=1.2;bi.rate=.16;
   await say('Хью','Не усидел я за засовом, доктор. Вышел за сыном — в окно. Не нашёл. *трёт ладони* Пальцы ломит. Как к погоде.',VO.vil);
   await say(HERO,'(про себя) Рыбак у сетей. С ним я говорил в первый вечер. «Рыба сама приходит, когда зовут».',hv);
   a4shot([hu.x+.5,1.25,hu.z-1.25],[hu.x,1.0,hu.z-.1],{d:5,fov:.6,sh:.1});
@@ -3367,7 +3499,7 @@ function drawCity(){if(S.inside||CITY.st<1)return;cityMeshes();const t=S.t;
     ls.sort((a,b)=>a[0]-b[0]);for(const[d,x,z,s]of ls.slice(0,3))fireLight(x,1.4,z,9+s*3,x,t);
     if(Math.random()<.5*CITY.fire)PT.add(5,P.x+rr(-30,30),rr(1,6),P.z+rr(-30,30),R.wind[0]+rr(-.3,.3),.5+Math.random(),R.wind[1]+rr(-.3,.3),.04,3+Math.random()*2,[1,.5,.15,.7],-.2);}
   // falling beams
-  for(const h of CITY.hz){if(h.ph<0||h.ph>2)continue;draw(M_cbeam,mM(mT(h.x,h.y,h.z),mRy(h.a)),.02);if(h.ph===0&&h.t>h.per-1.6)light(h.x,2.2,h.z,5,[.8*(.5+.5*sin(t*30)),.12,.05]);}
+  for(const h of CITY.hz){if(h.ph<0||h.ph>2)continue;draw(M_cbeam,mM(mT(h.x,h.y,h.z),mRy(h.a),mRx(h.ph===1?.31*clamp((h.y-.18)/3.22,0,1):h.ph===2?.065*sin(h.rest*23)*exp(-h.rest*7):0)),.02);if(h.ph===0&&h.t>h.per-1.6)light(h.x,2.2,h.z,5,[.8*(.5+.5*sin(t*30)),.12,.05]);}
   // the sea on the streets: a wet shine of the nearest puddles
   }
 function drawCityActors(){if(GIRL.on&&!S.inside)drawChar(CHF.kid[3],GIRL.x,0,GIRL.z,GIRL.rot,{ph:GIRL.ph,mv:GIRL.mv,who:GIRL.who,crouch:GIRL.hide?1:0,aR:GIRL.hide?-.9:null,aL:GIRL.hide?-.9:null,eR:GIRL.hide?1.4:null,eL:GIRL.hide?1.4:null});
@@ -3383,8 +3515,11 @@ function hzTick(dt){if(CITY.st<3)return;for(const h of CITY.hz){h.t+=dt;
   if(h.ph===-1||h.ph===3){if(h.t>h.per-1.6){h.ph=0;h.y=3.4;}else continue;}
   if(h.ph===0){if(Math.floor(h.t*2)!==Math.floor((h.t-dt)*2)){noise(.5,{f:900,to:300,vol:.07,type:'bandpass',q:3});}if(Math.random()<dt*14)dust(h.x+rr(-1,1),3.2,h.z,1,.5,[.2,.18,.16,.4]);
     if(h.t>=h.per){h.ph=1;h.v=0;}}
-  if(h.ph===1){h.v+=dt*30;h.y-=h.v*dt;if(h.y<=.18){h.y=.18;h.ph=2;h.rest=0;SFX.thud();S.shake=max(S.shake,.5*clamp(1-hypot(h.x-P.x,h.z-P.z)/20,0,1));debris(h.x,.3,h.z,10,'wood',{sp:3,vy:3,sz:.12});dust(h.x,.4,h.z,12,1.4,[.3,.28,.25,.35]);
-      if(hypot(h.x-P.x,h.z-P.z)<1.9&&abs(P.x-h.x)<2.1&&S.mode==='play'){toast('Балка рухнула прямо перед вами…',2.5);die({x:h.x,z:h.z});}}}
+  if(h.ph===1){h.y-=h.v*dt+15*dt*dt;h.v+=dt*30;if(h.y<=.18){h.y=.18;h.ph=2;h.rest=0;SFX.thud();S.shake=max(S.shake,.5*clamp(1-hypot(h.x-P.x,h.z-P.z)/20,0,1));debris(h.x,.3,h.z,10,'wood',{sp:3,vy:3,sz:.12});dust(h.x,.4,h.z,12,1.4,[.3,.28,.25,.35]);
+      const dx=P.x-h.x,dz=P.z-h.z,side=dx*cos(h.a)-dz*sin(h.a),along=dx*sin(h.a)+dz*cos(h.a);
+      const near=clamp(1-hypot(dx,dz)/24,0,1);
+      if(near){tone(76,.65,{vol:.24*near,to:30});noise(.42,{f:610,to:105,vol:.18*near,type:'lowpass'});}
+      if(hypot(max(0,abs(side)-.13),max(0,abs(along)-1.7))<.36&&S.mode==='play'){toast('Балка рухнула прямо перед вами…',2.5);die({x:h.x,z:h.z});}}}
   if(h.ph===2){h.rest+=dt;if(h.rest>2.2){h.ph=3;h.t=0;h.per=5.4+rr(0,2.2);}}}}
 // ---------------------------------------------------------------- the girl who was never found (T7-25..30) and the way back through the burning part of the town
 const GIRL_AT=[-113.4,43.3];
@@ -3427,14 +3562,14 @@ const VD2=[
  {x:306.2,z:4.6,label:'Взять церковную книгу',t:'Церковная книга Грейхейвена, 1692',
   b:'<i>«Лета 1692-го, в месяц Жатвы, пришли мы, двадцать семь семейств, к бухте без имени. Застали тут дюжину дворов. Народ бледный, пастыря не знает, лет своих не считает, речь его никому не внятна. Сети у них полны всякий день, и в шторм они не тонут.<br>Пастор Колби брать у них жён запретил. На другую весну сам венчал первую пару.<br>Наречено место Грейхейвен. Береговых не крестить: сказали, им не надобно».</i>',
   note:'Церковная книга, 1692: до города здесь жил другой народ — бледный, без речи, чьи сети были полны. Потом на них переженились. «Береговых не крестить: им не надобно».',after:[[HERO,'Здесь кто-то жил до города. Потом город на них переженился.','h']]},
- {x:312.4,z:-4.9,label:'Выдвинуть ящик комода',t:'Книга крещений, 1846',
+ {x:312.4,z:-3.78,label:'Выдвинуть ящик комода',t:'Книга крещений, 1846',
   b:'<i>«Крещено в сём году девятнадцать младенцев. У одиннадцати за ухом складка, как бы от сети; у матерей их такая же, и у бабок. Повитуха говорит: береговая метка, к добру, такие не тонут.<br>Пастор Э. Мэйхью велел впредь о складке не писать. Пишу последний раз».</i><br><br>Приписка другой рукой: <i>«1871. Великий шторм. Из сорока лодок не вернулись три. На всех трёх были приезжие».</i>',
   note:'Книга крещений, 1846: у одиннадцати из девятнадцати младенцев складка за ухом — «береговая метка, к добру». 1871: шторм унёс только лодки с приезжими.',after:[[HERO,'Складка за ухом «к добру». А шторм забрал только приезжих.','h']]},
- {x:305.4,z:-5.4,label:'Раскрыть папку Э. Б. на полке',t:'Папка Э. Б.: «Откуда»',
+ {x:305.4,z:-4.3,label:'Раскрыть папку Э. Б. на полке',t:'Папка Э. Б.: «Откуда»',
   b:'<i>Карандашом, на обороте приходского листа; почерк скачет:</i><br><i>«Тридцать лет я думал, что дар во мне. Он во всех.<br>Береговые жили здесь до всякого счёта. Когда Его запирали, Он успел оставить им долю, как ключ под камнем у порога. Двести лет браков развели её до капли. Её не видно, её не лечат.<br>Сыворотка ничего не даёт. Она будит.<br>„Чужая кровь отторгает“. Я читал это как химию. Это родословная.<br>Почему Грейхейвен? Потому что порог здесь».</i>',
   note:'Папка Э. Б.: «Тридцать лет я думал, что дар во мне. Он во всех. Сыворотка ничего не даёт. Она будит. Почему Грейхейвен? Потому что порог здесь».',after:[[HERO,'Он написал это сегодня, при мне. «Сыворотка ничего не даёт. Она будит».','h']]}];
-VD2.forEach((d,i)=>addInter(d.x,d.z,1.5,d.label,()=>readDoc2(i),()=>S.inside==='vestry'&&A4.ph==='origin'&&!d.seen));
-function readDoc2(i){const d=VD2[i];d.seen=1;A4.dn2++;S.noteCb=async()=>{addNote(d.note);setObj('Прочесть листы Мэттью в вестиарии: '+A4.dn2+' / 3');for(const[w,t,v]of d.after)await say(w,t,V4[v]());if(A4.dn2>=3)originTalk();};openNote(d.t,d.b);}
+VD2.forEach((d,i)=>addInter(d.x,d.z,1.5,d.label,()=>i===1?drawerRead(()=>readDoc2(i)):readDoc2(i),()=>S.inside==='vestry'&&A4.ph==='origin'&&!d.seen));
+function readDoc2(i){const d=VD2[i];d.seen=1;const lastSheet=++A4.dn2===VD2.length;S.noteCb=async()=>{addNote(d.note);setObj('Прочесть листы Мэттью в вестиарии: '+A4.dn2+' / 3');for(const[w,t,v]of d.after)await say(w,t,V4[v]());if(lastSheet&&A4.ph==='origin')return originTalk();};openNote(d.t,d.b);}
 async function originTalk(){A4.ph='talk8';S.mode='talk';S.mark=null;const hv=VO.hero,dv=VO.doc;await wait(.4);
   AD.x=P.x-2.2;AD.z=P.z-.4;AD.rot=atan2(P.x-AD.x,P.z-AD.z);lookAt(AD.x,1.5,AD.z);a4shot(()=>[P.x+sin(P.rot)*.3,1.5,P.z+cos(P.rot)*.3],()=>[AD.x,1.55,AD.z],{d:9,fov:.85,sh:.2});
   await say(HERO,'«Береговые люди». На них женились, и через двести лет у половины города перепонки.',hv);
@@ -3488,7 +3623,7 @@ async function finale(){A4.ph='finale';const hv=VO.hero,dv=VO.doc,wv={pitch:56,v
   PLQ.walk=[-88,38];await say('Шёпот','…двое… одна… кровь… иди…',wv);
   $('rec').style.display='block';await say(HERO,'*на груди снова загорается красный огонёк камеры* Снимаю.',hv);
   await wait(1.2);return actCard();}
-function actCard(){const c=$('chap');c.innerHTML='<div><small>Конец четвёртого акта</small><b>АКТ V</b><i>Последний прилив</i><em style="display:block;margin-top:18px;font-size:19px;opacity:.8;font-style:italic">Море не приходит. Море возвращается за своим.</em></div>';c.style.opacity=1;A4.card=9;}
+function actCard(){S.hud=false;for(const id of ['hud','gear','rec','prompt'])$(id).style.display='none';const c=$('chap');c.innerHTML='<div><small>Конец четвёртого акта</small><b>АКТ V</b><i>Последний прилив</i><em style="display:block;margin-top:18px;font-size:19px;opacity:.8;font-style:italic">Море не приходит. Море возвращается за своим.</em></div>';c.style.opacity=1;A4.card=9;}
 function cardTick(dt){if(A4.card>0){A4.card-=dt;if(A4.card<=0){A4.card=-1;$('chap').style.opacity=0;$('rec').style.display='none';S.act4end=1;credits();}}}
 // ---------------------------------------------------------------- the town's sound: hum, wet creaks, far cries, crashes, the bell, the sea (grows with CITY.int)
 function citySnd(dt){const k=CITY.int,I=S.inside?.35:1,sn=CITY.snd;if(S.mode==='credits'||k<=0)return;
@@ -3503,17 +3638,21 @@ function citySnd(dt){const k=CITY.int,I=S.inside?.35:1,sn=CITY.snd;if(S.mode==='
 // the meshes of every deep-one stage are built one per frame in advance (the first appearance of a person must not stall the frame)
 const WARM=[];
 function warmStart(){crwInit();const seen={};for(const c of[...REF,...CRW])if(c.bn&&!seen[c.bn]){seen[c.bn]=1;for(let s=1;s<=4;s++)WARM.push([s,c.bn]);}}
+function citySceneTick(dt){
+  if(S.mode==='credits')return;
+  refTick(dt);
+  if(PLQ.show){if(PLQ.walk){const w=PLQ.walk,ex=w[0]-PLQ.x,ez=w[1]-PLQ.z,d=hypot(ex,ez);if(d>.15){const s=min(d,1.5*dt);PLQ.x+=ex/d*s;PLQ.z+=ez/d*s;PLQ.mv=1;PLQ.ph+=dt*3.4;faceTo(PLQ,atan2(ex,ez),dt,4);}else{PLQ.mv=0;PLQ.walk=null;faceTo(PLQ,PI*.5*0,dt,3);}}}
+  citySnd(dt);cardTick(dt);
+}
 function cityPlay(dt){if(!A4.on)return;const ph=A4.ph;
   if(WARM.length){const w=WARM.shift();deepSet(w[0],w[1]);}if(!A4.warm&&(A4.ph==='street'||A4.ph==='door'||A4.ph==='first'||A4.ph==='vestry')){A4.warm=1;warmStart();}
   if(CITY.st>=2){CITY.t+=dt;if(CITY.st>=2&&CITY.ts[2]==null)CITY.ts[2]=0;}
   CITY.int=max(CITY.int,CITY.st>=3?.75:CITY.st>=2?.4+.3*sstep(0,40,CITY.t):CITY.st>=1?.15:0);if(CITY.st>=3)CITY.fire=min(1,CITY.fire+dt*.045);
   if(CITY.st>=2)CITY.flood=max(CITY.flood,min(1,.05+(CITY.st>=3?(CITY.t-(CITY.ts[3]||0))*.012:0)));
   if(CITY.v<1&&CITY.st>=3)CITY.sea=max(CITY.sea,min(.12,(CITY.t-(CITY.ts[3]||0))*.002));
-  refTick(dt);
-  if(PLQ.show){if(PLQ.walk){const w=PLQ.walk,ex=w[0]-PLQ.x,ez=w[1]-PLQ.z,d=hypot(ex,ez);if(d>.15){const s=min(d,1.5*dt);PLQ.x+=ex/d*s;PLQ.z+=ez/d*s;PLQ.mv=1;PLQ.ph+=dt*3.4;faceTo(PLQ,atan2(ex,ez),dt,4);}else{PLQ.mv=0;PLQ.walk=null;faceTo(PLQ,PI*.5*0,dt,3);}}}
   if(CITY.st>=1)for(const c of CRW)crwUpd(c,dt);
   if(A4.ph==='market'||A4.ph==='girl'||A4.ph==='escort'||A4.ph==='origin2'||A4.ph==='quay'){crwPush(dt);crwBark(dt);hzTick(dt);}
-  citySnd(dt);cardTick(dt);
+
   if(GIRL.on&&A4.ph==='escort')girlFollow(dt);
   if(S.mode!=='play'||S.inside)return;
   if(ph==='market'){
@@ -3558,7 +3697,7 @@ const M_door=modelMesh('door')||(()=>{const g=new Geo(.04);g.bx(0,0,0,1.2,1.9,.1
 const CAR={x:-28,z:-292,rot:0,parked:false,wp:[[-28,-34],[-28.6,-25],[-31,-20],[-34.5,-18.2],[-38,-18]],wi:0,sp:4.4};
 function updCar(dt){if(CAR.parked)return;const w=CAR.wp[CAR.wi],dx=w[0]-CAR.x,dz=w[1]-CAR.z,d=hypot(dx,dz);if(d<.7){if(++CAR.wi>=CAR.wp.length){parkCar();return;}return;}
   const sp=CAR.wi>0?2.6:CAR.sp;faceTo(CAR,atan2(dx,dz),dt,CAR.wi>0?2.2:4);CAR.x+=sin(CAR.rot)*sp*dt;CAR.z+=cos(CAR.rot)*sp*dt;}
-function parkCar(){CAR.parked=true;CAR.x=-38;CAR.z=-18;CAR.rot=-PI/2;const c=col(-40.2,-19,-35.8,-17,1.4);blockRect(c);if(AU.eng){AU.eng.gain.setTargetAtTime(0,AU.ctx.currentTime,.4);}}
+function parkCar(){CAR.parked=true;CAR.x=-38;CAR.z=-18;CAR.rot=-PI/2;const c=col(-40.2,-19,-35.8,-17,1.4);blockRect(c);if(AU.eng){AU.eng.gain.setTargetAtTime(0,AU.ctx.currentTime,.4);AU.motor?.stop(AU.ctx.currentTime+2);AU.motor=AU.eng=null;}}
 const DRIVE=[['col','Эдвард, ты меня слышишь? Связь в этих лесах — просто кошмар.'],['hero','Слышу, Уолтер. Камера пишет, батареи заряжены. Ещё полчаса — и я в Грейхейвене.'],
  ['col','Слушай… я поднял всё, что смог найти. Двадцать лет назад там пропали двадцать три человека. А живыми оттуда выбрались только четверо.'],['hero','Четверо из двадцати трёх. Для первого выпуска нового сезона — лучше не придумаешь.'],
  ['col','Не смешно. Все четверо до сих пор — по психушкам да по мозгоправам. Двадцать лет, Эдвард. И несут одно и то же — слово в слово.'],['hero','И что же они несут?'],
@@ -3568,7 +3707,7 @@ const DRIVE=[['col','Эдвард, ты меня слышишь? Связь в �
  ['col','Это повод развернуться! Ты хоть свои отмычки не взял?'],['hero','Обижаешь. Какой же выпуск без пары запертых дверей. Я просто осмотрюсь: пара кадров, пара интервью — и назад.'],
  ['col','В том-то и де… Эдв… плохо слыш… ш-ш-ш…'],['hero','Уолтер? Алло?.. Пропала связь. А вот и мотель.']];
 async function intro(){S.mode='drive';$('skip').style.display='block';$('gear').style.display='block';S.camFn=()=>{CAM.ge=[CAR.x+6,21,CAR.z+16];CAM.gt=[CAR.x,0,CAR.z+2];};S.focus=()=>[CAR.x,0,CAR.z+3];camSnap();
-  if(AU.ctx){const c=AU.ctx,o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();o.type='sawtooth';o.frequency.value=58;f.type='lowpass';f.frequency.value=190;g.gain.value=.11;o.connect(f);f.connect(g);g.connect(AU.sfx);o.start();AU.eng=g;}
+  if(AU.ctx){const c=AU.ctx,o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();o.type='sawtooth';o.frequency.value=58;f.type='lowpass';f.frequency.value=190;g.gain.value=.11;o.connect(f);f.connect(g);g.connect(AU.sfx);o.start();AU.eng=g;AU.motor=o;}
   fade(0,2200);{const c=$('chap');c.style.opacity=1;setTimeout(()=>c.style.opacity=0,S.fast?0:4200);}await wait(4.6);
   for(const[w,t]of DRIVE)await say(w==='hero'?HERO:'Уолтер (по телефону)',t,VO[w]);
   while(!CAR.parked&&!S.fast)await wait(.2);
@@ -3939,8 +4078,10 @@ function atmosphere(){const q=R.scale,M=R.mist;M.steps=q>=1?10:q>=.8?7:0;M.on=M.
   if(A4.on)a4Atmo(M);}
 let last=0;
 function frame(now){const dt=min(.05,(now-last)/1000||.016)*(S.ts||1);last=now;
+  R.fxDt=S.pause?0:dt;
   if(!S.pause){S.t+=dt;R.t=S.t;tickWaits(dt);tickSub(dt);
     if(S.mode==='drive')updCar(dt);
+    if(S.mode!=='play'){P.mv=P.vx=P.vz=0;P.running=P.block=false;}
     if(S.mode==='play'){updPlayer(dt);story(dt);PFt-=dt;if(PFt<=0){PFt=.3;PF=EN.some(e=>e.active&&e.state==='chase')?field(P.x,P.z):null;}for(const e of EN)updEnemy(e,dt);}
     updFinale(dt);stageTick(dt);PT.update(dt,CAM.eye);if(S.hud||S.mode==='finale')updHud(dt);}
   camGoal();if(document.pointerLockElement===cv&&(S.pause||S.mode!=='play'||S.camFn))document.exitPointerLock();const k=S.fast||S.fpPlay&&!S.camBlend?1:1-exp(-dt*CAM.rate);if(S.fpPlay&&S.camBlend)S.camBlend=max(0,S.camBlend-dt);for(let i=0;i<3;i++){CAM.eye[i]=lerp(CAM.eye[i],CAM.ge[i],k);CAM.tgt[i]=lerp(CAM.tgt[i],CAM.gt[i],k);}

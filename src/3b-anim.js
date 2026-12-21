@@ -26,6 +26,9 @@ function poseAnim(ch,x,y,z,rot,p){const st=poseSt(ch,x,z,p),dt=PZ.dt,want=p.lie?
   const A={st,dt,x,y,z,rot,mv:0,ph:p.ph||0,cr:0,si:0,lk:0,th:0,lift:0,sl:0,dy:0,lean:0,hp:0,fl:0,fa:[0,0],fe:.2,fz:0,fc:.4,wA:16};
   const rT=st.ly!=null?st.ly:rot;A.rot=spr(st,'r',st.r==null?rT:st.r+wrapA(rT-st.r),st.F?12:9,dt);
   let mvT=p.mv||0,cr=spr(st,'cr',+p.crouch||0,9,dt),si=spr(st,'si',p.sit?1:0,7,dt),lk=p.lieK!=null?p.lieK:st.lie,th=lk*PI/2,lift=.22*lk,sl=st.sl||0;
+  A.turn=clamp(wrapA(rT-A.rot),-.8,.8)*(1-lk);
+  const sway=.034*sin(A.ph+ch.sd*.13)*mvT*(1-si)*(1-lk);
+  A.x+=cos(rot)*sway;A.z-=sin(rot)*sway;
   const F=st.F;
   if(F){F.t+=dt;const T=FALLT[F.k],u=min(1,F.t/T),k=F.k;mvT=0;A.wA=k==='shot'||k==='hit'?20:12;
     if(k==='rise'){const e=eas(u);th=PI/2*(1-e);lift=.22*(1-e);sl=F.sl0*(1-e);cr=max(cr,.85*sin(PI*min(1,u*1.1)));
@@ -48,6 +51,9 @@ function poseAnim(ch,x,y,z,rot,p){const st=poseSt(ch,x,z,p),dt=PZ.dt,want=p.lie?
   // falling from a height (the window sill): the body drops to the floor
   if(st.lie&&y>0){st.yk=min(1,(st.yk||0)+dt*2.4);A.y=y*(1-st.yk*st.yk);}else st.yk=0;
   if(F&&F.k==='push'&&mvT>0){st.mv=mvT;st.vmv=0;A.mv=mvT;}else A.mv=spr(st,'mv',mvT,8,dt);
+  if(sl>0&&hitAt(x-sin(A.rot)*sl,z-cos(A.rot)*sl,.22)){
+    while(sl>0&&hitAt(x-sin(A.rot)*sl,z-cos(A.rot)*sl,.22))sl=max(0,sl-.05);
+  }
   Object.assign(A,{cr,si,lk:th/(PI/2),th,lift,sl});return A;}
 
 // --- first-person hands: the hand target (in the camera's own axes) and the finger curl ease toward the requested pose
@@ -82,4 +88,4 @@ async function stairWalk(o){if(S.fast)return()=>{};const e0=[CAM.eye[0],CAM.eye[
     if(on&&i!==last){last=i;SFX.step();}
     const ex=lerp(e0[0],o.x,w),ez=on?top[2]+o.dz*s:lerp(e0[2],top[2],w),ey=y0+(on?o.dy*(i+sstep(.15,.75,f))-.05*sin(PI*f):0);
     CAM.ge=[ex,ey,ez];CAM.gt=[ex,ey+(o.dy<0?-1.3:.9)*sstep(0,.3,u),ez+Math.sign(o.dz)*4];S.fpPlay=true;CAM.fov=1.15;};
-  await wait(T*.72);return()=>{S.camFn=cf;CAM.rate=rate;};}
+  await wait(T*.85);return()=>{S.camFn=cf;CAM.rate=rate;};}

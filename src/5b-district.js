@@ -198,7 +198,7 @@ const DOCEV=[
  {x:261.4,z:-31.2,label:'Прочесть личный дневник',t:'Личный дневник Э. Бернсона',b:'<i>«Мне было двенадцать, когда я упал за борт отцовской лодки. Внизу был город — зелёные башни, углы, которых не бывает. И Он. Он открыл глаза.<br><br>С тех пор я понимаю всё. И вижу Его — ночью, теперь и днём.<br><br>Когда Он встанет, людей не останется. Останутся те, кого Он не тронет. Значит, надо успеть стать другими. Всем: вдове Томаса, детям со школьного двора, Мэттью.<br><br><b>Сент. 1908.</b> На своих у меня не поднимается рука. Поэтому — чужие. Тридцать два чужих против тысячи своих. Имён я не записываю. Я бы не смог.<br><br>P.S. Мэттью снова звал «отдохнуть от голосов». За его засовом Он говорит тише».</i>',
   note:'Дневник Бернсона: тонул в 12 лет, увидел Его. Хочет «успеть сделать всех другими». Опыты — на чужих: «на своих не поднимается рука» (запись 1908-го). Имён не пишет.'}];
 const docObj=()=>'Осмотрите дом доктора: '+DOCEV.filter(e=>e.seen).length+' / '+DOCEV.length;
-for(const e of DOCEV)addInter(e.x,e.z,1.5,e.label,()=>{const b=typeof e.b==='function'?e.b():e.b;if(!e.seen){e.seen=1;S.noteCb=async()=>{addNote(e.note);if(e.after)await e.after();setObj(docObj());const left=DOCEV.filter(q=>!q.seen);S.mark=left.length&&left.length<3?[left[0].x,left[0].z,'doc']:null;if(!left.length)injection();};}openNote(e.t,b);},()=>S.inside==='doc'&&!S.escaped&&!S.injected);
+for(const e of DOCEV)addInter(e.x,e.z,1.5,e.label,()=>{const b=typeof e.b==='function'?e.b():e.b;if(!e.seen){e.seen=1;S.noteCb=async()=>{addNote(e.note);if(e.after)await e.after();setObj(docObj());const left=DOCEV.filter(q=>!q.seen);S.mark=left.length&&left.length<3?[left[0].x,left[0].z,'doc']:null;if(!left.length&&!S.injected)return injection();};}openNote(e.t,b);},()=>S.inside==='doc'&&!S.escaped&&!S.injected);
 async function enterDoc(){S.inDoc=true;S.mark=null;await goRoom(XD.doc);S.mode='talk';
   await say(HERO,'(шёпотом) Дом уважаемого доктора. Формалин и морская вода. Рыбная лавка при морге… Не смешно.',VO.hero);setObj(docObj());S.mode='play';}
 
@@ -226,9 +226,15 @@ function visionAtmo(M){const hl=S.halluc;   // each hallucination has its own sk
   R.fog=[.3*fl,.12*fl,.05];R.fogD=1/120;R.fogMin=.02;R.fogH=.1;R.amb=[.62*fl,.38*fl,.26];R.sunC=[.55,.26,.14];M.den=.32;M.top=7;M.col=[.3*fl,.12*fl,.05];M.maxD=130;}
 function whisper(){mumble(3.2,46,false,.32,true);noise(3,{f:240,vol:.18,att:.8,to:90});tone(55,3.4,{type:'sawtooth',vol:.12,to:41,lp:300});}
 // first person all the way: he comes up from behind without a cut, the hero turns — the syringe is already raised — and it goes into the neck
+const syringeSleeve=(()=>{const g=new Geo(0);
+  g.at(mRx(PI/2),()=>g.cyl(0,0,0,.018,.018,.16,16,H('#b9e6ea',.22)));
+  return mesh(g);})();
 const M_syr=(()=>{const g=new Geo(.012),gl=H('#d8ece6',.25),lq=H('#5fd6a0',.7),mt=H('#9aa0a2',.2);g.at(mRx(PI/2),()=>{   // along +Z of the fist: plunger below, glass and needle above
   g.cyl(0,-.12,0,.008,.008,.12,5,mt);g.cyl(0,-.13,0,.022,.022,.012,6,mt);g.cyl(0,-.005,0,.026,.026,.012,6,mt);
-  g.cyl(0,.0,0,.017,.017,.16,8,gl);g.cyl(0,.02,0,.013,.013,.12,7,lq);g.cyl(0,.16,0,.012,.004,.025,6,mt);g.cyl(0,.18,0,.0022,.0015,.09,4,H('#e2e6e6',.35));});return mesh(g);})();
+  for(const y of [0,.15])g.cyl(0,y,0,.018,.018,.01,12,gl);
+  for(let i=1;i<14;i++)g.bx(0,i*.01,-.018,i%5?.009:.021,.002,.002,H('#233b42'));
+  g.cyl(0,.009,0,.015,.015,.011,12,H('#1e3239'));g.cyl(0,.02,0,.013,.013,.12,7,lq);g.cyl(0,.16,0,.012,.004,.025,6,mt);g.cyl(0,.18,0,.0022,.0015,.09,4,H('#e2e6e6',.35));});return mesh(g);})();
+M_syr.sleeve=syringeSleeve;
 async function injection(){S.injected=true;S.mode='talk';S.mark=null;const fx=sin(P.rot),fz=cos(P.rot);
   Object.assign(DOC,{show:true,x:clamp(P.x-fx*3.4,259,279),z:clamp(P.z-fz*3.4,-41.2,-28.8),rot:P.rot,walk:null,flee:false,syr:false,arm:0,stab:0});
   await say(HERO,'(про себя) Здесь всё: номера, опыты, его безумие. Ни одного имени. Нужно уходить, пока хозяин не…',VO.hero);

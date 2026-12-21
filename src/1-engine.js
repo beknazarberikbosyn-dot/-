@@ -102,7 +102,7 @@ const SKG=`#ifdef SKIN
 attribute vec3 aBi,aBw;uniform vec4 uB[72];
 vec4 skr(float r){return uB[int(aBi.x*3.+r+.5)]*aBw.x+uB[int(aBi.y*3.+r+.5)]*aBw.y+uB[int(aBi.z*3.+r+.5)]*aBw.z;}
 #endif`;
-const VS=`attribute vec3 aP,aN,aO;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uOut,uTime,uMat,uWave;uniform vec2 uWind;uniform vec4 uRip;varying vec3 vW,vN;varying vec4 vC;
+const VS=`attribute vec3 aP,aN,aO;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uOut,uTime,uMat,uWave;uniform vec2 uWind;uniform vec4 uRip;varying vec3 vW,vN;varying vec4 vC;varying vec3 localPos;
 ${WAVE}
 ${SKG}
 void main(){vec3 p=aP,nl=aN,ol=aO;
@@ -113,10 +113,10 @@ void main(){vec3 p=aP,nl=aN,ol=aO;
  vec4 w=uM*vec4(p,1.);vec3 n=mat3(uM)*nl;vec4 c=aC;
  if(uMat>1.5&&uMat<2.5){float h=wh(w.xz);w.y+=h;n=normalize(vec3(h-wh(w.xz+vec2(.6,0.)),.6,h-wh(w.xz+vec2(0.,.6))));c.a=h;}
  if(uMat>2.5&&uMat<3.5){float k=c.a;float ph=dot(w.xz,vec2(.31,.23));w.xz+=uWind*(sin(uTime*2.1+ph)*.45+.55+sin(uTime*5.3+ph*2.)*.15)*k*.35;c.a=0.;}
- vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
-const FS=`precision highp float;varying vec3 vW,vN;varying vec4 vC;uniform sampler2D uNz;
+ vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;localPos=aP;vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
+const FS=`precision highp float;varying vec3 vW,vN;varying vec4 vC;varying vec3 localPos;uniform sampler2D uNz;
 uniform vec3 uFog,uAmb,uSunD,uSunC,uFocus,uCam;uniform float uFogD,uOut,uHatch,uAlpha,uFogMin,uMat,uTime,uFlash,uWet,uFogH;uniform vec4 uL[${NL}];uniform vec3 uLC[${NL}];
-void main(){vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW);
+void main(){if(uMat>5.5&&uMat<6.5){gl_FragColor=vec4(.015,.018,.02,uAlpha*(1.-smoothstep(.09,.55,length(localPos.xz))));return;}vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW);
  if(uOut>0.){col=vec3(.02,.045,.05);em=0.;}
  else{vec3 base=vC.rgb;float spec=0.;
   if(uMat>.5&&uMat<1.5){em=0.;vec4 a=texture2D(uNz,vW.xz*.017),b=texture2D(uNz,vW.xz*.11),c=texture2D(uNz,vW.xz*.73);
@@ -124,12 +124,22 @@ void main(){vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW
    float blade=smoothstep(.55,.9,texture2D(uNz,vW.xz*vec2(2.3,1.7)).a);base=mix(base,base*1.25,blade*.35);spec=uWet*.4*b.r;}
   else if(uMat>1.5&&uMat<2.5){em=0.;float h=vC.a;vec4 a=texture2D(uNz,vW.xz*.03+vec2(uTime*.01,uTime*.006)),b=texture2D(uNz,vW.xz*.09-vec2(uTime*.02,0.));
    n=normalize(n+vec3(a.r-.5,0.,b.g-.5)*.5);base=mix(vec3(.04,.11,.12),vec3(.09,.2,.2),a.g);float fr=pow(1.-max(dot(n,V),0.),3.);base+=fr*vec3(.12,.2,.22);
-   float foam=smoothstep(.62,.98,b.r+h*.45)*(.08+.45*clamp(h,0.,1.));base=mix(base,vec3(.45,.56,.55),clamp(foam,0.,.55));spec=.9;}
+   float foam=smoothstep(.58,.96,b.r+h*.45+.09*a.g)*(.08+.45*clamp(h,0.,1.));base=mix(base,vec3(.45,.56,.55),clamp(foam,0.,.55));spec=.9;}
   else if(uMat>4.5&&uMat<5.5){vec3 an=abs(n);vec4 s1=texture2D(uNz,vW.zy*.09)*an.x+texture2D(uNz,vW.xz*.09)*an.y+texture2D(uNz,vW.xy*.09)*an.z;
    vec4 s2=texture2D(uNz,vW.zy*.31)*an.x+texture2D(uNz,vW.xz*.31)*an.y+texture2D(uNz,vW.xy*.31)*an.z;
    float scale=smoothstep(.08,.42,s2.a);base*=.55+.6*s1.r;base*=.7+.42*scale;base=mix(base,base*vec3(.75,1.15,1.05),s1.g*.5);spec=.75*(1.-scale*.4);}
-  vec3 l=uAmb+uSunC*max(dot(n,uSunD),0.);vec3 sp=vec3(0.);
-  for(int i=0;i<${NL};i++){vec3 d=uL[i].xyz-vW;float ds=length(d);float a=max(0.,1.-ds/uL[i].w);a*=a;vec3 L=d/max(ds,.001);l+=uLC[i]*a*(.45+.55*max(dot(n,L),0.));
+  // Cool sky fill, warm reflected light and grazing highlights on wet surfaces.
+  float sky=.5+.5*n.y;
+  vec3 l=uAmb*mix(vec3(.79,.73,.68),vec3(1.13,1.17,1.22),sky)+uSunC*max(dot(n,uSunD),0.);
+  float rim=pow(1.-clamp(dot(n,V),0.,1.),3.);
+  if(uMat<.5){
+    float warm=smoothstep(.025,.16,base.r-base.b);
+    float grain=texture2D(uNz,vec2(localPos.x+localPos.z,localPos.y*6.+localPos.z*.7)*.28).r;
+    base*=1.+(grain-.5)*(.07+.13*warm);
+    spec+=uWet*sky*.18*(1.-warm);
+  }
+  l+=vec3(.045,.083,.092)*rim*sky;vec3 sp=vec3(0.);
+  for(int i=0;i<${NL};i++){vec3 d=uL[i].xyz-vW;float ds=length(d);float a=max(0.,1.-ds/uL[i].w);a*=a;vec3 L=d/max(ds,.001);l+=uLC[i]*a*(.32+.85*max(dot(n,L),0.));
    if(spec>0.)sp+=uLC[i]*a*pow(max(dot(reflect(-L,n),V),0.),18.)*spec;}
   l+=uFlash*vec3(.75,.85,1.)*(.35+.65*max(n.y,0.)+.5*pow(1.-max(dot(n,V),0.),2.));sp+=uFlash*spec*vec3(.8,.9,1.)*pow(max(dot(reflect(vec3(0.,-1.,0.),n),V),0.),10.)*1.5;
   col=base*l+sp;float lum=dot(col,vec3(.3,.6,.1));
@@ -210,18 +220,19 @@ const R={items:[],lights:[],fog:[.075,.15,.165],fogD:1/30,fogMin:0,fogH:.15,focu
   t:0,wind:[1,.35],wave:0,flash:0,wet:0,rip:[0,0,0,0],mist:{on:true,den:1,top:3.4,col:[.32,.44,.45],steps:10,maxD:90},eye:[0,0,0],uw:0};
 const I4=mT(0,0,0);
 // mat: 0 default, 1 ground, 2 water, 3 vegetation (sway), 5 creature skin
-function draw(m,mat,out=.035,alpha=1,mode=0){R.items.push({m,mat:mat||I4,out,alpha,mode});}
+function draw(m,mat,out=.035,alpha=1,mode=0){R.items.push({m,mat:mat||I4,out,alpha,mode});if(m.sleeve)R.items.push({m:m.sleeve,mat:mat||I4,out:0,alpha:alpha*.42,mode});}
 function light(x,y,z,r,c){R.lights.push([x,y,z,r,c[0],c[1],c[2]]);}
 function bindMesh(m,A){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(A.aP,3,gl.FLOAT,false,52,0);if(A.aN!=null&&A.aN>=0)gl.vertexAttribPointer(A.aN,3,gl.FLOAT,false,52,12);if(A.aC!=null&&A.aC>=0)gl.vertexAttribPointer(A.aC,4,gl.FLOAT,false,52,24);if(A.aO!=null&&A.aO>=0)gl.vertexAttribPointer(A.aO,3,gl.FLOAT,false,52,40);}
 function bindSkin(m,P){gl.bindBuffer(gl.ARRAY_BUFFER,m.sk);gl.vertexAttribPointer(P.A.aBi,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(P.A.aBw,3,gl.FLOAT,false,24,12);gl.uniform4fv(P.U.uB,m.bones);}
 function useAttrs(A,list){for(let i=0;i<8;i++)gl.disableVertexAttribArray(i);for(const k of list)if(A[k]!=null&&A[k]>=0)gl.enableVertexAttribArray(A[k]);}
 function resize(){const w=floor(innerWidth*R.scale),h=floor(innerHeight*R.scale);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}R.w=w;R.h=h;const hc=$('hud2d');if(hc.width!==innerWidth||hc.height!==innerHeight){hc.width=innerWidth;hc.height=innerHeight;}}
 function setCommon(U){gl.uniformMatrix4fv(U.uVP,false,R.vp);if(U.uTime)gl.uniform1f(U.uTime,R.t);if(U.uWave)gl.uniform1f(U.uWave,R.wave);if(U.uRip)gl.uniform4fv(U.uRip,R.rip);if(U.uWind)gl.uniform2fv(U.uWind,R.wind);if(U.uCam)gl.uniform3fv(U.uCam,R.eye);}
+const localLightData=new Float32Array(NL*4),localLightColors=new Float32Array(NL*3);
 function render(eye,tgt,fov,up){
   resize();R.eye=eye;R.vp=mMul(mPersp(fov,R.w/R.h,.3,900),mLook(eye,tgt,up||[0,1,0]));
   const f=R.focus;R.lights.sort((a,b)=>(hypot(a[0]-f[0],a[2]-f[2])-a[3])-(hypot(b[0]-f[0],b[2]-f[2])-b[3]));
-  const L=new Float32Array(NL*4),LC=new Float32Array(NL*3);for(let i=0;i<NL&&i<R.lights.length;i++){const l=R.lights[i];L.set(l.slice(0,4),i*4);LC.set(l.slice(4),i*3);}
-  for(let i=R.lights.length;i<NL;i++){L[i*4+1]=-999;L[i*4+3]=1;}
+  const L=localLightData,LC=localLightColors;for(let i=0;i<NL&&i<R.lights.length;i++){const l=R.lights[i];for(let j=0;j<4;j++)L[i*4+j]=l[j];for(let j=0;j<3;j++)LC[i*3+j]=l[j+4];}
+  for(let i=R.lights.length;i<NL;i++){LC.fill(0,i*3,i*3+3);L[i*4+1]=-999;L[i*4+3]=1;}
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,NZ);
   const mist=R.mist.on&&R.mist.den>0;
   // 1) depth pass for the mist
@@ -269,7 +280,7 @@ const PT=(()=>{const MAX=9000,F=8;const pts={x:new Float32Array(MAX*3),v:new Flo
     // rain: box around the camera, world anchored
     rainN=floor(2600*clamp(R.rain||0,0,1));const box=[34,30,34];if(rainN&&!rainInit){for(let i=0;i<2600;i++){RAIN[i*3]=cam[0]+(Math.random()-.5)*box[0]*2;RAIN[i*3+1]=cam[1]+(Math.random()-.5)*box[1]*2;RAIN[i*3+2]=cam[2]+(Math.random()-.5)*box[2]*2;}rainInit=true;}
     const vy=-26,vx=R.wind[0]*5,vz=R.wind[1]*5;for(let i=0;i<rainN;i++){RAIN[i*3]+=vx*dt;RAIN[i*3+1]+=vy*dt;RAIN[i*3+2]+=vz*dt;for(let a=0;a<3;a++){const d=RAIN[i*3+a]-cam[a];if(d>box[a])RAIN[i*3+a]-=box[a]*2;else if(d<-box[a])RAIN[i*3+a]+=box[a]*2;}
-      if(RAIN[i*3+1]<-.4){if(Math.random()<.05)add(1,RAIN[i*3],0,RAIN[i*3+2],0,1.2,0,.12,.22,[.6,.7,.72,.35],5);RAIN[i*3+1]+=box[1]*2;}}
+      if(RAIN[i*3+1]<-.4){if(Math.random()<.05)add(1,RAIN[i*3],0,RAIN[i*3+2],rr(-.36,.36),rr(.7,1.7),rr(-.36,.36),.09,.23,[.6,.7,.72,.35],5);RAIN[i*3+1]+=box[1]*2;}}
     for(const b of bolts)b.t-=dt;for(let i=bolts.length-1;i>=0;i--)if(bolts[i].t<=0)bolts.splice(i,1);}
   function bolt(x0,y0,z0,x1,y1,z1,width=1.4){const segs=[];const sub=(a,b,d,w)=>{if(d===0){segs.push([a,b,w]);return;}const m=vLerp(a,b,.5),L=vLen(vSub(b,a));m[0]+=(Math.random()-.5)*L*.35;m[1]+=(Math.random()-.5)*L*.12;m[2]+=(Math.random()-.5)*L*.25;sub(a,m,d-1,w);sub(m,b,d-1,w);
       if(d>2&&Math.random()<.35){const e=vAdd(m,[(Math.random()-.5)*L*.7,-L*(.25+Math.random()*.3),(Math.random()-.5)*L*.5]);sub(m,e,d-2,w*.5);}};
@@ -281,7 +292,7 @@ const PT=(()=>{const MAX=9000,F=8;const pts={x:new Float32Array(MAX*3),v:new Flo
     gl.enable(gl.BLEND);gl.depthMask(false);gl.enable(gl.DEPTH_TEST);
     // streaks (rain + falling water)
     gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.uniform1f(U.uPt,0);
-    const rl=.75,wx=R.wind[0]*5*.03,wz=R.wind[1]*5*.03;for(let i=0;i<rainN&&n<MAX*2-2;i++){const x=RAIN[i*3],y=RAIN[i*3+1],z=RAIN[i*3+2];put(x,y,z,.62,.72,.78,.26+R.flash*.4,1);put(x-wx*rl*10,y+rl,z-wz*rl*10,.62,.72,.78,0,1);}
+    const wx=R.wind[0]*5*.03,wz=R.wind[1]*5*.03;for(let i=0;i<rainN&&n<MAX*2-2;i++){const rl=.38+.055*(i%11),x=RAIN[i*3],y=RAIN[i*3+1],z=RAIN[i*3+2];put(x,y,z,.62,.72,.78,.26+R.flash*.4,1);put(x-wx*rl*10,y+rl,z-wz*rl*10,.62,.72,.78,0,1);}
     for(let i=0;i<pts.n&&n<MAX*2-2;i++){if(pts.k[i]!==3)continue;const a=pts.life[i]/pts.max[i],x=pts.x[i*3],y=pts.x[i*3+1],z=pts.x[i*3+2],L=pts.s[i];const c=pts.c.subarray(i*4,i*4+4);
       put(x,y,z,c[0],c[1],c[2],c[3]*min(1,a*3),1);put(x-pts.v[i*3]*.05*L,y-pts.v[i*3+1]*.05*L,z-pts.v[i*3+2]*.05*L,c[0],c[1],c[2],0,1);}
     if(n){gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,n*F),gl.DYNAMIC_DRAW);bind();gl.drawArrays(gl.LINES,0,n);}
@@ -313,7 +324,7 @@ function auInit(){if(AU.ctx)return;const C=window.AudioContext||window.webkitAud
   // storm layers start silent and are raised by stormAudio()
   AU.rainL=loop('highpass',2600,.4,0,.3);AU.gust=loop('bandpass',300,1.2,0,.07);AU.surf=loop('lowpass',220,.6,0,.05);
   for(const f of[49,49.7,73.6]){const o=c.createOscillator();o.type='sawtooth';o.frequency.value=f;const fl=c.createBiquadFilter();fl.type='lowpass';fl.frequency.value=170;const g=c.createGain();g.gain.value=.045;o.connect(fl);fl.connect(g);g.connect(AU.amb);o.start();}
-  auVol();}catch(e){AU.ctx=null;}}
+  auVol();}catch(e){console.error('Web Audio',e);AU.ctx?.close();AU.ctx=null;}}
 function auVol(){if(!AU.ctx)return;AU.master.gain.value=AU.vol;AU.amb.gain.value=AU.ambVol;}
 // room acoustics: wet reverb in stone halls and the cave, a short dry room indoors, open air outside
 function auRoom(){if(!AU.ctx||!AU.rvb)return;const r=S.inside,w=r==='cave'||r==='rlyeh'?.85:r==='church'||r==='cellar'?.6:r?.28:S.halluc||S.vision?.5:.12;AU.rvb.gain.setTargetAtTime(w,AU.ctx.currentTime,.4);}

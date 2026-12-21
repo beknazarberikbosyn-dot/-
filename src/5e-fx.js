@@ -11,25 +11,33 @@ function debris(x,y,z,n,kind='stone',o={}){const sz=o.sz||.18,sp=o.sp==null?3:o.
       rx:Math.random()*6,ry:Math.random()*6,rz:Math.random()*6,wx:rr(-9,9),wy:rr(-6,6),wz:rr(-9,9),
       s:[s*(kind==='glass'?1.3:kind==='wood'?2.4:1),s*(kind==='glass'?.12:kind==='wood'?.5:.8+Math.random()*.4),s*(kind==='glass'?1:kind==='wood'?.5:1)],
       fl,m:dbrMesh(kind,i%3),life:o.life||(6+Math.random()*3),sleep:0,room:S.inside,kind});}}
-function dbrTick(dt){for(let i=DBR.length-1;i>=0;i--){const d=DBR[i];d.life-=dt;if(d.life<=0||d.room!==S.inside){DBR.splice(i,1);continue;}if(d.sleep)continue;
+function dbrTick(dt){
+  const steps=max(1,Math.ceil(dt*60));
+  for(let i=0;i<steps;i++)debrisStep(dt/steps);
+}
+function debrisHalfHeight(d){
+  const cx=abs(cos(d.rx));
+  return .5*(cx*(abs(sin(d.rz))*d.s[0]+abs(cos(d.rz))*d.s[1])+abs(sin(d.rx))*d.s[2]);
+}
+function debrisStep(dt){for(let i=DBR.length-1;i>=0;i--){const d=DBR[i];d.life-=dt;if(d.life<=0||d.room!==S.inside){DBR.splice(i,1);continue;}if(d.sleep)continue;
     d.vy-=19.6*dt;d.x+=d.vx*dt;d.y+=d.vy*dt;d.z+=d.vz*dt;d.rx+=d.wx*dt;d.ry+=d.wy*dt;d.rz+=d.wz*dt;
-    if(hitAt(d.x,d.z,.05)&&d.y<3){d.x-=d.vx*dt;d.z-=d.vz*dt;d.vx*=-.35;d.vz*=-.35;}   // walls kick it back
-    const lo=d.fl+d.s[1]*.5;if(d.y<lo){d.y=lo;if(d.vy<-1.2){d.vy=-d.vy*(d.kind==='glass'?.18:.32);if(d.kind==='glass'&&Math.random()<.3)tone(2600+Math.random()*1800,.05,{type:'triangle',vol:.02,to:1800});}else d.vy=0;
+    if(hitAt(d.x,d.z,.05,d.y)){d.x-=d.vx*dt;d.z-=d.vz*dt;d.vx*=-.35;d.vz*=-.35;}   // walls kick it back
+    const lo=d.fl+debrisHalfHeight(d);if(d.y<lo){d.y=lo;if(d.vy<-1.2){d.vy=-d.vy*(d.kind==='glass'?.18:.32);if(d.kind==='glass'&&Math.random()<.3)tone(2600+Math.random()*1800,.05,{type:'triangle',vol:.02,to:1800});}else d.vy=0;
       d.vx*=.72;d.vz*=.72;d.wx*=.6;d.wy*=.6;d.wz*=.6;
-      if(abs(d.vy)<.2&&hypot(d.vx,d.vz)<.12){d.sleep=1;d.rx=Math.round(d.rx/(PI/2))*PI/2;d.rz=Math.round(d.rz/(PI/2))*PI/2;}}}}   // settle flat on a face
+      if(abs(d.vy)<.2&&hypot(d.vx,d.vz)<.12){d.sleep=1;d.rx=Math.round(d.rx/(PI/2))*PI/2;d.rz=Math.round(d.rz/(PI/2))*PI/2;d.y=d.fl+debrisHalfHeight(d);}}}}   // settle flat on a face
 function dbrDraw(){for(const d of DBR){const f=min(1,d.life/1.2);draw(d.m,mM(mT(d.x,d.y-(1-f)*d.s[1],d.z),mRy(d.ry),mRx(d.rx),mRz(d.rz),mS(d.s[0],d.s[1],d.s[2])),.02);}}
 // first wall hit along a ray (walls are columns in the collision grid; the ground stops it too)
-function rayHit(o,d,maxT){for(let t=.5;t<maxT;t+=.2){const x=o[0]+d[0]*t,y=o[1]+d[1]*t,z=o[2]+d[2]*t;if(y<=0||y<3.2&&hitAt(x,z,.03))return t;}return maxT;}
+function rayHit(o,d,maxT){for(let t=.5;t<maxT;t+=.2){const x=o[0]+d[0]*t,y=o[1]+d[1]*t,z=o[2]+d[2]*t;if(y<=0||hitAt(x,z,.03,y))return t;}return maxT;}
 // dust puff: grey soft points that grow and drift up
 function dust(x,y,z,n,s=1,col=[.4,.42,.4,.35]){for(let i=0;i<n;i++)PT.add(4,x+rr(-.4,.4)*s,y+rr(0,.3)*s,z+rr(-.4,.4)*s,rr(-1.6,1.6)*s,rr(.2,1.2)*s,rr(-1.6,1.6)*s,(.3+Math.random()*.4)*s,1.4+Math.random(),col,-.15);}
 
 // a layered fire: wide dark-orange body, bright core licking faster, embers and smoke above
 function bigFire(x,y,z,sc,ph,t,smoke=true){const k=1+sin(t*13+ph)*.12+sin(t*29+ph*2)*.06;
-  draw(M_flame,mM(mT(x,y,z),mRy(t*1.6+ph),mS(2.4*sc*k,3*sc*(1+sin(t*7+ph)*.18),2.4*sc*k)),0);
-  for(let j=0;j<2;j++){const a=ph+j*2.1+t*.7,r=.35*sc;draw(M_flame,mM(mT(x+cos(a)*r,y,z+sin(a)*r),mRy(-t*3+j),mS(1.2*sc,(1.5+sin(t*11+j*1.7+ph)*.4)*sc,1.2*sc)),0);}
+  draw(M_flame,mM(mT(x,y,z),mRy(t*1.6+ph),mRz(.18*sin(t*5+ph)),mS(2.4*sc*k,3*sc*(1+sin(t*7+ph)*.18),2.4*sc*k)),0);
+  for(let j=0;j<2;j++){const a=ph+j*2.1+t*.7,r=.35*sc;draw(M_flame,mM(mT(x+cos(a)*r,y,z+sin(a)*r),mRy(-t*3+j),mRx(.25*sin(t*6+ph+j)),mS(1.2*sc,(1.5+sin(t*11+j*1.7+ph)*.4)*sc,1.2*sc)),0);}
   draw(M_flame,mM(mT(x,y+.1*sc,z),mRy(-t*4+ph),mS(1.1*sc*k,1.8*sc*(1+sin(t*17+ph)*.25),1.1*sc*k)),0);
-  if(Math.random()<.22*sc)PT.add(5,x+rr(-.8,.8)*sc,y+rr(.5,1.5)*sc,z+rr(-.8,.8)*sc,R.wind[0]*.8+rr(-.6,.6),1.6+Math.random()*2.4,R.wind[1]*.8+rr(-.6,.6),.05+Math.random()*.07,1.2+Math.random()*1.4,[1,.45+Math.random()*.35,.12,.95],-.6);
-  if(smoke&&Math.random()<.06*sc)PT.add(4,x+rr(-.5,.5)*sc,y+3.2*sc,z+rr(-.5,.5)*sc,R.wind[0]*1.2,1.2+Math.random(),R.wind[1]*1.2,(.8+Math.random()*.8)*sc,3+Math.random()*2,[.06,.04,.035,.18],-.08);}
+  if(Math.random()<R.fxDt*9*sc)PT.add(5,x+rr(-.8,.8)*sc,y+rr(.5,1.5)*sc,z+rr(-.8,.8)*sc,R.wind[0]*.8+rr(-.6,.6),1.6+Math.random()*2.4,R.wind[1]*.8+rr(-.6,.6),.05+Math.random()*.07,1.2+Math.random()*1.4,[1,.45+Math.random()*.35,.12,.95],-.6);
+  if(smoke&&Math.random()<R.fxDt*2.7*sc)PT.add(4,x+rr(-.5,.5)*sc,y+3.2*sc,z+rr(-.5,.5)*sc,R.wind[0]*1.2,1.2+Math.random(),R.wind[1]*1.2,(.8+Math.random()*.8)*sc,3+Math.random()*2,[.06,.04,.035,.18],-.08);}
 function fireLight(x,y,z,r,ph,t){const f=1+sin(t*9+ph)*.12+sin(t*23+ph*3)*.08+(Math.random()-.5)*.1;light(x,y,z,r*f,[.55,.22+.04*sin(t*5+ph),.06]);}
 
 // R'lyeh: glyph pulses, spores rising toward the throne, light breathing with the Sleeper

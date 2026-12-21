@@ -229,10 +229,10 @@ const lpWin=()=>.11-LP.k*.012;
 function lpTick(){if(!LP.on)return;lpDraw();LP.raf=requestAnimationFrame(lpTick);}
 function lpPress(){if(!LP.on||LP.done)return;const p=lpPos();
   if(abs(p-LPT)<lpWin()){LP.k++;tone(900+LP.k*120,.07,{type:'triangle',vol:.14});noise(.04,{f:4000,type:'highpass',vol:.1});LP.msg.textContent='Щёлк. Штифт на месте ('+LP.k+' / '+LP.n+').';LP.t0=performance.now()-Math.random()*900;
-    if(LP.k>=LP.n){LP.done=true;LP.msg.textContent='Замок поддался!';SFX.door();setTimeout(()=>lpClose(true),650);}}
+    if(LP.k>=LP.n){LP.done=true;LP.msg.textContent='Замок поддался!';SFX.door();LP.timer=setTimeout(()=>lpClose(true),650);}}
   else{tone(1500,.05,{type:'square',vol:.07});noise(.12,{f:2600,type:'highpass',vol:.14});LP.msg.textContent=LP.k?'Сорвалось! Предыдущий штифт упал.':'Мимо. Ещё раз.';if(LP.k>0)LP.k--;
     if(S.hunt)for(const e of EN){if(!e.active||e.state==='ko'||e.state==='chase')continue;if(hypot(e.x-P.x,e.z-P.z)<9){e.aw=min(1,e.aw+.3);e.rot=atan2(P.x-e.x,P.z-e.z);if(e.aw>=1)alertE(e);}}}}
-function lpClose(ok){if(!LP.on)return;LP.on=false;cancelAnimationFrame(LP.raf);$('puz').style.display='none';S.pause=false;S.camFn=null;CAM.fp=false;CAM.rate=5;if(ok&&LP.ok)LP.ok();}
+function lpClose(ok){if(!LP.on)return;clearTimeout(LP.timer);LP.on=false;cancelAnimationFrame(LP.raf);$('puz').style.display='none';S.pause=false;S.camFn=null;CAM.fp=false;CAM.rate=5;if(ok&&LP.ok)LP.ok();}
 function lpDraw(){const c=LP.ctx,n=LP.n,p=lpPos(),sy=112,amp=58,rest=sy+amp*LPT,xs=k=>70+k*(240/max(1,n-1));c.clearRect(0,0,380,220);c.lineJoin='round';c.lineCap='round';
   c.fillStyle='#b08d3c';c.strokeStyle='#2a1f08';c.lineWidth=3;c.beginPath();c.moveTo(30,14);c.arcTo(366,14,366,210,16);c.arcTo(366,210,14,210,16);c.arcTo(14,210,14,14,16);c.arcTo(14,14,366,14,16);c.fill();c.stroke();
   c.fillStyle='#9a7a32';c.fillRect(26,sy,328,88);c.strokeRect(26,sy,328,88);
@@ -444,7 +444,7 @@ function story(dt){
 const M_beaconY=(()=>{const g=new Geo(.02);g.cyl(0,0,0,.28,0,.45,4,H('#ffd77a',1));g.cyl(0,-.45,0,0,.28,.45,4,H('#e0b050',1));return mesh(g);})();
 const DEADP=[[197.5,-5,1.45,0],[198.8,-3.9,1.8,1],[196.5,-3.7,1.05,2]];
 const drawNPC=n=>drawChar(CH.v[n.v],n.x,0,n.z,n.rot,{sit:n.sit,aR:n.sit?-1.1:null,aL:n.sit?-1.1:null});
-function drawStory(){if(!M_int)M_int=mesh(IG);draw(M_int,null,.035);if(FIN.on||S.mode==='finale')return;
+function drawStory(){if(S.inside==='cellar'){light(188,1.8,-2.7,5,[.34,.53,.56]);light(182,1.6,1.4,3.6,[.65,.42,.23]);}if(!M_int)M_int=mesh(IG);draw(M_int,null,.035);if(FIN.on||S.mode==='finale')return;
   if(!S.curfew&&!S.inside)for(const n of TOWN)drawNPC(n);
   if(S.inside==='pub'||S.inside==='cellar'){for(const n of PUBN)if(n.room===S.inside)drawNPC(n);}
   if(S.inside==='pub')light(147,.9,-4.6,8+sin(S.t*11)*.6+sin(S.t*23)*.4,[1,.55,.25]);
@@ -476,6 +476,6 @@ function storySkip(st){S.booked=S.inRoom=S.explore=true;S.hud=true;$('hud').styl
   else if(st==='cellar'){S.inside='cellar';P.x=183.6;P.z=-2.3;setObj('Осмотрите подвал: 0 / 3');}
   else if(st==='alarm'){S.ev=3;EVID.forEach(e=>e.seen=1);S.inside='cellar';P.x=197;P.z=2.6;alarmSeq();}
   else if(st==='stalk'){P.x=-6.4;P.z=-20.5;startStalk();}
-  else if(st==='doctor'){startStalk();S.carSeen=S.guardsMet=true;S.inside='doc';P.x=269;P.z=-30;P.rot=PI;S.inDoc=true;setObj(docObj());}
+  else if(st==='doctor'){startStalk();S.carSeen=S.guardsMet=true;S.inside='doc';P.x=269;P.z=-29.2;P.rot=PI;S.inDoc=true;setObj(docObj());}
   else{startStalk();S.carSeen=S.guardsMet=S.inDoc=true;DOCEV.forEach(e=>e.seen=1);S.injected=true;stage2(true);S.inside='doc';P.x=271;P.z=-30;P.rot=PI;if(ACT2ST.includes(st))act2Skip(st);else if(ACT3ST.includes(st))act3Skip(st);else if(ACT4ST.includes(st))act4Skip(st);}
   camSnap();}

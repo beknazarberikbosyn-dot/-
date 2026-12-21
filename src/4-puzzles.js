@@ -21,7 +21,7 @@ function renderJournal(){const j=$('jbody');j.innerHTML='';j.append(el('p',{html
   const end=e=>{for(const t of e.changedTouches)if(t.identifier===jid){jid=null;TJ.on=false;TJ.x=TJ.y=0;knob.style.transform='';}};J.addEventListener('touchend',end);J.addEventListener('touchcancel',end);
   for(const b of document.querySelectorAll('#tbtn b,#tbtn2 b')){const k=b.dataset.k;
     b.addEventListener('touchstart',e=>{e.preventDefault();auInit();if(b.dataset.t){if(k==='KeyC'){onKey('KeyC');}else{K[k]=K[k]?0:1;}b.classList.toggle('on',k==='KeyC'?S.crouch:!!K[k]);return;}
-      if(subAdvance())return;K[k]=1;onKey(k);b.classList.add('on');},{passive:false});
+      if(S.mode!=='play'&&subAdvance())return;K[k]=1;onKey(k);b.classList.add('on');},{passive:false});
     const up=e=>{e.preventDefault();if(b.dataset.t)return;K[k]=0;b.classList.remove('on');};b.addEventListener('touchend',up);b.addEventListener('touchcancel',up);}
   // tap anywhere else: advance subtitles; tap the "E" prompt to interact
   let lid=null,lx=0,ly=0;cv.addEventListener('touchstart',e=>{subAdvance();const t=e.changedTouches[0];lid=t.identifier;lx=t.clientX;ly=t.clientY;},{passive:true});

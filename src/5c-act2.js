@@ -15,7 +15,7 @@ function lookAt(x,y,z){const h=P.lie?.35:S.kneel?.95:S.seated?1.2:S.crouch?1.08:
 const NPC2=(o)=>Object.assign({show:false,x:0,z:0,rot:0,ph:0,mv:0,walk:null,sp:1.4},o);
 const walkPath=(n,pts)=>{n.path=pts.slice(1);n.walk=pts[0];},walking=n=>!!n.walk;
 const PAUL=NPC2({faceP:1}),MATT=NPC2({faceP:1}),AD=NPC2({sp:4});   // AD: the doctor in the cave and in R'lyeh
-function npcStep(n,dt){n.mv=0;if(n.walk&&hypot(n.walk[0]-n.x,n.walk[1]-n.z)<=.2)n.walk=n.path&&n.path.length?n.path.shift():null;if(n.walk&&hypot(n.walk[0]-n.x,n.walk[1]-n.z)>.2){const dx=n.walk[0]-n.x,dz=n.walk[1]-n.z,d=hypot(dx,dz),s=min(d,n.sp*dt);n.x+=dx/d*s;n.z+=dz/d*s;n.rot=atan2(dx,dz);n.mv=1;n.ph+=dt*n.sp*2.3;}else if(n.faceP&&n.show)faceTo(n,atan2(P.x-n.x,P.z-n.z),dt,4);}
+function npcStep(n,dt){n.mv=0;if(n.walk&&hypot(n.walk[0]-n.x,n.walk[1]-n.z)<=.2)n.walk=n.path&&n.path.length?n.path.shift():null;if(n.walk&&hypot(n.walk[0]-n.x,n.walk[1]-n.z)>.2){const dx=n.walk[0]-n.x,dz=n.walk[1]-n.z,d=hypot(dx,dz),s=min(d,n.sp*dt);n.x+=dx/d*s;n.z+=dz/d*s;n.rot=atan2(dx,dz);n.mv=1;n.ph+=s*2.3;}else if(n.faceP&&n.show)faceTo(n,atan2(P.x-n.x,P.z-n.z),dt,4);}
 
 // ---------------------------------------------------------------- rooms
 Object.assign(ROOMS,{
@@ -280,7 +280,7 @@ async function throwRock(){const near=EN.find(e=>e.active&&e.kind!=='f'&&e.state
   if(near){toast('Рядом культист — увидит или услышит. <b>Дождитесь, пока он отойдёт.</b>',3);return;}
   S.mode='talk';S.mark=null;lookAt(-94,2.2,-18.2);await wait(.3);SFX.swing();await wait(.35);glassBreak();debris(-94.3,1.9,-18.2,14,'glass',{vx:-.7,sp:1.4,vy:1,sz:.14});S.winBroken=true;S.shake=.2;await wait(.8);
   await say(HERO,'(шёпотом) Тихо… Никто не видел. Теперь — внутрь.',VO.hero);
-  await fade(1,500);noise(.5,{f:2600,type:'highpass',vol:.12});await wait(.3);noise(.3,{f:900,vol:.2});tearRobe();S.inside='church';P.x=208.4;P.z=-32.2;P.rot=PI/2;CAM.pitch=0;camSnap();await fade(0,600);
+  await fade(1,500);noise(.5,{f:2600,type:'highpass',vol:.12});await wait(.3);noise(.3,{f:900,vol:.2});tearRobe();S.inside='church';P.x=208.4;P.z=-32.4;P.rot=PI/2;CAM.pitch=0;camSnap();await fade(0,600);
   setObj('Поговорите с отцом Мэттью.');S.cp=[-96.4,-18.2];
   await say(HERO,'Роба разошлась по швам, маска вдребезги. Снова просто чужак с камерой. Хоть что-то знакомое.',VO.hero);
   toast('<b>Маскировки больше нет.</b> На улице культисты снова узнают вас — бегите и прячьтесь.',6);
@@ -471,7 +471,7 @@ function act2Skip(st){S.inside=null;S.mark=null;
     if(st==='paul'){P.x=-110;P.z=-33;P.rot=0;setObj('Доберитесь до новой церкви отца Мэттью — белое здание напротив рыночной улицы.');S.mark=[-87,-11,null];}
     else if(st==='church'){S.h1=true;P.x=-89;P.z=-8;P.rot=PI;S.knock=false;setObj('Войдите в новую церковь.');}
     else{S.h1=S.knock=S.rock=S.winBroken=true;tearRobe();
-      if(st==='churchin'){S.inside='church';P.x=208.4;P.z=-32.2;P.rot=PI/2;churchScene();}
+      if(st==='churchin'){S.inside='church';P.x=208.4;P.z=-32.4;P.rot=PI/2;churchScene();}
       else{S.church=S.toCave=true;S.h2=true;S.cp=[-87,-9.4];
         if(st==='cave'){P.x=47;P.z=-36;P.rot=PI;setObj('Доберитесь до пещеры у северного обрыва.');S.mark=[50,-43,null];}
         else{S.h3=S.inCave=S.caveTalk=true;S.inside='cave';P.x=217;P.z=-8.4;Object.assign(AD,{show:true,x:217,z:-10.6});rlStart(false);}}}}}

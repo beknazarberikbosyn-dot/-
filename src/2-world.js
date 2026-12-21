@@ -157,7 +157,7 @@ prop('altar',10,0,76,0,1,{pal:{blood:H('#2a0e0c'),rune:H('#7a2a1a',.25)}},()=>{W
 for(const[bx,bz]of[[3.2,69.2],[16.8,69.2],[3.2,80.8],[16.8,80.8]])prop('brazier',bx,0,bz,0,1,null,()=>{W.cyl(0,0,0,.25,.2,1.6,5,PAL.stone);W.cyl(0,1.6,0,.4,.3,.3,5,PAL.dark);W.cyl(0,1.9,0,.25,0,.6,5,H('#ff8a2a',1));});
 const BRAZ=[[3.2,69.2],[16.8,69.2],[3.2,80.8],[16.8,80.8]];
 const pierGate=col(7,48.3,13,48.9,2.2);
-for(const r of[[-300,47,7,400],[13,47,300,68],[-300,68,2,400],[18,68,300,400],[2,82,18,400]])col(r[0],r[1],r[2],r[3],0);
+for(const r of[[-300,47,-89.5,400],[-86.5,47,7,400],[-89.5,61.5,-86.5,400],[13,47,300,68],[-300,68,2,400],[18,68,300,400],[2,82,18,400]])col(r[0],r[1],r[2],r[3],0);
 // world bounds
 col(-300,-400,-141.5,400,0);col(63.5,-400,112,400,0);col(112,18,300,400,0);col(-300,-400,300,-47.5,0);// x 112..300, z -47.5..18 is left for the interiors (src/5-story.js)
 
@@ -237,8 +237,11 @@ function field(tx,tz,cache){let ti=cellI(tx),tj=cellJ(tz);
     if(j>0&&!blocked[k-GW]&&F[k-GW]<0){F[k-GW]=d;q[qt++]=k-GW;}if(j<GH-1&&!blocked[k+GW]&&F[k+GW]<0){F[k+GW]=d;q[qt++]=k+GW;}}
   if(cache)fieldCache.set(key,F);return F;}
 // --- collision helpers
-function hitAt(x,z,r){for(let i=0;i<cols.length;i++){const c=cols[i];if(c.off)continue;const nx=clamp(x,c.x0,c.x1),nz=clamp(z,c.z0,c.z1),dx=x-nx,dz=z-nz;if(dx*dx+dz*dz<r*r)return true;}return false;}
-function moveC(o,dx,dz,r=.36){let m=false;if(dx&&!hitAt(o.x+dx,o.z,r)){o.x+=dx;m=true;}if(dz&&!hitAt(o.x,o.z+dz,r)){o.z+=dz;m=true;}return m;}
+function hitAt(x,z,r,y=-1){for(let i=0;i<cols.length;i++){const c=cols[i];if(c.off||c.h<y)continue;const nx=clamp(x,c.x0,c.x1),nz=clamp(z,c.z0,c.z1),dx=x-nx,dz=z-nz;if(dx*dx+dz*dz<r*r)return true;}return false;}
+function moveC(o,dx,dz,r=.36){let m=false;
+  const steps=Math.ceil(max(abs(dx),abs(dz))/.16);
+  if(steps>1){for(let i=0;i<steps;i++)m=moveC(o,dx/steps,dz/steps,r)||m;return m;}
+  if(dx&&!hitAt(o.x+dx,o.z,r)){o.x+=dx;m=true;}if(dz&&!hitAt(o.x,o.z+dz,r)){o.z+=dz;m=true;}return m;}
 function los(x0,z0,x1,z1,low){const dx=x1-x0,dz=z1-z0;for(let i=0;i<cols.length;i++){const c=cols[i];if(c.off||c.h<(low?.8:1.5))continue;let t0=0,t1=1;
     if(abs(dx)<1e-6){if(x0<c.x0||x0>c.x1)continue;}else{let a=(c.x0-x0)/dx,b=(c.x1-x0)/dx;if(a>b){const t=a;a=b;b=t;}t0=max(t0,a);t1=min(t1,b);if(t0>t1)continue;}
     if(abs(dz)<1e-6){if(z0<c.z0||z0>c.z1)continue;}else{let a=(c.z0-z0)/dz,b=(c.z1-z0)/dz;if(a>b){const t=a;a=b;b=t;}t0=max(t0,a);t1=min(t1,b);if(t0>t1)continue;}

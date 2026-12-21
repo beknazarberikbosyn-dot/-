@@ -109,7 +109,7 @@ function refTick(dt){for(const c of REF)if(c.goal!==c.mo){const m0=c.mo;c.mo+=cl
 // ---------------------------------------------------------------- 7. episode 5: the first changes in the church (T7-01..08)
 const rs=(c,dx=0,f=.85)=>a4shot(()=>[c.x+dx+sin(S.t*.3)*.15,1.5,c.z-2.5],()=>[c.x,1.4,c.z],{d:6,fov:f});   // a shot of a person in the church, from the altar side
 async function firstChanges(){A4.ph='fc';crwInit();cityMeshes();S.mode='talk';S.mark=null;CITY.st=1;CITY.on=true;const hv=VO.hero,dv=VO.doc,hu=refBy('Хью'),fi=refBy('Рыбак у прилавка'),me=refBy('Мужчина у церкви'),tr=refBy('Торговка рыбой'),bi=refBy('Билли');
-  rs(hu);hu.goal=1.7;hu.rate=.28;fi.goal=2.1;fi.rate=.22;tr.goal=1.4;tr.rate=.2;bi.goal=1.2;bi.rate=.16;
+  AD.x=215.6;AD.z=-29;rs(hu);hu.goal=1.7;hu.rate=.28;fi.goal=2.1;fi.rate=.22;tr.goal=1.4;tr.rate=.2;bi.goal=1.2;bi.rate=.16;
   await say('Хью','Не усидел я за засовом, доктор. Вышел за сыном — в окно. Не нашёл. *трёт ладони* Пальцы ломит. Как к погоде.',VO.vil);
   await say(HERO,'(про себя) Рыбак у сетей. С ним я говорил в первый вечер. «Рыба сама приходит, когда зовут».',hv);
   a4shot([hu.x+.5,1.25,hu.z-1.25],[hu.x,1.0,hu.z-.1],{d:5,fov:.6,sh:.1});
@@ -171,7 +171,7 @@ function drawCity(){if(S.inside||CITY.st<1)return;cityMeshes();const t=S.t;
     ls.sort((a,b)=>a[0]-b[0]);for(const[d,x,z,s]of ls.slice(0,3))fireLight(x,1.4,z,9+s*3,x,t);
     if(Math.random()<.5*CITY.fire)PT.add(5,P.x+rr(-30,30),rr(1,6),P.z+rr(-30,30),R.wind[0]+rr(-.3,.3),.5+Math.random(),R.wind[1]+rr(-.3,.3),.04,3+Math.random()*2,[1,.5,.15,.7],-.2);}
   // falling beams
-  for(const h of CITY.hz){if(h.ph<0||h.ph>2)continue;draw(M_cbeam,mM(mT(h.x,h.y,h.z),mRy(h.a)),.02);if(h.ph===0&&h.t>h.per-1.6)light(h.x,2.2,h.z,5,[.8*(.5+.5*sin(t*30)),.12,.05]);}
+  for(const h of CITY.hz){if(h.ph<0||h.ph>2)continue;draw(M_cbeam,mM(mT(h.x,h.y,h.z),mRy(h.a),mRx(h.ph===1?.31*clamp((h.y-.18)/3.22,0,1):h.ph===2?.065*sin(h.rest*23)*exp(-h.rest*7):0)),.02);if(h.ph===0&&h.t>h.per-1.6)light(h.x,2.2,h.z,5,[.8*(.5+.5*sin(t*30)),.12,.05]);}
   // the sea on the streets: a wet shine of the nearest puddles
   }
 function drawCityActors(){if(GIRL.on&&!S.inside)drawChar(CHF.kid[3],GIRL.x,0,GIRL.z,GIRL.rot,{ph:GIRL.ph,mv:GIRL.mv,who:GIRL.who,crouch:GIRL.hide?1:0,aR:GIRL.hide?-.9:null,aL:GIRL.hide?-.9:null,eR:GIRL.hide?1.4:null,eL:GIRL.hide?1.4:null});
@@ -187,8 +187,11 @@ function hzTick(dt){if(CITY.st<3)return;for(const h of CITY.hz){h.t+=dt;
   if(h.ph===-1||h.ph===3){if(h.t>h.per-1.6){h.ph=0;h.y=3.4;}else continue;}
   if(h.ph===0){if(Math.floor(h.t*2)!==Math.floor((h.t-dt)*2)){noise(.5,{f:900,to:300,vol:.07,type:'bandpass',q:3});}if(Math.random()<dt*14)dust(h.x+rr(-1,1),3.2,h.z,1,.5,[.2,.18,.16,.4]);
     if(h.t>=h.per){h.ph=1;h.v=0;}}
-  if(h.ph===1){h.v+=dt*30;h.y-=h.v*dt;if(h.y<=.18){h.y=.18;h.ph=2;h.rest=0;SFX.thud();S.shake=max(S.shake,.5*clamp(1-hypot(h.x-P.x,h.z-P.z)/20,0,1));debris(h.x,.3,h.z,10,'wood',{sp:3,vy:3,sz:.12});dust(h.x,.4,h.z,12,1.4,[.3,.28,.25,.35]);
-      if(hypot(h.x-P.x,h.z-P.z)<1.9&&abs(P.x-h.x)<2.1&&S.mode==='play'){toast('Балка рухнула прямо перед вами…',2.5);die({x:h.x,z:h.z});}}}
+  if(h.ph===1){h.y-=h.v*dt+15*dt*dt;h.v+=dt*30;if(h.y<=.18){h.y=.18;h.ph=2;h.rest=0;SFX.thud();S.shake=max(S.shake,.5*clamp(1-hypot(h.x-P.x,h.z-P.z)/20,0,1));debris(h.x,.3,h.z,10,'wood',{sp:3,vy:3,sz:.12});dust(h.x,.4,h.z,12,1.4,[.3,.28,.25,.35]);
+      const dx=P.x-h.x,dz=P.z-h.z,side=dx*cos(h.a)-dz*sin(h.a),along=dx*sin(h.a)+dz*cos(h.a);
+      const near=clamp(1-hypot(dx,dz)/24,0,1);
+      if(near){tone(76,.65,{vol:.24*near,to:30});noise(.42,{f:610,to:105,vol:.18*near,type:'lowpass'});}
+      if(hypot(max(0,abs(side)-.13),max(0,abs(along)-1.7))<.36&&S.mode==='play'){toast('Балка рухнула прямо перед вами…',2.5);die({x:h.x,z:h.z});}}}
   if(h.ph===2){h.rest+=dt;if(h.rest>2.2){h.ph=3;h.t=0;h.per=5.4+rr(0,2.2);}}}}
 // ---------------------------------------------------------------- the girl who was never found (T7-25..30) and the way back through the burning part of the town
 const GIRL_AT=[-113.4,43.3];
@@ -231,14 +234,14 @@ const VD2=[
  {x:306.2,z:4.6,label:'Взять церковную книгу',t:'Церковная книга Грейхейвена, 1692',
   b:'<i>«Лета 1692-го, в месяц Жатвы, пришли мы, двадцать семь семейств, к бухте без имени. Застали тут дюжину дворов. Народ бледный, пастыря не знает, лет своих не считает, речь его никому не внятна. Сети у них полны всякий день, и в шторм они не тонут.<br>Пастор Колби брать у них жён запретил. На другую весну сам венчал первую пару.<br>Наречено место Грейхейвен. Береговых не крестить: сказали, им не надобно».</i>',
   note:'Церковная книга, 1692: до города здесь жил другой народ — бледный, без речи, чьи сети были полны. Потом на них переженились. «Береговых не крестить: им не надобно».',after:[[HERO,'Здесь кто-то жил до города. Потом город на них переженился.','h']]},
- {x:312.4,z:-4.9,label:'Выдвинуть ящик комода',t:'Книга крещений, 1846',
+ {x:312.4,z:-3.78,label:'Выдвинуть ящик комода',t:'Книга крещений, 1846',
   b:'<i>«Крещено в сём году девятнадцать младенцев. У одиннадцати за ухом складка, как бы от сети; у матерей их такая же, и у бабок. Повитуха говорит: береговая метка, к добру, такие не тонут.<br>Пастор Э. Мэйхью велел впредь о складке не писать. Пишу последний раз».</i><br><br>Приписка другой рукой: <i>«1871. Великий шторм. Из сорока лодок не вернулись три. На всех трёх были приезжие».</i>',
   note:'Книга крещений, 1846: у одиннадцати из девятнадцати младенцев складка за ухом — «береговая метка, к добру». 1871: шторм унёс только лодки с приезжими.',after:[[HERO,'Складка за ухом «к добру». А шторм забрал только приезжих.','h']]},
- {x:305.4,z:-5.4,label:'Раскрыть папку Э. Б. на полке',t:'Папка Э. Б.: «Откуда»',
+ {x:305.4,z:-4.3,label:'Раскрыть папку Э. Б. на полке',t:'Папка Э. Б.: «Откуда»',
   b:'<i>Карандашом, на обороте приходского листа; почерк скачет:</i><br><i>«Тридцать лет я думал, что дар во мне. Он во всех.<br>Береговые жили здесь до всякого счёта. Когда Его запирали, Он успел оставить им долю, как ключ под камнем у порога. Двести лет браков развели её до капли. Её не видно, её не лечат.<br>Сыворотка ничего не даёт. Она будит.<br>„Чужая кровь отторгает“. Я читал это как химию. Это родословная.<br>Почему Грейхейвен? Потому что порог здесь».</i>',
   note:'Папка Э. Б.: «Тридцать лет я думал, что дар во мне. Он во всех. Сыворотка ничего не даёт. Она будит. Почему Грейхейвен? Потому что порог здесь».',after:[[HERO,'Он написал это сегодня, при мне. «Сыворотка ничего не даёт. Она будит».','h']]}];
-VD2.forEach((d,i)=>addInter(d.x,d.z,1.5,d.label,()=>readDoc2(i),()=>S.inside==='vestry'&&A4.ph==='origin'&&!d.seen));
-function readDoc2(i){const d=VD2[i];d.seen=1;A4.dn2++;S.noteCb=async()=>{addNote(d.note);setObj('Прочесть листы Мэттью в вестиарии: '+A4.dn2+' / 3');for(const[w,t,v]of d.after)await say(w,t,V4[v]());if(A4.dn2>=3)originTalk();};openNote(d.t,d.b);}
+VD2.forEach((d,i)=>addInter(d.x,d.z,1.5,d.label,()=>i===1?drawerRead(()=>readDoc2(i)):readDoc2(i),()=>S.inside==='vestry'&&A4.ph==='origin'&&!d.seen));
+function readDoc2(i){const d=VD2[i];d.seen=1;const lastSheet=++A4.dn2===VD2.length;S.noteCb=async()=>{addNote(d.note);setObj('Прочесть листы Мэттью в вестиарии: '+A4.dn2+' / 3');for(const[w,t,v]of d.after)await say(w,t,V4[v]());if(lastSheet&&A4.ph==='origin')return originTalk();};openNote(d.t,d.b);}
 async function originTalk(){A4.ph='talk8';S.mode='talk';S.mark=null;const hv=VO.hero,dv=VO.doc;await wait(.4);
   AD.x=P.x-2.2;AD.z=P.z-.4;AD.rot=atan2(P.x-AD.x,P.z-AD.z);lookAt(AD.x,1.5,AD.z);a4shot(()=>[P.x+sin(P.rot)*.3,1.5,P.z+cos(P.rot)*.3],()=>[AD.x,1.55,AD.z],{d:9,fov:.85,sh:.2});
   await say(HERO,'«Береговые люди». На них женились, и через двести лет у половины города перепонки.',hv);
@@ -292,7 +295,7 @@ async function finale(){A4.ph='finale';const hv=VO.hero,dv=VO.doc,wv={pitch:56,v
   PLQ.walk=[-88,38];await say('Шёпот','…двое… одна… кровь… иди…',wv);
   $('rec').style.display='block';await say(HERO,'*на груди снова загорается красный огонёк камеры* Снимаю.',hv);
   await wait(1.2);return actCard();}
-function actCard(){const c=$('chap');c.innerHTML='<div><small>Конец четвёртого акта</small><b>АКТ V</b><i>Последний прилив</i><em style="display:block;margin-top:18px;font-size:19px;opacity:.8;font-style:italic">Море не приходит. Море возвращается за своим.</em></div>';c.style.opacity=1;A4.card=9;}
+function actCard(){S.hud=false;for(const id of ['hud','gear','rec','prompt'])$(id).style.display='none';const c=$('chap');c.innerHTML='<div><small>Конец четвёртого акта</small><b>АКТ V</b><i>Последний прилив</i><em style="display:block;margin-top:18px;font-size:19px;opacity:.8;font-style:italic">Море не приходит. Море возвращается за своим.</em></div>';c.style.opacity=1;A4.card=9;}
 function cardTick(dt){if(A4.card>0){A4.card-=dt;if(A4.card<=0){A4.card=-1;$('chap').style.opacity=0;$('rec').style.display='none';S.act4end=1;credits();}}}
 // ---------------------------------------------------------------- the town's sound: hum, wet creaks, far cries, crashes, the bell, the sea (grows with CITY.int)
 function citySnd(dt){const k=CITY.int,I=S.inside?.35:1,sn=CITY.snd;if(S.mode==='credits'||k<=0)return;
@@ -307,17 +310,21 @@ function citySnd(dt){const k=CITY.int,I=S.inside?.35:1,sn=CITY.snd;if(S.mode==='
 // the meshes of every deep-one stage are built one per frame in advance (the first appearance of a person must not stall the frame)
 const WARM=[];
 function warmStart(){crwInit();const seen={};for(const c of[...REF,...CRW])if(c.bn&&!seen[c.bn]){seen[c.bn]=1;for(let s=1;s<=4;s++)WARM.push([s,c.bn]);}}
+function citySceneTick(dt){
+  if(S.mode==='credits')return;
+  refTick(dt);
+  if(PLQ.show){if(PLQ.walk){const w=PLQ.walk,ex=w[0]-PLQ.x,ez=w[1]-PLQ.z,d=hypot(ex,ez);if(d>.15){const s=min(d,1.5*dt);PLQ.x+=ex/d*s;PLQ.z+=ez/d*s;PLQ.mv=1;PLQ.ph+=dt*3.4;faceTo(PLQ,atan2(ex,ez),dt,4);}else{PLQ.mv=0;PLQ.walk=null;faceTo(PLQ,PI*.5*0,dt,3);}}}
+  citySnd(dt);cardTick(dt);
+}
 function cityPlay(dt){if(!A4.on)return;const ph=A4.ph;
   if(WARM.length){const w=WARM.shift();deepSet(w[0],w[1]);}if(!A4.warm&&(A4.ph==='street'||A4.ph==='door'||A4.ph==='first'||A4.ph==='vestry')){A4.warm=1;warmStart();}
   if(CITY.st>=2){CITY.t+=dt;if(CITY.st>=2&&CITY.ts[2]==null)CITY.ts[2]=0;}
   CITY.int=max(CITY.int,CITY.st>=3?.75:CITY.st>=2?.4+.3*sstep(0,40,CITY.t):CITY.st>=1?.15:0);if(CITY.st>=3)CITY.fire=min(1,CITY.fire+dt*.045);
   if(CITY.st>=2)CITY.flood=max(CITY.flood,min(1,.05+(CITY.st>=3?(CITY.t-(CITY.ts[3]||0))*.012:0)));
   if(CITY.v<1&&CITY.st>=3)CITY.sea=max(CITY.sea,min(.12,(CITY.t-(CITY.ts[3]||0))*.002));
-  refTick(dt);
-  if(PLQ.show){if(PLQ.walk){const w=PLQ.walk,ex=w[0]-PLQ.x,ez=w[1]-PLQ.z,d=hypot(ex,ez);if(d>.15){const s=min(d,1.5*dt);PLQ.x+=ex/d*s;PLQ.z+=ez/d*s;PLQ.mv=1;PLQ.ph+=dt*3.4;faceTo(PLQ,atan2(ex,ez),dt,4);}else{PLQ.mv=0;PLQ.walk=null;faceTo(PLQ,PI*.5*0,dt,3);}}}
   if(CITY.st>=1)for(const c of CRW)crwUpd(c,dt);
   if(A4.ph==='market'||A4.ph==='girl'||A4.ph==='escort'||A4.ph==='origin2'||A4.ph==='quay'){crwPush(dt);crwBark(dt);hzTick(dt);}
-  citySnd(dt);cardTick(dt);
+
   if(GIRL.on&&A4.ph==='escort')girlFollow(dt);
   if(S.mode!=='play'||S.inside)return;
   if(ph==='market'){

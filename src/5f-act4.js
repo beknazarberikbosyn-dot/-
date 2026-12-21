@@ -45,7 +45,7 @@ const mrel=(d,l,h)=>{const f=[sin(MATT.rot),cos(MATT.rot)];return[MATT.x+f[0]*d+
 function a4shot(E,G,o={}){const s={t0:S.t,d:o.d||8,fov:o.fov||1.05,fv:o.fv,sh:o.sh||0},at=(v,v2,u)=>typeof v==='function'?v(u):v2?vLerp(v,v2,u):v;
   S.camFn=()=>{const u=sstep(0,1,(S.t-s.t0)/s.d),e=at(E,o.e2,u),g=at(G,o.g2,u),t=S.t,h=(s.sh+MT.quake*1.2)*.012;
     CAM.fp=true;CAM.rate=14;CAM.ge=[e[0]+sin(t*37)*h,e[1]+sin(t*29+1)*h,e[2]+sin(t*41+2)*h];CAM.gt=g;CAM.fov=s.fv?lerp(s.fov,s.fv,u):s.fov;};
-  if(!o.soft)camSnap();}
+  const eyeStart=at(E,o.e2,0);if(!o.soft&&hypot(CAM.eye[0]-eyeStart[0],CAM.eye[2]-eyeStart[2])>3)camSnap();}
 function a4shotEnd(){S.camFn=null;CAM.fp=false;CAM.rate=4;}
 function mtCross(st){if(st===1){SFX4.skin();SFX4.gasp();}else if(st===2){SFX4.wet(1.8);SFX4.bone();SFX.bubbles();}
   else if(st===3){SFX4.tear();SFX4.bone();setTimeout(SFX4.bone,260);setTimeout(SFX4.bone,520);SFX4.groan(2.4);S.shake=max(S.shake,.25);}}
@@ -80,6 +80,7 @@ const M_cdoor=(()=>{const g=new Geo(.02),wd=H('#4a3626'),wd2=H('#3e2c20'),ir=H('
   for(const y of[.4,1.55])g.bx(.39,y,.05,.76,.1,.025,ir);g.bx(.7,.95,.06,.06,.16,.03,ir);return mesh(g);})();
 const A4={on:false,ph:null,lab:null,dr:0,drV:0,knife:null,title:false};
 // ---------------------------------------------------------------- the scene (text: scenarist, T1/T2)
+const floorSyr={x:290.55,z:-3.55};
 const CHP={ed:[290,.95,-1.9],bern:[288.8,1.05,-2]};
 const mto=(g,secs)=>{MT.goal=g;MT.rate=max(.02,abs(g-MT.mo)/secs);};
 async function matthewTurn(){
@@ -124,7 +125,7 @@ async function matthewTurn(){
   MT.face={x:290,z:7};mto(4,6);await wait(1.8);
   a4shot([293,1.45,-1.8],[290.4,1.2,-4.8],{d:5,fov:.95,sh:.5});
   await say(PL,'*почти шёпотом* Почему он меня не слышит…',{pitch:70,vol:.22});
-  PAUL.syr=false;PAUL.gun=true;A4.syr={x:290.55,z:-3.55};SFX.click();await wait(.8);SFX.shot();S.shake=.9;PAUL.flash=.14;MT.jolt=.3;await wait(.9);
+  PAUL.syr=false;PAUL.gun=true;A4.syr={...floorSyr};SFX.click();await wait(.8);SFX.shot();S.shake=.9;PAUL.flash=.14;MT.jolt=.3;await wait(.9);
   await say(HERO,'(про себя) Пулю он не заметил. Он заметил дверь.',hv);
   return act4Start();}
 // ---------------------------------------------------------------- 2. act IV opens: the title over the live scene, the chapel door, the ropes (text: T2)
@@ -146,18 +147,21 @@ async function act4Start(){const pv=VO.paul,dv=VO.doc,hv=VO.hero,cv=VO.cult,PL='
   PAUL.walk=[290,3.2];await say(PL,'*в пустой проём, вслед* Стой! Он послушен мне! Слышите вы?! Он — мой!',pv);
   await say(PL,'*тише* Вернётся. Голодный пёс всегда возвращается к тому, кто кормил.',pv);
   await say('Доктор Бернсон','Он не голоден, Пол. Ты видел его глаза? Он что-то… вспомнил.',dv);
-  a4shotEnd();P.vis=true;S.kneel=true;P.x=290;P.z=-1.9;lookAt(290.55,.1,-3.55);await wait(.4);
+  a4shotEnd();P.vis=true;S.kneel=true;P.x=290;P.z=-1.9;lookAt(floorSyr.x,.1,floorSyr.z);await wait(.4);
   await say(HERO,'(про себя) Шприц. Пол уронил шприц. Стекло… Ну же. Ну же.',hv);
   return act4Chapel();}
 async function act4Chapel(){const pv=VO.paul,dv=VO.doc;A4.ph='chapel2';
   PAUL.rot=PI;await say('Отец Пол','*оборачивается, револьвер в руке дрожит* Вы двое — сидеть. Я… вернусь за вами.',pv);
   await say('Доктор Бернсон','Куда ты, старик? Он и тебя не узнает.',dv);
   PAUL.walk=[290,6.6];await say('Отец Пол','Кто-то должен держать вожжи, Эдмунд. Пусть даже последний человек в этом городе. *уходит в туман*',pv);
-  while(PAUL.z<6.5)await wait(.1);PAUL.show=false;
+  while(walking(PAUL))await wait(.1);PAUL.show=false;
   setObj('Освободиться от верёвок. Шприц Пола лежит на полу.');S.frozen=true;S.mode='play';A4.ph='knife';}
-addInter(290.55,-3.55,3.2,'Дотянуться до шприца',()=>cutRopes(),()=>A4.ph==='knife'&&S.inside==='chapel');
+addInter(floorSyr.x,floorSyr.z,3.2,'Дотянуться до шприца',()=>cutRopes(),()=>A4.ph==='knife'&&S.inside==='chapel');
 async function cutRopes(){A4.ph='cut';S.frozen=false;S.mode='talk';const dv=VO.doc,hv=VO.hero;
   S.kneel=true;for(let i=0;i<22;i++){P.x+=(290.5-P.x)*.14;P.z+=(-3.1-P.z)*.14;await wait(.06);}SFX.step();
+  const pickup=S.t;
+  while(!S.fast&&A4.syr&&S.t-pickup<.48){A4.syr.lift=eas((S.t-pickup)/.48);await wait(.015);}
+  A4.syr=null;
   for(let i=0;i<4;i++){SFX.swing();noise(.12,{f:1800,type:'bandpass',q:3,vol:.05});await wait(.6);}
   S.tied=false;A4.syr=null;SFX.click();await wait(.6);
   await say(HERO,'*верёвка лопается* Руки. Есть. Повернитесь, доктор.',hv);S.kneel=false;
@@ -173,7 +177,7 @@ async function cutRopes(){A4.ph='cut';S.frozen=false;S.mode='talk';const dv=VO.d
 function adPose(){const t=S.t,fr=A4.ph==='out'||A4.ph==='street'||A4.ph==='cut'&&!S.tied,tr=sin(t*31)*.03;let look;if(MT.on&&!MT.hide&&!fr){let a=atan2(MATT.x-AD.x,MATT.z-AD.z)-AD.rot;a=((a+PI)%(2*PI)+2*PI)%(2*PI)-PI;look=clamp(a,-1.05,1.05);}
   return fr?{ph:AD.ph,mv:AD.mv}:{crouch:1,aR:-.45+tr,aL:-.4-tr,cR:1.2,cL:1.2,look,hunch:MT.mo>1?.12:0};}
 function a4PaulPose(o){if(PAUL.spread){o.aR=-1.2;o.aL=-1.2;o.aRz=.85;o.aLz=.85;o.eR=.2;o.eL=.2;o.armed=false;}}
-function act4Tick(dt){mtTick(dt);a4TitleTick(dt);a4QTick(dt);PAUL.flash=max(0,(PAUL.flash||0)-dt);
+function act4Tick(dt){if(A4.on)citySceneTick(dt);mtTick(dt);a4TitleTick(dt);a4QTick(dt);PAUL.flash=max(0,(PAUL.flash||0)-dt);
   if(A4.drV){A4.dr+=A4.drV*dt;A4.drV*=1-min(1,dt*2.2);if(A4.dr>1.5){A4.dr=1.5;A4.drV*=-.3;}if(abs(A4.drV)<.25&&A4.dr>1.2)A4.drV=0;}}
 // the chapel's changes of light: lamps stutter with the change, the priest glows faintly green, a flash in the revolver's mouth
 function a4Lamps(){const on=MT.on&&S.inside==='chapel';if(!MT.lamps){if(!on)return;MT.lamps=LAMPS.filter(l=>l[0]>281&&l[0]<299&&l[2]>-7&&l[2]<7).map(l=>[l,l[3]]);}
@@ -182,7 +186,9 @@ function drawAct4(){
   if(A4.lab){const L=A4.lab;for(let i=0;i<(L.n||5);i++){const e=L.e[i%L.e.length];drawMorph(e,L.m!=null?L.m:i,L.x+i*(L.sp||1.3),0,L.z,L.rot==null?PI:L.rot,L.p);}}
   if(A4.on&&S.inside==='chapel'){
     for(const[hx,s]of[[289.25,1],[290.75,-1]])draw(M_cdoor,mM(mT(hx,0,7.02),mRy(s>0?-A4.dr:PI+A4.dr)),.02);
-    if(A4.syr){const k=A4.syr;draw(M_syr,mM(mT(k.x,.07,k.z),mRy(.6),mRz(PI/2),mS(2.4,2.4,2.4)),.02);if(A4.ph==='knife')light(k.x,.35,k.z,2.4+sin(S.t*3)*.5,[.55,.8,.7]);}
+    if(A4.syr){const k=A4.syr;const lift=k.lift||0;
+      draw(M_syr,mM(mT(k.x-.18*lift,.065+.43*lift,k.z+.2*lift),mRy(.95+.45*lift),mRx(-.48*lift),mRz(PI),mS(2,2,2)),.012);
+      if(A4.ph==='knife'||A4.ph==='chapel2')light(k.x,.35,k.z,2.4+sin(S.t*3)*.5,[.55,.8,.7]);}
     if(MT.on&&!MT.hide){const g=MT.glow;if(g>.01)light(MATT.x,1.3,MATT.z,3+MT.mo*1.3,[.15*g,.7*g,.55*g]);}
     if(PAUL.flash>0)light(PAUL.x+sin(PAUL.rot)*.8,1.5,PAUL.z+cos(PAUL.rot)*.8,9,[1,.82,.5]);
     a4Lamps();}
@@ -295,13 +301,45 @@ Object.assign(ROOMS,{vestry:{x0:302,z0:-5.2,x1:314,z1:6.3,amb:[.36,.32,.27],fog:
  IG.bx(308.6,0,1.6,3,.78,1.2,wd2);IG.bx(308.6,.78,1.6,3.2,.06,1.4,wd);IG.bx(308.6,0,2.9,.7,.5,.7,wd2);IG.bx(308.6,.5,3.15,.7,.5,.08,wd);   // desk, chair
  IG.bx(308.2,.84,1.3,.7,.06,.5,H('#5a2a2a'));IG.bx(308.2,.9,1.3,.64,.03,.44,pp);IG.bx(310.2,.84,1.5,.5,.03,.38,pp);IG.cyl(309.4,.84,1.9,.06,.06,.3,6,H('#b08d3c',.3));
  for(let k=0;k<4;k++){IG.bx(305.5,.4+k*.62,-4.8,3.6,.05,.5,wd);for(let i=0;i<14;i++)IG.bx(303.9+i*.25,.46+k*.62,-4.8,.19,.5-(i%3)*.04,.34,H(['#4a3626','#3a2c24','#5a4630','#2f3a34','#6a2c2c'][(i*3+k)%5]));}   // shelves of ledgers
- IG.bx(312.4,0,-4.4,2,1.9,.8,H('#3e3228'));for(let k=0;k<3;k++)IG.bx(312.4,.2+k*.58,-3.98,1.8,.5,.04,H('#2f261e'));
+ IG.bx(312.4,0,-4.4,2,1.9,.8,H('#3e3228'));for(const k of [0,2])IG.bx(312.4,.2+k*.58,-3.98,1.8,.5,.04,H('#2f261e'));
  IG.bx(302.12,.9,-4,.05,1.3,1.8,H('#8a7050'));for(let k=0;k<6;k++)IG.bx(302.17,1.15+(k%3)*.3,-4.6+(k*.31)%1.6,.02,.22,.17,pp);   // the cork board and the clippings
  IG.bx(313,0,4.4,1.4,.4,2.4,wd2);IG.bx(313,.4,4.4,1.3,.14,2.2,H('#6a6a62'));IG.bx(313.4,.54,5.2,.5,.1,.6,pp);   // a cot with a grey blanket
  IG.cyl(303.6,0,5.6,.2,.2,.9,6,wd2);for(const[x,z]of[[305,5.2],[306.4,5.7]])IG.bx(x,0,z,.9,.5,.7,wd);
+ // Brass fittings, candle saucer, pen and ruled pages.
+ const brass=H('#bb9450',.08),ink=H('#372a25');
+ for(const k of [0,2])for(const x of [312,312.8]){
+   IG.cyl(x,.44+k*.58,-3.91,.045,.045,.055,8,brass);
+   IG.bx(x,.46+k*.58,-3.9,.14,.024,.05,brass);
+ }
+ for(let i=0;i<9;i++)IG.bx(308.19,.931,1.15+i*.034,.42-.035*(i%4),.002,.006,ink);
+ IG.bx(307.91,.934,1.3,.018,.004,.42,H('#813832'));
+ IG.cyl(309.4,.842,1.9,.145,.12,.034,16,brass);
+ IG.cyl(309.4,1.14,1.9,.012,.005,.055,6,ink);
+ IG.sph(309.4,1.21,1.9,.024,.064,.024,H('#ffd98a',1),7,4);
+ IG.cyl(308.9,.842,1.5,.076,.06,.105,10,H('#152128'));
+ IG.cyl(308.9,.947,1.5,.045,.045,.028,10,brass);
+ for(const x of [303.7,305.5,307.3])IG.bx(x,0,-4.82,.09,2.65,.56,wd2);
+ LAMPS.push([309.4,1.32,1.9,2.3,[1,.55,.22]]);
  LAMPS.push([308.6,1.9,1.2,9,[1,.74,.46]],[304,2.4,-4,5,[.8,.7,.5]]);iCol(307,.9,310.2,2.4,.9);iCol(303.4,-5.2,308,-4.4,2);iCol(311.3,-5.2,313.5,-3.9,2);iCol(312.3,2.2,314,6.15,.5);}
 addInter(220.4,-43.7,1.7,'Войти в вестиарий',()=>enterRoom('vestry',303.7,0,PI/2),()=>S.inside==='church'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'));
 addInter(302.7,0,1.5,'Выйти в церковь',()=>enterRoom('church',219.7,-43.7,-PI/2),()=>S.inside==='vestry'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'||A4.ph==='origin2'||A4.ph==='back'));
+const parishDrawer=(()=>{
+  const g=new Geo(.01),wood=H('#493426'),brass=H('#bb9450',.08);
+  g.bx(0,0,0,1.8,.5,.055,H('#2f261e'));
+  g.bx(0,0,-.28,1.76,.04,.54,wood);
+  g.bx(0,.04,-.25,.58,.045,.36,H('#cebb91'));
+  for(const side of [-1,1]){
+    g.bx(side*.85,0,-.28,.045,.32,.54,wood);
+    g.bx(side*.4,.23,.06,.14,.035,.08,brass);
+  }
+  return mesh(g);
+})();
+async function drawerRead(read){
+  const before=S.mode;
+  S.mode='talk';S.drawerStart=S.t;
+  try{SFX.creak();await wait(.46);read();SFX.click();}
+  finally{S.mode=before;S.drawerStart=null;S.drawerClose=S.t;}
+}
 const VD=[
  {x:303.5,z:-4,label:'Осмотреть доску с вырезками',t:'«Аркхем Эдвертайзер», сентябрь 1908',
   b:'<b>ГРЕЙХЕЙВЕН: ЛЕТО БЕЗ ВОЗВРАЩЕНИЙ</b><br><i>«С июня в окрестностях рыбацкого посёлка бесследно пропали двадцать три человека: коммивояжёры, художник, две семьи из Бостона. Констебль Харгрейв винит туман и неосторожность. Четверо, найденные на Аркхемской дороге, помещены в лечебницу; их рассказ о подвале и клетках редакция не печатает из уважения к читателю».</i><br><br>На обороте карандашом: <i>«Запрос из Бостона, ноябрь 1927. Копию выслать. Спросить у П., кто интересуется».</i>',
@@ -327,8 +365,8 @@ const VD=[
   b:'<i>«Б-11. Д. М., 26 л., отступник (письмо в Бостон перехвачено). Доставлен отцом. Чистота 1:40. Видение: дно. Сердце — день 3.<br>Б-17. Т. П., 38 л., доброволец. Просил не говорить жене. Чистота 1:12. Видение: дно. День 9.<br>Б-22. С. К., 31 г., долг товариществу (лодка). Чистота 1:6. Видение: дно. День 5.<br><br>Каждый раз дно. Каждый раз одно и то же. Значит, Он не лжёт».</i>',
   note:'Лист из журнала Э. Б.: Б-11 (Д. М., отступник, доставлен отцом), Б-17 (Т. П., доброволец), Б-22 (С. К., долг за лодку). «Каждый раз дно. Значит, Он не лжёт».',
   after:[[HERO,'(про себя) «Б» — не серия. «Брат». Двадцать лет он работал на своих, под инициалами.','h']]}];
-VD.forEach((d,i)=>addInter(d.x,d.z,1.5,d.label,()=>readDoc(i),()=>S.inside==='vestry'&&A4.ph==='vestry'&&A4.dn===i&&!d.seen));
-function readDoc(i){const d=VD[i];d.seen=1;A4.dn=i+1;S.noteCb=async()=>{addNote(d.note);setObj('Прочесть книги прихода в вестиарии: '+A4.dn+' / 6');for(const[w,t,v]of d.after)await say(w,t,V4[v]());if(A4.dn>=6)vestryEnd();};openNote(d.t,d.b);}
+VD.forEach((d,i)=>addInter(d.x,d.z,1.5,d.label,()=>i===3?drawerRead(()=>readDoc(i)):readDoc(i),()=>S.inside==='vestry'&&A4.ph==='vestry'&&A4.dn===i&&!d.seen));
+function readDoc(i){const d=VD[i];d.seen=1;A4.dn=i+1;S.noteCb=async()=>{addNote(d.note);setObj('Прочесть книги прихода в вестиарии: '+A4.dn+' / 6');for(const[w,t,v]of d.after)await say(w,t,V4[v]());if(i===5&&A4.ph==='vestry')return vestryEnd();};openNote(d.t,d.b);}
 async function vestryEnd(){A4.ph='talk6';S.mode='talk';S.mark=null;const hv=VO.hero;await wait(.4);
   await say(HERO,'Вступление. «Четверо выживших рассказывают». Двадцать лет рассказывают. Им разрешили. Им велели.',hv);
   await say(HERO,'Подвал. «Б-19». Я думал, это буква серии. Это «брат». В тех клетках сидели свои. Соседи.',hv);
@@ -362,6 +400,10 @@ async function vestryTalk(){const hv=VO.hero,dv=VO.doc,sh=(who,pt)=>a4shot(()=>[
 let M_bent=null;
 function a4Meshes(){if(M_bent)return;const b=new Geo(.02),pl=H('#2c2b28');b.cyl(-36,0,-6.4,.07,.06,1.6,6,pl);b.at(mM(mT(-36,1.6,-6.4),mRx(.9),mRz(.15)),()=>{b.cyl(0,0,0,.06,.05,1.3,6,pl);b.sph(0,1.3,0,.2,.2,.2,H('#6a6a58'),5,3);});M_bent=mesh(b);}
 function a4World(){
+  if(S.inside==='vestry'){
+    const open=S.drawerStart!=null?sstep(0,.46,S.t-S.drawerStart):S.drawerClose!=null?1-sstep(0,.38,S.t-S.drawerClose):0;
+    draw(parishDrawer,mT(312.4,.78,-3.98+.42*open),.01);
+  }
   if(!S.inside){a4Meshes();if(A3.ph==='act4'||A4.ph==='street'||A4.ph==='door'){draw(M_bent,null,.03);light(-36.8,2.2,-6.4,4,[.7,.62,.4]);}
     if(MWK.on&&MATT.show&&!MT.hide){drawMatt(MATT.x,MATT.z,MATT.rot,{ph:MATT.ph,mv:MATT.mv});if(MT.glow>.1)light(MATT.x,1.2,MATT.z,3.5,[.12,.5,.4]);}
     cityWorld();if(A4.follow&&AD.show&&A3.ph==='act4')drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:AD.mv});}
@@ -381,7 +423,7 @@ function act4Skip(st){a4Clear();S.up=S.paulScene=S.paul=S.robe=true;S.h1=S.h2=S.
   A4.on=true;A4.follow=false;A4.dn=0;A4.talked=0;A4.inT=0;A4.barred=false;S.tied=false;S.kneel=false;S.frozen=false;P.vis=true;S.hp=100;S.mode='play';S.camFn=null;CAM.fp=false;VD.forEach(d=>d.seen=0);if(typeof VD2!=='undefined')VD2.forEach(d=>d.seen=0);BEATS.forEach(b=>b.done=0);
   Object.assign(MT,{on:true,mo:4,goal:4,rate:.1,pose:'stand',kn:0,st:4,quake:0,face:null,hide:false,jolt:0,trem:0,tremG:0});
   Object.assign(PAUL,{show:false,down:false,gun:false,syr:false,spread:false});
-  if(st==='act4_chapel'){S.inside='chapel';A3.ph='chapel';P.x=290;P.z=-1.9;P.rot=PI;S.kneel=true;S.tied=true;P.vis=false;S.mode='talk';
+  if(st==='act4_chapel'){A4.syr={...floorSyr};setObj('Старая часовня отца Пола.');S.inside='chapel';A3.ph='chapel';P.x=290;P.z=-1.9;P.rot=PI;S.kneel=true;S.tied=true;P.vis=false;S.mode='talk';
     Object.assign(PAUL,{show:true,x:290,z:-5.9,rot:0,gun:true});Object.assign(AD,{show:true,x:288.8,z:-2,rot:PI,walk:null});Object.assign(MATT,{show:true,x:290.7,z:-3.8,rot:atan2(-.7,3.8),walk:null});MT.face={x:290,z:7};camSnap();act4Start();}
   else if(st==='act4_street'){A3.ph='act4';S.inside=null;P.x=26;P.z=-11.5;P.rot=0;Object.assign(AD,{show:true,x:27,z:-11,walk:null});A4.follow=true;camSnap();streetStart();}
   else{A3.ph='act4';A4.follow=true;MWK.on=false;MATT.show=false;Object.assign(AD,{show:true,walk:null});

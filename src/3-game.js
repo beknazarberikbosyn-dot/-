@@ -100,12 +100,12 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
   if(p.sc3)base=mM(base,mS(p.sc3[0],p.sc3[1],p.sc3[2]));   // body build of a mutant (p.sc3, p.hunch, p.al, p.sw, p.hs: see moRig in 5f-act4.js)
   let dy=lerp(lerp(-abs(sw)*.04*kz,legs?-.3*kz:-abs(sw)*.04*kz,cr),-.42*kz,si),lean=lerp(lerp(.05*mv,legs?.32:.05*mv,cr),.04,si)+A.lean+(p.hunch||0);
   if(!legs&&cr>.001)base=mM(base,mS(1,1-.32*cr,1));
-  const pel=mM(base,mT(0,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.09*mv,br=sin(t*1.8+sd)*.005;
+  const pel=mM(base,mT(0,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.115*mv+.22*A.turn,br=sin(t*1.8+sd)*.005;
   const B=mM(pel,mT(0,hy,0),mRx(lean),mRy(tw),mT(0,-hy,0));draw(ch.body,B,o);
   // head: turns to the player when he is close, idles, nods while talking; lower lip, blinking
   const dC=hypot(x-CAM.eye[0],z-CAM.eye[2]);if(TK.on&&ch!==CH.hero&&!lying&&dC<9&&dC<TK.cd){TK.cd=dC;TK.cand={ch,x,z};}
   const talk=p.talk||(TK.cur&&TK.cur.ch===ch&&abs(TK.cur.x-x)+abs(TK.cur.z-z)<1);
-  let yaw=p.look!=null?p.look:0,pit=-lean*.7;
+  let yaw=p.look!=null?p.look:A.turn*.5,pit=-lean*.7+.033*mv*sin(ph*2+sd*.15);
   if(p.look==null&&ch!==CH.hero&&!lying){const dx=P.x-x,dz=P.z-z,d=hypot(dx,dz);if(d<7&&d>.3){let a=atan2(dx,dz)-rot-tw;a=((a+PI)%(2*PI)+2*PI)%(2*PI)-PI;if(abs(a)<2.3)yaw=clamp(a,-1.05,1.05)*clamp((7-d)/2.5,0,1)*(1-.65*min(1,mv));}}
   if(!lying){yaw+=sin(t*.41+sd)*.07;pit+=sin(t*.29+sd*1.3)*.035+(talk?sin(t*4.1+sd)*.04:0);}
   yaw=spr(st,'hy',yaw,9,dt);pit=spr(st,'hp',pit,10,dt)+A.hp;
@@ -128,13 +128,22 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
       const AM=.23*mv*kz*(p.stride||1)*(ch.skirt?.6:1),up=max(0,cos(lp));let f=[s*(hp[0]+.006),an+up*(ch.skirt?.06:.12)*mv*kz,sin(lp)*AM+.012],toe=up*sin(lp)*.45*mv;
       if(cr>.001){f=vLerp(f,[s*(hp[0]+.05),an,(s<0?.2:-.06)*kz],cr);toe*=1-cr;}
       if(si>.001){f=vLerp(f,[s*(hp[0]+.03),an,.42*kz],si);toe*=1-si;}
+      // Keep the supporting foot in world space until the next lift.
+      const key=s<0?'leftPlant':'rightPlant',plant=st[key];
+      if(up>0||mv<.5||cr>.15||si>.1||lk>.01||st.snap)st[key]=null;
+      else if(!plant)st[key]=[x+cos(rot)*f[0]+sin(rot)*f[2],z-sin(rot)*f[0]+cos(rot)*f[2]];
+      else{
+        const dx=plant[0]-x,dz=plant[1]-z,weight=min(1,-cos(lp)*4);
+        f[0]+=weight*clamp(dx*cos(rot)-dz*sin(rot)-f[0],-.07,.07);
+        f[2]+=weight*clamp(dx*sin(rot)+dz*cos(rot)-f[2],-.13,.13);
+      }
       f[1]-=dy;
       const q=ik2(H0,f,l1,l2,[s*hp[0]*1.3,H0[1]-.3,1.6]),kn=q.e,af=q.t,d1=vNorm(vSub(kn,H0)),d2=vNorm(vSub(af,kn));
       const lg=m=>Array.isArray(m)?m[s<0?0:1]:m;
       if(ch.leg.up)draw(lg(ch.leg.up),mM(pel,mBasis(H0,d1,[0,d1[2],-d1[1]]),S_),o);
       draw(lg(ch.leg.lo),mM(pel,mBasis(kn,d2,[0,d2[2],-d2[1]]),S_),o);
       draw(lg(ch.leg.foot),mM(pel,mT(af[0],af[1],af[2]),mRx(-toe),S_),o);}}
-  if(lk<.35&&!p.noBlob)draw(M_blob,mT(x,.03,z),0,.38*(1-lk/.35));return grip;}
+  if(lk<.35&&!p.noBlob)draw(M_blob,mM(mT(x,.026,z),mRy(rot),mS(.83,1,1.04+.3*mv)),0,.52*(1-lk/.35),6);return grip;}
 const CH={hero:partSet('hero',gHero),
   v:[0,1,2,3].map(v=>partSet('vill',()=>gVillager(v),{sh:[[.29,1.47],[.27,1.47],[.25,1.52],[.31,1.47]][v],body:{},arm:'vill_arm',armW:'vill_armW',leg:'vill_leg',armO:{pal:{cloth:H(VCOL[v][0])}},legO:{pal:{trousers:H(VCOL[v][1])}},bodyName:'vill_body_'+v})),
   c:partSet('cult',gCultist,{armW:'cult_armT',noLeg:true,sh:[.3,1.45]})};
@@ -180,7 +189,22 @@ const EGGS=[
  {id:'idol',x:17.6,z:5.5,r:1.6,y:1.7,t:'Статуэтка в окне',b:'За мутным стеклом — фигурка из зеленоватого камня: существо с головой спрута, перепончатыми крыльями и когтистыми лапами сидит на постаменте, исписанном неведомыми знаками. Она стоит в каждом втором окне этой деревни.'},
 ];
 function openNote(t,b){$('ntT').textContent=t;$('ntB').innerHTML=b;$('note').style.display='flex';S.pause=true;SFX.page();}
-function closeNote(){$('note').style.display='none';S.pause=false;if(S.noteCb){const f=S.noteCb;S.noteCb=null;f();}}
+// Serialize note reactions. Actions that deliberately hand control back
+// (for example the lunge) still use their own phase predicates.
+let noteInProgress=false;
+async function runInteraction(fn,receiver){
+  try{await fn.call(receiver);}
+  catch(err){
+    console.error('Ошибка взаимодействия',S.inside,S.obj,err);
+    doorDone();
+    S.camFn=null;S.fpPose=null;CAM.rate=5;CAM.fp=false;
+    $('fade').style.opacity=0;
+    if(A4.ph==='cut'&&S.tied){A4.ph='knife';A4.syr={...floorSyr};S.frozen=true;}
+    if(S.mode==='talk')S.mode='play';
+    toast('Не удалось завершить действие. Попробуйте ещё раз.',4);
+  }
+}
+function closeNote(){$('note').style.display='none';S.pause=false;if(S.noteCb){const f=S.noteCb;S.noteCb=null;noteInProgress=true;runInteraction(f).finally(()=>{noteInProgress=false;});}}
 EGGS.forEach(e=>{W;addInter(e.x,e.z,e.r,'Осмотреть: '+e.t,()=>{if(!S.eggs[e.id]){S.eggs[e.id]=1;}openNote(e.t,e.b);},()=>e.id=='book'?S.inRoom:S.explore&&!S.inside);});
 
 // --- enemies
@@ -230,7 +254,7 @@ function strike(e,d){e.cd=e.kind==='c'?1.5:e.kind==='f'?1.15:1.25;e.atk=.3;SFX.s
   if(P.block&&facing){if(e.kind!=='c'){e.stun=e.kind==='f'?.9:1.3;S.st=max(0,S.st-10);SFX.parry();toast('Парировано! Бейте, пока он оглушён.',2);return;}S.st=max(0,S.st-30);damage(18,e);return;}
   damage(e.kind==='c'?34:e.kind==='f'?30:14,e);}
 function damage(n,e){if(S.mode!=='play'||DEV.god)return;S.hp-=n;P.hurt=.5;S.shake=max(S.shake,.35);SFX.hurt();if(e){const a=atan2(P.x-e.x,P.z-e.z);moveC(P,sin(a)*.7,cos(a)*.7);}S.lastHurt=S.t;if(S.hp<=0){S.hp=0;die(e);}}
-function playerAttack(shove){if(S.mode!=='play'||S.pause||P.cd>0||P.block)return;if(S.rifle){fireRifle();return;}const cost=shove?14:9;if(S.st<cost){toast('Нет сил...',1.5);return;}S.st-=cost;P.cd=shove?.6:.42;P.atk=.28;P.shove=shove;SFX.swing();
+function playerAttack(shove){if(S.frozen||S.mode!=='play'||S.pause||P.cd>0||P.block)return;if(S.rifle){fireRifle();return;}const cost=shove?14:9;if(S.st<cost){toast('Нет сил...',1.5);return;}S.st-=cost;P.cd=shove?.6:.42;P.atk=.28;P.shove=shove;SFX.swing();
   let best=null,bd=2.05;for(const e of EN){if(!e.active||e.state==='ko')continue;const d=hypot(e.x-P.x,e.z-P.z);if(d<bd&&cos(P.rot-atan2(e.x-P.x,e.z-P.z))>-.2){bd=d;best=e;}}
   if(!best){P.combo=0;return;}
   if(best.kind==='f'){hitFish(best);return;}
@@ -246,13 +270,21 @@ async function die(e){if(e&&e.kind==='c'&&S.curfew){S.hp=0;sacrifice();return;}S
   act3Respawn();act4Respawn();if(S.cellarFight){cellarReset();toast('Тварь вцепилась вам в горло… Ещё раз — бита лежит у клеток.',4);}else toast('Вы очнулись в тени. Кажется, вас потеряли из виду…',4);S.mode='play';camSnap();await fade(0,900);}
 
 // --- input
-addEventListener('keydown',e=>{if(e.code==='Tab'||e.code==='Space')e.preventDefault();if(K[e.code])return;K[e.code]=1;onKey(e.code);});
-addEventListener('keyup',e=>{K[e.code]=0;});addEventListener('blur',()=>{for(const k in K)K[k]=0;P.block=false;});
-cv.addEventListener('mousedown',e=>{if(subAdvance())return;if(S.mode==='play'&&!S.pause&&document.pointerLockElement!==cv){try{cv.requestPointerLock();}catch(_){}return;}if(e.button===0)playerAttack(false);if(e.button===2)K.RMB=1;});
+addEventListener('keydown',e=>{if(e.code==='Tab'||e.code==='Space')e.preventDefault();if(e.repeat||K[e.code])return;K[e.code]=1;onKey(e.code);});
+addEventListener('keyup',e=>{K[e.code]=0;});addEventListener('blur',()=>{for(const k in K)K[k]=0;P.block=false;P.vx=P.vz=0;TJ.on=false;TJ.x=TJ.y=0;});
+function lockFailed(err){console.warn('Pointer lock',err);toast('Щёлкните по игре для захвата мыши. Стрелки ← → поворачивают камеру.',3);}
+document.addEventListener('pointerlockerror',lockFailed);
+document.addEventListener('pointerlockchange',()=>{K.RMB=0;P.block=false;});
+cv.addEventListener('mousedown',e=>{if(S.mode!=='play'&&subAdvance())return;if(S.mode==='play'&&!S.pause&&document.pointerLockElement!==cv){try{cv.requestPointerLock()?.catch(lockFailed);}catch(err){lockFailed(err);}return;}if(e.button===0)playerAttack(false);if(e.button===2)K.RMB=1;});
 addEventListener('mousemove',e=>{if(document.pointerLockElement!==cv||S.mode!=='play'||S.pause||S.camFn)return;P.rot-=e.movementX*.0025*S.sens;CAM.pitch=clamp(CAM.pitch-e.movementY*.0022*S.sens,-1.25,1.2);});
 addEventListener('mouseup',e=>{if(e.button===2)K.RMB=0;});addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{CAM.zoom=clamp(CAM.zoom+Math.sign(e.deltaY)*.08,.7,1.3);},{passive:true});
-function curInter(){let b=null,bd=1e9;for(const o of inter){if(!o.on())continue;const d=hypot(o.x-P.x,o.z-P.z);if(d<o.r&&d<bd){bd=d;b=o;}}return b;}
+function curInter(){if(noteInProgress&&!S.frozen)return null;let b=null,bd=1e9;for(const o of inter){if(!o.on())continue;const d=hypot(o.x-P.x,o.z-P.z);if(d>=o.r)continue;
+    const dx=o.x-P.x,dz=o.z-P.z,aim=(dx*sin(P.rot)+dz*cos(P.rot))/(d||1);
+    // Doors and wall props can end inside their own collider.
+    if(!S.frozen&&aim<-.55&&d>.85)continue;
+    if(!S.frozen&&d>.65&&!los(P.x,P.z,o.x-dx*.5/d,o.z-dz*.5/d,false))continue;
+    const score=d*(1-.42*aim);if(score<bd){bd=score;b=o;}}return b;}
 function onKey(c){
   if(LP.on){if(c==='KeyE'||c==='Space'||c==='Enter'||c==='KeyJ')lpPress();else if(c==='Escape')lpClose(false);return;}
   if(c==='Escape'&&SAC.on){sacSkip();return;}
@@ -262,7 +294,8 @@ function onKey(c){
   if(S.pause)return;
   if((c==='Space'||c==='Enter')&&subAdvance())return;
   if(S.mode!=='play')return;
-  if(c==='KeyE'){const o=curInter();if(o)o.fn();}
+  if(c==='KeyE'){const o=curInter();if(o)runInteraction(o.fn,o);}
+  if(S.frozen)return;
   if(c==='KeyJ')playerAttack(false);if(c==='KeyF')playerAttack(true);
   if(c==='KeyC'||c==='ControlLeft'){S.crouch=!S.crouch;}
 }
@@ -277,15 +310,26 @@ $('sSub').onchange=e=>{document.documentElement.style.setProperty('--subsz',e.ta
 function updPlayer(dt){
   // first person: W/S along the view, A/D strafe, arrows ←/→ turn; the joystick works the same way
   let sx=(K.KeyD?1:0)-(K.KeyA?1:0),fw=(K.KeyW||K.ArrowUp?1:0)-(K.KeyS||K.ArrowDown?1:0);if(TJ.on&&hypot(TJ.x,TJ.y)>.18){sx=TJ.x;fw=-TJ.y;}
+  if(S.frozen){P.mv=0;P.running=P.block=false;P.vx=P.vz=0;return;}
   if(devFly(dt))return;
   P.rot+=((K.ArrowLeft?1:0)-(K.ArrowRight?1:0))*dt*2.2;CAM.yaw=P.rot;
   const fx=sin(P.rot),fz=cos(P.rot);let mx=fx*fw-fz*sx,mz=fz*fw+fx*sx;const mov=!!(sx||fw);
   P.block=!!(K.KeyK||K.RMB)&&P.atk<=0;S.st=100;S.tired=false;   // no stamina any more
   P.running=mov&&(K.ShiftLeft||K.ShiftRight||(TJ.on&&hypot(TJ.x,TJ.y)>.92))&&!S.tired&&!S.crouch&&!P.block;
   const sp=S.crouch?2.2:P.running?6.7:P.block?1.7:4.1;
-  if(mov){const l=hypot(mx,mz);mx/=l;mz/=l;moveC(P,mx*sp*dt,mz*sp*dt);P.ph+=dt*sp*2.3;P.stepT-=dt*sp;if(P.stepT<=0){P.stepT=S.crouch?3.2:2.6;if(!S.crouch)SFX.step();}}
-  P.mv=mov?1:0;
-  if(S.frozen){P.mv=0;CAM.yaw=P.rot;return;}
+  const len=hypot(mx,mz)||1,blend=1-exp(-dt*(mov?15:23));
+  P.vx=lerp(P.vx||0,mx/len*sp,blend);P.vz=lerp(P.vz||0,mz/len*sp,blend);
+  if(!mov&&hypot(P.vx,P.vz)<.04)P.vx=P.vz=0;
+  const x0=P.x,z0=P.z;
+  moveC(P,P.vx*dt,P.vz*dt);
+  const ds=hypot(P.x-x0,P.z-z0);
+  if(P.x===x0)P.vx=0;if(P.z===z0)P.vz=0;
+  P.mv=ds>.0001?1:0;
+  if(!P.mv)P.running=false;
+  P.ph+=ds*2.3;P.stepT-=ds;
+  if(P.mv&&P.stepT<=0){P.stepT=S.crouch?1.85:PI/2.3;if(!S.crouch)SFX.step();}
+  const terrain=S.inside||P.z>45?0:groundH(P.x,P.z);
+  P.eyeOffset=lerp(P.eyeOffset||0,terrain-(S.crouch?.54:0),1-exp(-dt*13));
   if(S.hp<100&&S.t-(S.lastHurt||0)>6&&!(S.chased>0)&&!DEF.on)S.hp=min(100,S.hp+dt*3);   // no medkits: wounds close while he stays out of trouble
   P.atk-=dt;P.cd-=dt;P.hurt-=dt;if(P.comboT>0){P.comboT-=dt;if(P.comboT<=0)P.combo=0;}
   if(!S.explore&&!S.inside&&(P.x>-24.6||P.z>-6.4)){P.x=min(P.x,-24.6);P.z=min(P.z,-6.4);if(toastT<=0)toast(S.booked?'Сначала — в номер: занести вещи и записать вступление к выпуску.':'Ночь, туман… Сначала нужно снять комнату в мотеле.',3);}
@@ -313,7 +357,7 @@ function updHud(dt){
   $('flash').style.opacity=clamp(P.hurt*2.2,0,.95)+(S.hp<30&&S.mode==='play'?.18+.1*sin(S.t*5):0);
   if(S.chased>0){S.chased-=dt;S.hbT=(S.hbT||0)-dt;if(S.hbT<=0){SFX.heart();S.hbT=.75;}}}
 function hud2d(){const c=hctx,w=c.canvas.width,h=c.canvas.height;c.clearRect(0,0,w,h);if(!S.hud||CAM.fp||S.mode==='finale')return;c.textAlign='center';c.textBaseline='middle';
-  if(S.fpPlay&&S.mode==='play'){c.fillStyle='rgba(230,225,205,.7)';c.beginPath();c.arc(w/2,h/2,2.4,0,7);c.fill();if(document.pointerLockElement!==cv&&!document.body.classList.contains('touch')){c.font='15px Georgia';c.fillStyle='rgba(230,225,205,.8)';c.fillText('Щёлкните, чтобы управлять взглядом мышью',w/2,h/2+34);}}
+  if(S.fpPlay&&S.mode==='play'){c.fillStyle='rgba(230,225,205,.7)';c.beginPath();c.arc(w/2,h/2,2.4,0,7);c.fill();if(!S.frozen&&!curInter()&&document.pointerLockElement!==cv&&!document.body.classList.contains('touch')){c.font='15px Georgia';c.fillStyle='rgba(230,225,205,.8)';c.fillText('Щёлкните, чтобы управлять взглядом мышью',w/2,h/2+34);}}
   for(const e of EN){if(!e.active||e.state==='ko')continue;const ch=e.state==='chase';if(!ch&&e.aw<.06&&e.state!=='search'&&e.stun<=0&&e.wind<=0)continue;const p=proj(e.x,2.5,e.z);if(p.w<=0)continue;const x=p.x*w,y=p.y*h;
     if(e.wind>0){c.fillStyle='#fff';c.font='bold 30px Georgia';c.fillText('⚔',x,y-4);continue;}if(e.stun>0){c.fillStyle='#f0c060';c.font='22px Georgia';c.fillText('✶✶',x,y);continue;}
     if(!ch)continue;c.font='bold 30px Georgia';c.lineWidth=5;c.strokeStyle='#0b1416';c.strokeText('!',x,y);c.fillStyle='#ff5a48';c.fillText('!',x,y);}
@@ -323,6 +367,6 @@ function hud2d(){const c=hctx,w=c.canvas.width,h=c.canvas.height;c.clearRect(0,0
 function edgeArrow(c,w,h,wx,wz,col,icon){const p=proj(wx,1.5,wz);let x=(p.x-.5),y=(p.y-.5);if(p.w<=0){x=-x;y=-y;}
   if(p.w>0&&abs(x)<.44&&abs(y)<.42)return;const a=atan2(y*h,x*w),rx=w/2-46,ry=h/2-86,k=1/max(abs(cos(a))/rx,abs(sin(a))/ry),px=w/2+cos(a)*k,py=h/2+sin(a)*k;
   c.save();c.translate(px,py);c.fillStyle='rgba(11,20,22,.8)';c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();c.arc(0,0,19,0,7);c.fill();c.stroke();icon();c.rotate(a);c.fillStyle=col;c.beginPath();c.moveTo(31,0);c.lineTo(23,-7);c.lineTo(23,7);c.fill();c.restore();}
-function camSnap(){camGoal();CAM.eye=CAM.ge.slice();CAM.tgt=CAM.gt.slice();S.camBlend=0;}
+function camSnap(){P.vx=P.vz=P.eyeOffset=P.mv=0;camGoal();CAM.eye=CAM.ge.slice();CAM.tgt=CAM.gt.slice();S.camBlend=0;}
 function camGoal(){S.fpPlay=false;if(S.camFn){S.hadCam=1;S.camFn();return;}if(S.hadCam){S.hadCam=0;S.camBlend=1.1;CAM.rate=4;}S.fpPlay=true;CAM.fov=1.15;
-  const h=(P.lie?.35:S.kneel?.95:S.seated?1.2:S.crouch?1.08:1.62)+(DEV.fly?DEV.fy||0:0),bob=P.mv&&!P.lie?sin(P.ph*1)*.035:0,pt=CAM.pitch+(S.rifle?RIF.kick*.035:0),cp=cos(pt);CAM.ge=[P.x,h+bob,P.z];CAM.gt=[P.x+sin(P.rot)*cp*10,h+bob+sin(pt)*10,P.z+cos(P.rot)*cp*10];}
+  const h=(P.lie?.35:S.kneel?.95:S.seated?1.2:1.62+(P.eyeOffset||0))+(DEV.fly?DEV.fy||0:0),bob=P.mv&&!P.lie?sin(P.ph*1)*.035:0,pt=CAM.pitch+(S.rifle?RIF.kick*.035:0),cp=cos(pt);CAM.ge=[P.x,h+bob,P.z];CAM.gt=[P.x+sin(P.rot)*cp*10,h+bob+sin(pt)*10,P.z+cos(P.rot)*cp*10];}

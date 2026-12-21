@@ -81,9 +81,21 @@ const M_rifle=(()=>{const g=new Geo(.01),wd=H('#5a3a22'),mt=H('#3a3c3e',.1);g.bx
   g.at(mM(mT(0,.0,-.12),mRx(PI/2)),()=>{g.cyl(0,0,0,.016,.016,.26,6,mt);g.cyl(0,.26,0,.011,.011,.62,6,mt);});g.bx(.03,-.005,-.09,.04,.012,.012,mt);g.bx(0,.02,.84,.008,.025,.012,mt);g.bx(0,-.06,-.04,.016,.05,.05,mt);return mesh(g);})();
 const M_rev=(()=>{const g=new Geo(.01),mt=H('#2e3032',.15),wd=H('#4a2e1a');g.cyl(0,-.2,.02,.009,.009,.2,6,mt);g.cyl(0,-.06,.02,.022,.022,.05,6,mt);g.bx(0,-.03,-.04,.022,.05,.1,wd);g.bx(0,-.02,.0,.012,.03,.03,mt);return mesh(g);})();
 const M_chair=modelMesh('chair')||(()=>{const g=new Geo(.02);g.bx(0,0,0,.45,.45,.45,PAL.wood);return mesh(g);})();
+const chairStop=col(268.75,-28.98,269.25,-28.46,.95);
+chairStop.off=true;
+function drawDoorChair(){
+  const elapsed=A3.chairAt==null?1:S.t-A3.chairAt;
+  const k=sstep(0,.42,elapsed),angle=-.42*k;
+  // Lift the lowest foot to the floor as the chair pivots against the door.
+  const vertices=getModel('chair')?.pos,c=cos(angle),s=sin(angle);
+  let bottom=0;
+  if(vertices)for(let i=1;i<vertices.length;i+=3)bottom=min(bottom,vertices[i]*c-vertices[i+1]*s);
+  const h=-bottom+.095*sin(k*PI);
+  draw(M_chair,mM(mT(269+.48*(1-k),h,-28.75-.26*(1-k)),mRy(PI+.22*(1-k)),mRx(angle)),.03);
+}
 async function houseIn(){A3.ph='house';S.mode='talk';S.mark=null;for(const e of[...ENC])e.active=false;for(const e of EN)if(e.state==='chase'){e.state='search';e.st=2;}
   SFX.door();await fade(1,300);S.inside='doc';P.x=269;P.z=-29.4;P.rot=PI;Object.assign(AD,{x:268,z:-30.2,rot:PI,pose:'stand'});CAM.pitch=0;camSnap();await fade(0,300);
-  P.rot=0;lookAt(269,.8,-28.2);await wait(.3);SFX.thud();A3.chair=true;S.shake=.2;
+  P.rot=0;lookAt(269,.8,-28.2);A3.chair=true;A3.chairAt=S.t;SFX.creak();await wait(.42);SFX.thud();S.shake=.2;
   await say(HERO,'Стул — под ручку. Долго не удержит.',VO.hero);
   AD.walk=[271.4,-29.4];lookAt(271.4,1.6,-29.4);await say('Доктор Бернсон','Сыворотка — в лаборатории, записи — наверху, в сейфе. Держите дверь!',VO.doc);
   await wait(1);AD.show=false;SFX.creak();await wait(1.2);
@@ -94,10 +106,10 @@ async function houseIn(){A3.ph='house';S.mode='talk';S.mark=null;for(const e of[
   await say('Доктор Бернсон','Держите! Винтовка отца — из спальни. Заряжена. Стреляйте в каждого, кто полезет в окно.',VO.doc);
   await say('Доктор Бернсон','Мне нужно две минуты. Всего две минуты!',VO.doc);
   Object.assign(AD,{walk:[271.4,-36.6],pose:'work'});S.rifle=true;SFX.pick();defStart();}
-function defStart(){Object.assign(DEF,{on:true,t:0,next:1.5,cul:[],adHp:100,lab:0,labT:0});AD.walk=LABP[0];AD.pose='work';DEF.broken=DEF.broken||[false,false,false,false];S.cp=[269,-31];S.cpRoom='doc';S.hp=100;
+function defStart(){chairStop.off=false;Object.assign(DEF,{on:true,t:0,next:1.5,cul:[],adHp:100,lab:0,labT:0});AD.walk=LABP[0];AD.pose='work';DEF.broken=DEF.broken||[false,false,false,false];S.cp=[270,-31];S.cpRoom='doc';S.hp=100;
   setObj('Отстреливайтесь от культистов в окнах, пока доктор заканчивает сыворотку.');S.mode='play';
   toast((touchUI()?'«Удар»':'<span class="kb">ЛКМ</span>')+' — выстрел. Цельтесь в тех, кто лезет в окна, — и не дайте им добраться до доктора.',6);}
-function defTick(dt){if(!DEF.on)return;DEF.t+=dt;RIF.cd-=dt;
+function defTick(dt){if(!DEF.on||S.mode!=='play')return;DEF.t+=dt;RIF.cd-=dt;
   DEF.labT-=dt;if(!walking(AD)&&DEF.labT<=0){DEF.labT=3+Math.random()*3;DEF.lab=(DEF.lab+1+floor(Math.random()*(LABP.length-1)))%LABP.length;AD.walk=LABP[DEF.lab];AD.sp=1.5;}
   if(DEF.t>=DEF.dur){defEnd();return;}
   DEF.next-=dt;const alive=DEF.cul.filter(c=>c.st!=='dead').length;
@@ -109,14 +121,14 @@ function defTick(dt){if(!DEF.on)return;DEF.t+=dt;RIF.cd-=dt;
     if(c.st==='sill'){c.t+=dt;const k=min(1,c.t/5);c.x=w.x+w.n[0]*(.3+1.1*k);c.z=w.z+w.n[1]*(.3+1.1*k);c.y=k<.85?.86:(v=>.86*(1-v*v)+.12*sin(PI*v))((k-.85)/.15);if(k>=1){c.st='in';c.y=0;}}
     else if(c.st==='in'){const dp=hypot(P.x-c.x,P.z-c.z),dd=hypot(AD.x-c.x,AD.z-c.z),toDoc=c.goDoc??(c.goDoc=Math.random()<.45);   // some go for the hero, some for the doctor
       const tx=toDoc?AD.x:P.x,tz=toDoc?AD.z:P.z,dx=tx-c.x,dz=tz-c.z,d=hypot(dx,dz)||.01;c.rot=atan2(dx,dz);c.atk-=dt;c.mv=0;
-      if(d>1.2){const s=2.2*dt;if(!moveC(c,dx/d*s,dz/d*s,.3)){c.x+=dx/d*s;c.z+=dz/d*s;}c.mv=1;c.ph+=dt*7;}
+      if(d>1.2){const s=2.2*dt;const ox=c.x,oz=c.z;if(!moveC(c,dx/d*s,dz/d*s,.3))moveC(c,-dz/d*s,dx/d*s,.3);const ds=hypot(c.x-ox,c.z-oz);c.mv=+(ds>0);c.ph+=ds*3.1;}
       else if(c.atk<=0&&S.mode==='play'){c.atk=1.4;c.swing=.3;SFX.swing();if(toDoc){DEF.adHp-=20;SFX.hurt();S.shake=.15;if(DEF.adHp<=0){defFail();return;}if(!sub)say('Доктор Бернсон','Крейн! Помогите!',{pitch:120,vol:.3,dur:1.4});}else damage(15,null);}
       if(c.swing>0)c.swing-=dt;}
     else c.dead+=dt;}
   DEF.cul=DEF.cul.filter(c=>c.dead<4);}
 function fireRifle(){if(RIF.cd>0){return;}RIF.cd=.8;RIF.kick=1;RIF.flash=.08;   // the kick is only visual: the aim comes back by itself
   SFX.shot();setTimeout(()=>SFX.bolt(),420);{const o=CAM.eye,d=vNorm(vSub(CAM.tgt,o)),m=vAdd(o,vSc(d,.9));for(let i=0;i<6;i++)PT.add(4,m[0],m[1]-.1,m[2],d[0]*1.5+rr(-.3,.3),.3+rr(0,.4),d[2]*1.5+rr(-.3,.3),.14,1.1,[.55,.55,.52,.35],-.3);}   // muzzle smoke
-  const o=CAM.eye,d=vNorm(vSub(CAM.tgt,o));let best=null,bt=1e9;
+  const o=CAM.eye,d=vNorm(vSub(CAM.tgt,o));let best=null,bt=rayHit(o,d,40)+.18;
   for(const c of DEF.cul){if(c.st==='dead')continue;for(let h=.35;h<=1.75;h+=.2){const q=[c.x,c.y+h,c.z],v=vSub(q,o),t=vDot(v,d);if(t<.2)continue;const off=vLen(vSub(v,vSc(d,t)));if(off<.33&&t<bt){bt=t;best=c;}}}
   if(best){best.st='dead';best.dead=0;best.fd=atan2(best.x-o[0],best.z-o[2]);SFX.hit();for(let i=0;i<12;i++)PT.add(1,best.x,best.y+1.3,best.z,rr(-1.5,1.5),rr(0,2.5),rr(-1.5,1.5),.05,.9,[.45,.04,.03,.95],1);mumble(.5,90,false,.14,true);}
   else{const t=rayHit(o,d,40),p=vAdd(o,vSc(d,t));for(let i=0;i<5;i++)PT.add(5,p[0],p[1],p[2],rr(-1,1),rr(0,1),rr(-1,1),.04,.4,[1,.8,.4,.9],-.2);
@@ -132,7 +144,7 @@ async function defEnd(){DEF.on=false;S.mode='talk';for(const c of DEF.cul)if(c.s
   await say('Доктор Бернсон','*тихо* Простите, мистер Крейн. Я не могу дать ему умереть.',VO.doc);
   AD.walk=[271.4,-36.6];AD.pose='work';await wait(1.4);for(let i=0;i<5;i++){tone(900+i*120,.12,{type:'triangle',vol:.05});await wait(.7);}
   await say('Доктор Бернсон','…Готово. Да простит меня Бог.',VO.doc);
-  S.rifle=false;A3.chair=false;await fade(1,900);escortStart();}
+  S.rifle=false;await fade(1,900);A3.chair=false;chairStop.off=true;escortStart();}
 // ---------------------------------------------------------------- 4. tied, the walk to the old chapel
 const ESC_PATH=[[-110,-30.6],[-110,-9],[-60,-8.4],[0,-8.4],[24,-8.4]];
 async function escortStart(){A3.ph='escort';S.inside=null;S.tied=true;P.x=-110;P.z=-31.6;P.rot=0;CAM.pitch=0;A3.ei=1;
@@ -198,7 +210,7 @@ function drawAct3(){const t=S.t;
   if(A3.ph==='escort'&&!S.inside){drawChar(CHF.paul,PAUL.x,0,PAUL.z,PAUL.rot,{ph:PAUL.ph,mv:1});drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:1,aR:-.55,aL:-.55,cR:1.2,cL:1.2});
     drawChar(CHF.matt,MATT.x,0,MATT.z,MATT.rot,{ph:MATT.ph,mv:1,aR:-.55,aL:-.55,cR:1.2,cL:1.2});for(const n of ESCN){const m=drawChar(CH.c,n.x,0,n.z,n.rot,{ph:n.ph,mv:1,armed:true,aR:-1.25});torchFx(m,n.ph);}}
   if(S.inside==='doc'){for(const[i,w]of DWIN.entries()){const side=w.n[0]!==0,M=mM(mT(w.x+w.n[0]*.02,.97,w.z+w.n[1]*.02),mRy(side?PI/2:0));draw(DEF.broken&&DEF.broken[i]?M_hole:M_pane,M,0);}
-    if(A3.chair)draw(M_chair,mM(mT(269,0,-28.75),mRy(PI),mRx(-.42),mT(0,0,0)),.03);
+    if(A3.chair)drawDoorChair();
     if(A3.ph==='house'&&AD.show){const wk=AD.pose==='work'&&!AD.mv;drawChar(CHF.doc,AD.x,0,AD.z,AD.rot,{ph:AD.ph,mv:AD.mv,aR:wk?-1.1+sin(t*5)*.25:null,aL:wk?-1.0+sin(t*4+1)*.25:null});}
     for(const c of DEF.cul){const o={noBlob:c.st==='sill',who:c,fall:c.fd!=null?'shot':'collapse',fallDir:c.fd};if(c.st==='sill'){o.crouch=1;o.aR=-1.5;o.aL=-1.6;}else if(c.st==='in'){o.ph=c.ph;o.mv=c.mv;o.aR=c.swing>0?lerp(.3,-2.4,c.swing/.3):-2.2;o.aL=-1.2;}else{o.lie=true;}
       drawChar(CH.c,c.x,c.y,c.z,c.rot,o);}
@@ -218,12 +230,12 @@ function drawFpRifle(e,f,r,up){const k=RIF.kick,b=vAdd(e,vAdd(vAdd(vSc(r,.15),vS
 function act3Hud(c,w,h){if(!DEF.on||S.mode!=='play')return;
   if(RIF.cd>0){c.font='15px Georgia';c.fillStyle='#d9cdb0';c.fillText('перезарядка…',w/2,h/2+46);}}
 async function defFail(){S.mode='talk';scream(1.2);await say('Доктор Бернсон','А-а-а…',{pitch:110,dur:1.4});await fade(1,600);
-  P.x=269;P.z=-31;P.rot=PI;Object.assign(AD,{x:LABP[0][0],z:LABP[0][1],walk:null});camSnap();act3Respawn();await fade(0,600);S.mode='play';}
-function act3Respawn(){if(DEF.on){Object.assign(DEF,{t:0,next:2,cul:[],adHp:100});S.hp=100;setObj('Отстреливайтесь от культистов в окнах, пока доктор заканчивает сыворотку.');toast(DEF.adHp<=0?'Доктора убили… Защищайте и его. Ещё раз.':'Они прорвались… Ещё раз.',4);DEF.adHp=100;}
+  P.x=270;P.z=-31;P.rot=PI;Object.assign(AD,{x:LABP[0][0],z:LABP[0][1],walk:null});camSnap();act3Respawn();await fade(0,600);S.mode='play';}
+function act3Respawn(){if(DEF.on){const doctorLost=DEF.adHp<=0;Object.assign(DEF,{t:0,next:2,cul:[],adHp:100});S.hp=100;setObj('Отстреливайтесь от культистов в окнах, пока доктор заканчивает сыворотку.');toast(doctorLost?'Доктора убили… Защищайте и его. Ещё раз.':'Они прорвались… Ещё раз.',4);DEF.adHp=100;}
   if(A3.ph==='chase'){Object.assign(AD,{x:P.x-1.2,z:P.z-1,ci:0});A3.chaseT=S.t+1;for(const[i,e]of ENC.entries()){e.active=false;e.x=e.hx=P.x+18+i;e.z=e.hz=-6+i;e.state='patrol';}}}
 function act3Skip(st){S.up=S.paulScene=S.paul=S.robe=true;S.h1=S.h2=S.h3=S.knock=S.rock=S.winBroken=S.church=S.toCave=S.inCave=S.caveTalk=true;tearRobe();S.cp=[-87,-9.4];
   if(st==='return'){S.inside=null;P.x=50.4;P.z=-42;P.rot=PI;walkStart();}
   else if(st==='chase'){S.inside=null;P.x=34;P.z=-8.4;P.rot=-PI/2;Object.assign(AD,{show:true,x:33,z:-9.4});ENC.forEach((e,i)=>{e.x=26.6-i;e.z=-5;});startChase();}
-  else if(st==='defense'){S.inside='doc';P.x=269;P.z=-31;P.rot=PI;A3.ph='house';A3.chair=true;Object.assign(AD,{show:true,x:271.4,z:-36.6,rot:PI,pose:'work'});DEF.broken=[true,false,false,false];S.rifle=true;defStart();}
+  else if(st==='defense'){S.inside='doc';P.x=270;P.z=-31;P.rot=PI;A3.ph='house';A3.chair=true;Object.assign(AD,{show:true,x:271.4,z:-36.6,rot:PI,pose:'work'});DEF.broken=[true,false,false,false];S.rifle=true;defStart();}
   else if(st==='escort'){S.mode='talk';escortStart();}
   else{S.mode='talk';chapelScene();}}
