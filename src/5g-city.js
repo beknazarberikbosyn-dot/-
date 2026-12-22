@@ -296,7 +296,7 @@ async function finale(){A4.ph='finale';const hv=VO.hero,dv=VO.doc,wv={pitch:56,v
   $('rec').style.display='block';await say(HERO,'*на груди снова загорается красный огонёк камеры* Снимаю.',hv);
   await wait(1.2);return actCard();}
 function actCard(){S.hud=false;for(const id of ['hud','gear','rec','prompt'])$(id).style.display='none';const c=$('chap');c.innerHTML='<div><small>Конец четвёртого акта</small><b>АКТ V</b><i>Последний прилив</i><em style="display:block;margin-top:18px;font-size:19px;opacity:.8;font-style:italic">Море не приходит. Море возвращается за своим.</em></div>';c.style.opacity=1;A4.card=9;}
-function cardTick(dt){if(A4.card>0){A4.card-=dt;if(A4.card<=0){A4.card=-1;$('chap').style.opacity=0;$('rec').style.display='none';S.act4end=1;credits();}}}
+function cardTick(dt){if(A4.card>0){A4.card-=dt;if(A4.card<=0){A4.card=-1;$('chap').style.opacity=0;$('rec').style.display='none';S.act4end=1;act5Start();}}}
 // ---------------------------------------------------------------- the town's sound: hum, wet creaks, far cries, crashes, the bell, the sea (grows with CITY.int)
 function citySnd(dt){const k=CITY.int,I=S.inside?.35:1,sn=CITY.snd;if(S.mode==='credits'||k<=0)return;
   sn.hum=(sn.hum||0)-dt;if(sn.hum<=0){sn.hum=3.6;tone(41,4.6,{type:'sine',vol:(.02+.06*k)*I,att:1.6});tone(43.7,4.6,{type:'sine',vol:(.015+.05*k)*I,att:1.8});if(k>.35)tone(82,4,{type:'triangle',vol:.02*k*I,att:2,lp:200});}

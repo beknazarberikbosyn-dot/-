@@ -345,8 +345,8 @@ function drawFinale(){if(FIN.attacker){const a=FIN.attacker;if(FIN.atkSwing)FIN.
   if(FIN.hands){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f);for(const s of[-1,1]){const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.32),vSc(up,-.42)),vSc(f,.05)));
     const tip=vAdd(sp,vAdd(vAdd(vSc(f,.38),vSc(up,.3+sin(S.t*14+s)*.05)),vSc(r,-s*.06)));fpArm(sp,tip,s,up,f,false,.05+abs(sin(S.t*9+s))*.3);}}}
 function credits(){S.mode='credits';$('hud').style.display='none';$('gear').style.display='none';$('sub').style.display='none';$('lids').style.display='none';cv.style.filter='';const c=$('credits');c.style.display='flex';const n=EGGS.filter(e=>S.eggs[e.id]).length,mins=Math.round((S.t-S.t0)/60);
-  $('roll').innerHTML='<h1>ЗОВ ИЗ ТУМАНА</h1><div class="hand" style="font-size:30px;color:#c4b693">'+(S.act4end?'Вода дошла до нижнего кнехта. Она была тёплой.<br>Город, который не успели спасти, уходил к морю рядами.<br>А на дне что-то повернулось — и поднималось.':'Игла вошла в шею отца Мэттью.<br>Крик Эдмунда Бернсона ещё долго метался под сводами старой часовни.<br>А где-то далеко в море Спящий открыл глаза — и ждал.')+'</div><h4>'+(S.act4end?'Конец четвёртого акта':'Конец первой главы')+'</h4><div class="hand" style="font-size:28px">Продолжение следует…</div>'+
-   '<h4>По мотивам</h4>Г. Ф. Лавкрафт — «Зов Ктулху» (1928)<h4>В ролях</h4>Эдвард Крейн, ведущий канала «За гранью»<br>Доктор Эдмунд Бернсон<br>Отец Пол, жрец культа<br>Отец Мэттью, настоятель новой церкви<br>Уолтер, голос в трубке<br>Хозяин мотеля<br>Хозяин паба «Дьяволов риф»<br>Жители Грейхейвена<br>Братья в робах<br>и Тот, кто спит в Р\'льехе'+
+  $('roll').innerHTML='<h1>ЗОВ ИЗ ТУМАНА</h1><div class="hand" style="font-size:30px;color:#c4b693">'+(S.act5end?A5_CREDITS[A5.cut?'cut':'leave']:S.act4end?'Вода дошла до нижнего кнехта. Она была тёплой.<br>Город, который не успели спасти, уходил к морю рядами.<br>А на дне что-то повернулось — и поднималось.':'Игла вошла в шею отца Мэттью.<br>Крик Эдмунда Бернсона ещё долго метался под сводами старой часовни.<br>А где-то далеко в море Спящий открыл глаза — и ждал.')+'</div><h4>'+(S.act5end?'Конец первой главы':S.act4end?'Конец четвёртого акта':'Конец первой главы')+'</h4>'+(S.act5end?'':'<div class="hand" style="font-size:28px">Продолжение следует…</div>')+
+   '<h4>По мотивам</h4>Г. Ф. Лавкрафт — «Зов Ктулху» (1928)<h4>В ролях</h4>Эдвард Крейн, ведущий канала «За гранью»<br>Доктор Эдмунд Бернсон<br>Отец Пол, жрец культа<br>Отец Мэттью, настоятель новой церкви<br>'+(S.act5end?'Уолтер<br>Бабушка Мэй<br>Девочка':'Уолтер, голос в трубке')+'<br>Хозяин мотеля<br>Хозяин паба «Дьяволов риф»<br>Жители Грейхейвена<br>Братья в робах<br>и Тот, кто спит в Р\'льехе'+
    '<h4>Ваше расследование</h4>Пережито видений: '+(S.hallN||0)+'<br>Находок-отсылок: '+n+' / '+EGGS.length+'<br>Смертей и потерь сознания: '+S.deaths+'<br>Время в Грейхейвене: ~'+mins+' мин'+
    '<h4>Прототип</h4>Модели — Blender, графика — WebGL, звук синтезирован в браузере<br><br><br><span class="hand" style="font-size:34px">«Не мертво то, что в вечности пребудет…»</span><br><br><br>Спасибо за игру';
   const r=$('roll');let y=innerHeight;const hgt=r.offsetHeight;const step=()=>{y-=innerHeight/900*1.6;r.style.top=y+'px';if(y>-hgt+innerHeight*.55)requestAnimationFrame(step);else $('again').style.display='block';};step();setTimeout(()=>$('again').style.display='block',12000);}
@@ -354,7 +354,8 @@ $('again').onclick=()=>{try{location.reload();}catch(e){}};
 
 // --- frame
 function drawAll(){talkFrame();poseFrame();
-  draw(M_ground,null,0,1,1);draw(M_world,null,.035);draw(M_far,null,0);R.items[R.items.length-1].nodepth=1;draw(M_veg,null,0,1,3);draw(M_sea,mT(0,-.55+(A4.on?CITY.sea*1.3:0),0),0,1,2);
+  if(!A5.on||!a5Away()){draw(M_ground,null,0,1,1);draw(M_world,null,.035);draw(M_far,null,0);R.items[R.items.length-1].nodepth=1;draw(M_veg,null,0,1,3);draw(M_sea,mT(0,A5.on?A5.wl-.05:-.55+(A4.on?CITY.sea*1.3:0),0),0,1,2);
+  for(const k in GONE)if(!GONE[k].off)draw(GONE[k].m,null,.035);}
   for(const l of LAMPS)light(l[0],l[1],l[2],l[3]*(1+sin(S.t*8+l[0])*.03),l[4]);
   for(const e of EN){if(e.kind==='f')continue;if(!e.active&&e.show===false)continue;if(!e.active&&e.grp>3)continue;if(FIN.on)continue;const c=e.kind==='c';
     let aR=c?-1.25:e.state==='chase'?-.7:null;if(e.wind>0)aR=-2.7;if(e.atk>0){e.atk-=.016;aR=lerp(.4,-2.6,e.atk/.3);}
@@ -365,16 +366,18 @@ function drawAll(){talkFrame();poseFrame();
   if(P.vis&&!CAM.fp&&!S.fpPlay){let aR=null,aL=null;if(P.atk>0){const t=1-P.atk/.28;if(P.shove){aR=aL=lerp(-.6,-1.6,sin(t*PI));}else aR=lerp(-2.5,.5,t);}else if(P.block){aR=-1.9;aL=-1.7;}
     drawChar(CH.hero,P.x,0,P.z,P.rot,{armed:!!S.weapon,ph:P.ph,mv:P.mv,aR,aL,crouch:S.crouch,lie:P.lie});}
   draw(M_car,mM(mT(CAR.x,0,CAR.z),mRy(CAR.rot)),.04);if(!CAR.parked){const fx=CAR.x+sin(CAR.rot)*7,fz=CAR.z+cos(CAR.rot)*7;light(fx,1.5,fz,15,[1,.9,.6]);light(CAR.x,3,CAR.z,7,[.5,.5,.45]);}
-  for(const e of EGGS){if(S.eggs[e.id]||!(e.id==='book'?S.inRoom:S.explore)||FIN.on||S.mode==='finale')continue;draw(M_egg,mM(mT(e.x,e.y+.55+sin(S.t*2.4+e.x)*.07,e.z),mRy(S.t*1.8)),0);}
+  for(const e of EGGS){if(S.eggs[e.id]||!(e.id==='book'?S.inRoom:S.explore)||FIN.on||A5.on||S.mode==='finale')continue;draw(M_egg,mM(mT(e.x,e.y+.55+sin(S.t*2.4+e.x)*.07,e.z),mRy(S.t*1.8)),0);}
   drawStory();doorDraw();drawFinale();}
 // the hero's own arms in first person: swing on attack, raised on block, the weapon in the right hand
-function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f),sw=P.mv?sin(P.ph)*.03:0;if(S.tied)return;if(S.rifle){drawFpRifle(e,f,r,up);return;}
+function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f),sw=P.mv?sin(P.ph)*.03:0;if(S.tied)return;if(A5.on&&LAB.turn&&LAB.turn.t>.3){labHands(e,f,r,up);return;}if(S.rifle){drawFpRifle(e,f,r,up);return;}
   for(const s of[1,-1]){if(S.fpPose&&s>0){let pl=S.fpPose==='palm',sp=vAdd(e,vAdd(vAdd(vSc(r,.3),vSc(up,-.48)),vSc(f,-.05))),tip=vAdd(sp,vAdd(vAdd(vSc(f,pl?.52:.62),vSc(up,pl?.38:.5)),vSc(r,-.14)));
       if(!pl)tip=vAdd(tip,vSc(r,-.2));let cu;[tip,cu]=fpSmooth(s,sp,tip,r,up,f,pl?.05:.95);S.fpHand=vAdd(tip,vSc(f,.06));fpArm(sp,tip,s,pl?r:up,f,false,cu,vNorm(vAdd(f,vSc(up,pl?-.1:-.25))));continue;}
+    if(s<0&&A5.on&&A5.lant){const sp=vAdd(e,vAdd(vAdd(vSc(r,-.34),vSc(up,-.44)),vSc(f,.12)));const[tip,cu]=fpSmooth(s,sp,vAdd(e,vAdd(vAdd(vSc(r,-.33),vSc(up,-.1+sw*.6)),vSc(f,.6))),r,up,f,1.45);fpArm(sp,tip,s,up,f,false,cu,vNorm(vAdd(f,vSc(up,-.35))));a5Lantern(vAdd(tip,vAdd(vSc(f,.07),[0,-.03,0])),1.05,sin(P.ph)*.06*P.mv);continue;}
     let a=0;if(s>0&&P.atk>0){const t=1-P.atk/.28;a=P.shove?sin(t*PI)*.5:sin(t*PI)*1.1;}if(P.block)a=.55;if(P.shove&&P.atk>0)a=sin((1-P.atk/.28)*PI)*.5;
     const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.3),vSc(up,-.48+sw)),vSc(f,-.05)));const[tip,cu]=fpSmooth(s,sp,vAdd(sp,vAdd(vAdd(vSc(f,.48+a*.25),vSc(up,.1+a*.42)),vSc(r,-s*(.06+a*.12)))),r,up,f,s>0&&S.weapon?1.5:P.block||P.atk>0?1.3:.45);
     fpArm(sp,tip,s,up,f,s>0&&!!S.weapon,cu);}}
 function atmosphere(){const q=R.scale,M=R.mist;M.steps=q>=1?10:q>=.8?7:0;M.on=M.steps>0;
+  if(A5.on&&!R.uw&&!S.vision&&!S.halluc){a5Atmo(M);return;}
   if(S.vision||S.halluc){visionAtmo(M);return;}
   if(S.inside==='rlyeh'){rlAtmo(M);return;}
   if(R.uw){R.fog=[.012,.05,.056];R.fogD=1/30;R.fogMin=0;R.amb=[.12,.2,.22];R.sunC=[.05,.1,.12];M.on=false;return;}

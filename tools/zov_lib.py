@@ -2620,6 +2620,10 @@ TOWNSFOLK = {
  'vill_sexton': folk('#b4a894', {'hair_style': 'long', 'hair': '#b8b4ac', 'recede': .8, 'beard': 'full', 'blen': .1, 'mus': 'walrus', 'beard_c': '#c4c0b8', 'brow_c': '#aaa69e', 'eshape': 'hooded', 'iris': '#a8b0a8',
    'eyes': 'sunken', 'socket': 1.4, 'hw': .9, 'fl': 1.1, 'jw': .86, 'hollow': 1.3, 'cheek': 1.2, 'nl': 1.22, 'np': .028, 'hump': .005, 'age': 1., 'bt': .0068, 'bang': .3},
    {'cloth': '#4c3c2e', 'k': .9, 'kz': .93, 'shw': .88, 'hunch': 1.3, 'trousers': '#2e261e', 'wear': [('coat', '#4c3c2e', .3, 0.), ('rope', '#a08c5c'), ('collar', '#382c22', .03), ('patch', '#6a5a40', .1, 1.2)]}),
+ 'vill_walter': folk('#cfa68a', {'hat': 'flatcap', 'hat_col': '#5a4a34', 'band': '#3e3224', 'hair_style': 'side', 'part': -.6, 'hair': '#5e4632', 'beard': 'full', 'blen': .014, 'beard_c': '#6a4e36', 'brow_c': '#4e3a28',
+   'glasses': 'round', 'frame_c': '#b8964a', 'eshape': 'round', 'iris': '#5a7a4a', 'hw': 1.04, 'fl': 1.0, 'jw': 1.04, 'fat': .3, 'cheek': .4, 'nl': 1.02, 'np': .022, 'nw': .015, 'age': .5, 'bt': .0056, 'barc': .4,
+   'blush': .22, 'smile': .002, 'ear': 1.05},
+   {'cloth': '#5c4a34', 'k': 1.05, 'kz': 1.02, 'shw': 1.06, 'fat': .25, 'trousers': '#34383e', 'wear': [('shirt', '#cdbf9c', '#3f5a4a'), ('coat', '#6a5236', .52, .05), ('scarf', '#a8762a'), ('buttons', '#2a2016', .06, [1.12, 1.0, .88]), ('pockets', '#544028', .74)]}),
  # ---- women
  'wom_merch': folk('#d4a68a', {'hair_style': 'bun', 'hair': '#9a3c1c', 'eshape': 'wide', 'iris': '#7a5a1c', 'hw': 1.08, 'fl': .93, 'jw': 1.1, 'fat': .75, 'cheek': .2, 'nl': .86, 'np': .017, 'nw': .015, 'blush': .35,
    'age': .45, 'bt': .0036, 'barc': .45, 'lip_c': '#a84a44', 'lu': .005, 'll': .0068, 'smile': .003, 'earring': 1},
@@ -3113,3 +3117,352 @@ def _(a):
     a.add(box(.42, .03, .12, (0, 2.15, .48)), a.m('plate', '#d8d2c0'))
     a.add(box(1.74, 4.1, .06, (0, 0, .23)), dk)
 PROPS.append('car')
+
+# ================================================================ ACT V — «Последний прилив»: the drowned town, Bernson's basement, the belfry, the sea bed
+def riv_ring(a, r, z, n, m, s=.02, T=None):
+    for k in range(n):
+        t = k/n*2*pi; a.add(sph(s, at=(cos(t)*r, sin(t)*r, z), seg=5, rings=3), m, T)
+def gauge(a, T, r, face, rim, ink):
+    a.add(cyl(r, r, .05, 14, T=T @ Rx(pi/2)), rim); a.add(cyl(r*.84, r*.84, .06, 14, T=T @ Rx(pi/2)), face)
+    for k in range(7): a.add(box(.008, .012, r*.2, (0, 0, 0), T=T @ Tr(0, -.062, 0) @ Ry(-2.1+k*.7) @ Tr(0, 0, r*.66)), ink)
+    a.add(box(.012, .012, r*.7, (0, 0, 0), T=T @ Tr(0, -.066, 0) @ Ry(.9) @ Tr(0, 0, r*.3)), a.m('needle', '#b8281c', .3))
+def flange_pipe(a, pts, r, m, fm, seg=8):
+    a.add(tube(pts, r, seg), m)
+    for i in (0, len(pts)-1):
+        p = V(pts[i]); q = V(pts[1 if i == 0 else i-1]); d = (q-p).normalized()
+        a.add(tube([p+d*.02, p+d*.08], r*1.55, seg), fm)
+def shard_ring(bm_a, r, z, h, n, seed, mat, a):
+    """the jagged rim of a broken glass cylinder, double sided"""
+    rr = random.Random(seed); lo = []; hi = []
+    for k in range(n+1):
+        t = (k % n)/n*2*pi; random.seed(seed*77+(k % n)); hh = h*(.25+.75*random.random())
+        lo.append(V((cos(t)*r, sin(t)*r, z))); hi.append(V((cos(t)*r, sin(t)*r, z+hh)))
+    a.add(dbl(quadstrip(lo, hi)), mat)
+@asset('a5_valve', ground=False)
+def _(a):
+    """hand wheel, the axle along Y, centre at the origin"""
+    rd = a.m('red', '#a8362a'); rd2 = a.m('red2', '#7e2820'); st = a.m('steel', '#6c7274'); 
+    a.add(tube([V((cos(t)*.24, 0, sin(t)*.24)) for t in [k/20*2*pi for k in range(21)]], .026, 7, False, False), lambda f: rd2 if f.index % 9 == 0 else rd)
+    for k in range(5):
+        t = k/5*2*pi; a.add(tube([(cos(t)*.04, .01, sin(t)*.04), (cos(t+.18)*.13, -.012, sin(t+.18)*.13), (cos(t)*.235, 0, sin(t)*.235)], [.02, .015, .016], 5), rd2)
+    a.add(cyl(.055, .045, .07, 8, T=Rx(pi/2) @ Tr(0, 0, -.03)), st); a.add(cyl(.022, .022, .26, 6, T=Rx(-pi/2)), st); a.add(cyl(.028, .028, .03, 6, T=Tr(0, -.03, 0) @ Rx(pi/2)), a.m('nut', '#3a3e40'))
+@asset('a5_autoclave')
+def _(a):
+    st = a.m('steel', '#7b8486'); st2 = a.m('steel2', '#5f686a'); rust = a.m('rust', '#7a4a30'); br = a.m('brass', BRASS, .05); dk = a.m('dark', '#23282a'); face = a.m('face', '#e8dfc4', .15); ink = a.m('ink', '#1c1a18')
+    a.add(lathe([(.62, .38), (.86, .5), (.92, .7), (.92, 2.0), (.86, 2.22), (.6, 2.44), (.22, 2.54), (.1, 2.56)], 24), lambda f: rust if f.calc_center_median().z < .52 else st)
+    for z in (.72, 1.36, 1.98): a.add(lathe([(.93, z-.05), (.965, z-.04), (.965, z+.04), (.93, z+.05)], 24, cap0=False, cap1=False), st2); riv_ring(a, .965, z, 22, dk, .02)
+    for k in range(4):
+        t = k/4*2*pi+.4; a.add(tube([(cos(t)*.6, sin(t)*.6, .55), (cos(t)*.72, sin(t)*.72, .02)], [.07, .05], 6), dk); a.add(cyl(.11, .11, .03, 8, at=(cos(t)*.72, sin(t)*.72, 0)), dk)
+    # round hatch on the front with wing nuts, a little window
+    T = Tr(0, -.9, 1.28)
+    a.add(cyl(.42, .42, .1, 20, T=T @ Rx(pi/2)), st2); a.add(cyl(.35, .37, .15, 20, T=T @ Rx(pi/2)), st); a.add(cyl(.14, .14, .17, 14, T=T @ Rx(pi/2)), br); a.add(cyl(.11, .11, .18, 14, T=T @ Rx(pi/2)), a.m('window', '#4fae7c', .7))
+    for k in range(8):
+        t = k/8*2*pi; a.add(box(.05, .1, .1, (cos(t)*.385, -.14, sin(t)*.385), T=T), br)
+    a.add(tube([(-.46, -.86, 1.1), (-.46, -.92, 1.28), (-.46, -.86, 1.46)], .035, 5), dk)
+    # gauges, safety valve, pipes
+    gauge(a, Tr(-.34, -.82, 1.86), .12, face, br, ink); gauge(a, Tr(.34, -.82, 1.86), .12, face, br, ink)
+    flange_pipe(a, [(0, 0, 2.5), (0, 0, 2.86), (.12, .1, 2.98), (.9, .1, 3.0)], .08, st2, dk); flange_pipe(a, [(.9, .15, .9), (1.2, .15, .9), (1.32, .15, .78), (1.32, .15, .1)], .07, rust, dk); flange_pipe(a, [(-.9, .1, 1.7), (-1.18, .1, 1.7), (-1.3, .1, 1.82), (-1.3, .1, 3.0)], .055, br, dk)
+    a.add(cyl(.05, .05, .3, 6, at=(.35, .2, 2.44)), br); a.add(cyl(.09, .06, .1, 8, at=(.35, .2, 2.74)), br); a.add(tube([(.35, .2, 2.7), (.62, .2, 2.74)], [.02, .03], 5), br)
+def vat(a, broken):
+    br = a.m('brass', '#8a6e36', .04); dk = a.m('dark', '#24292a'); st = a.m('steel', '#667072'); gl = a.m('glass', '#9fc4bc', .22); sl = a.m('slime', '#3f9a6c', .5); rr = random.Random(61 if broken else 62)
+    a.add(lathe([(.62, 0), (.66, .06), (.6, .16), (.54, .22), (.54, .34), (.58, .4)], 18), lambda f: dk if f.calc_center_median().z < .2 else br); riv_ring(a, .585, .36, 14, dk, .018)
+    if broken:
+        shard_ring(None, .5, .4, .85, 17, 5, gl, a); a.add(cyl(.47, .47, .1, 16, at=(0, 0, .38)), sl)
+        for i in range(9):
+            t = rr.uniform(0, 6.28); d = rr.uniform(.6, 1.15); s = rr.uniform(.08, .2); b = bmesh.new(); vs = [b.verts.new((rr.uniform(-s, s), rr.uniform(-s, s), .02+rr.uniform(0, .03))) for _ in range(3)]; b.faces.new(vs); a.add(dbl(b), gl, Tr(cos(t)*d, sin(t)*d, 0))
+        for i in range(4):
+            t = -1.2+i*.5; a.add(tube([(cos(t)*.5, sin(t)*.5, .42), (cos(t)*.6, sin(t)*.6, .3), (cos(t)*.62, sin(t)*.62, .05+i*.05)], [.05, .035, .02], 5), sl)
+    else:
+        a.add(cyl(.5, .5, 1.75, 18, at=(0, 0, .4)), a.m('liquid', '#2f8a5e', .55))
+        for k in range(6): t = k/6*2*pi; a.add(tube([(cos(t)*.53, sin(t)*.53, .38), (cos(t)*.53, sin(t)*.53, 2.2)], .02, 5), br)
+        for z in (.98, 1.6): a.add(lathe([(.51, z-.03), (.545, z-.02), (.545, z+.02), (.51, z+.03)], 18, cap0=False, cap1=False), br)
+        a.add(lathe([(.58, 2.14), (.6, 2.22), (.52, 2.34), (.2, 2.46), (.08, 2.5)], 18), br); flange_pipe(a, [(0, 0, 2.46), (0, 0, 2.9)], .06, st, dk)
+        a.add(blob5(.13, (.05, -.1, 1.3), 3), a.m('thing', '#1e4a38', .1)); a.add(tube([(.05, -.1, 1.2), (-.05, 0, 1.0), (.1, .05, .8)], [.05, .035, .01], 5), a.m('thing', '#1e4a38', .1))
+def blob5(r, at, seed):
+    bm = ico(r, 2, (0, 0, 0)); displace(bm, r*.35, 6, seed); xform(bm, Tr(*at)); return bm
+@asset('a5_vat')
+def _(a): vat(a, False)
+@asset('a5_vat_broken')
+def _(a): vat(a, True)
+@asset('a5_pump')
+def _(a):
+    """steam pump: base, cylinder, crank bed; the flywheel is a separate model (a5_flywheel) at (.0,-.0,.85) turning about X"""
+    ir = a.m('iron', '#343c3e'); gr = a.m('green', '#3e5a48'); gr2 = a.m('green2', '#30483a'); br = a.m('brass', BRASS, .04); dk = a.m('dark', '#1c2022'); rust = a.m('rust', '#74472e')
+    a.add(box(1.0, 2.3, .16, (0, 0, .08)), ir); a.add(box(.8, 2.1, .12, (0, 0, .22)), dk)
+    a.add(cyl(.3, .3, .95, 18, T=Tr(0, .95, .72) @ Rx(pi/2)), gr)
+    for y in (.95, .02): a.add(cyl(.36, .36, .08, 18, T=Tr(0, y+.04, .72) @ Rx(pi/2)), ir)
+    for k in range(8): t = k/8*2*pi; a.add(tube([(cos(t)*.33, 1.02, .72+sin(t)*.33), (cos(t)*.33, -.06, .72+sin(t)*.33)], .018, 5), br)
+    for x in (-.32, .32): a.add(poly_extrude([(-.24, 0), (.24, 0), (.1, .62), (-.1, .62)], .12, T=Tr(x, -.7, .26) @ Rz(pi/2)), gr); a.add(cyl(.1, .1, .16, 10, T=Tr(x-.08, -.7, .85) @ Ry(pi/2)), br)
+    a.add(tube([(0, 0, .72), (0, -.45, .78)], .04, 6), br); a.add(box(.12, .1, .2, (0, -.46, .8)), ir)
+    flange_pipe(a, [(0, .55, 1.0), (0, .55, 1.4), (.1, .62, 1.52), (.8, .62, 1.54)], .08, rust, ir); flange_pipe(a, [(-.28, .8, .6), (-.7, .8, .6), (-.78, .8, .5), (-.78, .8, .05)], .09, rust, ir)
+    a.add(lathe([(.12, 0), (.16, .1), (.16, .32), (.05, .42), (.03, .5)], 12, T=Tr(0, .2, 1.0)), br)
+@asset('a5_flywheel', ground=False)
+def _(a):
+    ir = a.m('iron', '#2c3234'); rd = a.m('red', '#8c3226'); st = a.m('steel', '#7d8688')
+    ring = [V((0, cos(t)*.62, sin(t)*.62)) for t in [k/28*2*pi for k in range(29)]]
+    a.add(tube(ring, .055, 6, False, False), ir)
+    for k in range(6): t = k/6*2*pi; a.add(tube([(0, cos(t)*.08, sin(t)*.08), (0, cos(t)*.6, sin(t)*.6)], [.045, .03], 6), rd)
+    a.add(cyl(.11, .11, .2, 12, T=Ry(pi/2) @ Tr(0, 0, -.1)), rd); a.add(cyl(.045, .045, .9, 8, T=Ry(pi/2) @ Tr(0, 0, -.45)), st); a.add(box(.1, .1, .1, (.1, .25, 0)), st)
+def flask(a, x, y, z, h, col, em=.35, kind=0):
+    g = a.m('gl', '#a4c0bc', .15); l = a.m('liq'+col, col, em); ck = a.m('cork', '#8a6a44')
+    pr = [(.0, 0), (.07, .0), (.085, .03), (.05, .1), (.022, .15), (.022, .2), (.028, .205)] if kind == 0 else [(0, 0), (.045, 0), (.045, .13), (.02, .17), (.02, .2), (.026, .205)]
+    k = h/.205; a.add(lathe([(r*k, q*k) for r, q in pr], 9, T=Tr(x, y, z), cap0=False), lambda f: l if f.calc_center_median().z-z < h*.42 else g)
+    a.add(cyl(.018*k, .018*k, .03*k, 6, at=(x, y, z+h)), ck)
+@asset('a5_labdesk')
+def _(a):
+    w = a.m('wood', '#5a4632'); w2 = a.m('wood2', '#46362a'); tile = a.m('tile', '#a8b0aa'); tile2 = a.m('tile2', '#8c968f'); br = a.m('brass', BRASS, .05); dk = a.m('dark', '#1c1e1e'); pap = a.m('paper', '#d8ceb0'); rr = random.Random(71)
+    for i in range(8):
+        for j in range(3): a.add(box(.29, .29, .04, (-1.05+i*.3, -.3+j*.3, .92)), tile if rr.random() < .6 else tile2)
+    a.add(box(2.46, .96, .06, (0, 0, .87)), w2)
+    for x in (-1.12, 1.12):
+        for y in (-.38, .38): a.add(box(.1, .1, .84, (x, y, .42)), w)
+    a.add(box(.8, .8, .62, (.68, .02, .55)), w)
+    for z in (.4, .6, .78): a.add(box(.7, .04, .15, (.68, -.4, z)), w2); a.add(sph(.025, at=(.68, -.44, z), seg=6, rings=4), br)
+    # microscope
+    T = Tr(-.75, .02, .94); a.add(box(.2, .24, .035, (0, 0, .02), T=T), dk); a.add(tube([(0, .1, .03), (0, .13, .2), (0, .06, .32)], [.03, .026, .03], 7, T=T), br); a.add(cyl(.032, .036, .26, 10, T=T @ Tr(0, .06, .22) @ Rx(.45)), dk); a.add(cyl(.02, .02, .3, 8, T=T @ Tr(0, .07, .19) @ Rx(.45)), br); a.add(box(.13, .13, .02, (0, -.0, .16), T=T), dk)
+    for i, c in enumerate(('#3f9a6c', '#8a3a2a', '#3f9a6c', '#b08a3a')): flask(a, -.3+i*.17, .22-(i % 2)*.12, .94, .2+.05*(i % 3), c, .4 if i % 2 == 0 else .1, i % 2)
+    a.add(box(.5, .06, .03, (.3, -.18, 1.12)), w2)
+    for i in range(5): a.add(cyl(.018, .014, .16, 7, at=(.1+i*.1, -.18, 1.0)), a.m('tube', '#8fc4ae', .3))
+    for x in (.07, .53): a.add(box(.03, .08, .2, (x, -.18, 1.03)), w2)
+    for i in range(5): a.add(box(.21, .29, .006, (.75+rr.uniform(-.25, .25), rr.uniform(-.25, .2), .945+i*.006), T=None), pap)
+@asset('a5_labshelf')
+def _(a):
+    w = a.m('wood', '#4e3c2c'); w2 = a.m('wood2', '#3a2c20'); rr = random.Random(72); cols = ('#3f9a6c', '#8a3a2a', '#c0a050', '#5a7a8a', '#2f6a4e')
+    for x in (-.95, .95): a.add(box(.08, .42, 2.3, (x, 0, 1.15)), w)
+    a.add(box(1.94, .04, 2.2, (0, .19, 1.15)), w2)
+    for k, z in enumerate((.12, .66, 1.2, 1.74, 2.26)):
+        a.add(box(1.86, .4, .05, (0, 0, z), T=Tr(0, 0, z) @ Ry(.09 if k == 2 else 0) @ Tr(0, 0, -z)), w)
+        if k > 3 or k == 2: continue
+        x = -.82
+        while x < .8:
+            if rr.random() < .74: flask(a, x, rr.uniform(-.08, .06), z+.025, rr.uniform(.2, .38), cols[rr.randint(0, 4)], .15 if rr.random() < .6 else .5, rr.randint(0, 1))
+            x += rr.uniform(.16, .3)
+@asset('a5_bell', ground=False)
+def _(a):
+    """the bell: the yoke axle at the origin (along X), the mouth 1.7 below"""
+    bz = a.m('bronze', '#7a6434', .03); bz2 = a.m('bronze2', '#5c4c2a'); vg = a.m('verdigris', '#4c7a66'); w = a.m('wood', '#4a3626'); ir = a.m('iron', IRON); rr = random.Random(81)
+    prof = [(.16, -.3), (.34, -.34), (.42, -.45), (.45, -.8), (.52, -1.15), (.64, -1.42), (.78, -1.6), (.8, -1.66)]
+    a.add(lathe(list(reversed(prof)), 28, cap0=False), lambda f: vg if f.calc_center_median().z > -.42 or f.calc_center_median().z < -1.6 else bz)
+    a.add(lathe([(.72, -1.66), (.58, -1.42), (.46, -1.1), (.38, -.5), (.02, -.42)], 28, cap0=False), bz2)
+    a.add(lathe([(.8, -1.66), (.72, -1.66)], 28, cap0=False, cap1=False), bz)
+    for z, r in ((-.56, .435), (-.62, .44), (-1.32, .6), (-1.38, .63)): a.add(lathe([(r, z-.015), (r+.022, z), (r, z+.015)], 28, cap0=False, cap1=False), bz2)
+    for k in range(14): t = k/14*2*pi; a.add(box(.05, .02, .16, (0, -.485, -.92), T=Rz(t)), bz2)
+    a.add(tube([(0, 0, -.42), (0, .02, -1.0), (0, 0, -1.5)], [.03, .035, .045], 7), ir); a.add(blob5(.11, (0, 0, -1.58), 4), ir)
+    a.add(box(1.7, .24, .26, (0, 0, -.12)), w)
+    for x in (-.3, 0, .3): a.add(tube([(x, -.14, -.36), (x, -.15, .03), (x, .15, .03), (x, .14, -.36)], .025, 5), ir)
+    for x in (-.95, .95): a.add(cyl(.05, .05, .24, 8, T=Tr(x-.12, 0, 0) @ Ry(pi/2)), ir)
+    ring = [V((1.0, cos(t)*.75, sin(t)*.75)) for t in [k/20*2*pi for k in range(21)]]; a.add(tube(ring, .04, 5, False, False), w)
+    for k in range(4): t = k/4*2*pi+.4; a.add(tube([(1.0, 0, 0), (1.0, cos(t)*.74, sin(t)*.74)], .03, 5), w)
+@asset('a5_lantern', ground=False)
+def _(a):
+    """storm lantern hanging from the origin"""
+    ir = a.m('iron', '#2e3434'); br = a.m('brass', '#a88438', .08); gl = a.m('flame', '#ffd68a', 1.0); g2 = a.m('glass', '#ffe4ac', .8)
+    a.add(tube([V((cos(t)*.085, 0, -.09+sin(t)*.085)) for t in [pi*k/8 for k in range(9)]], .006, 4), ir)
+    a.add(lathe([(.05, -.12), (.07, -.13), (.05, -.09), (.03, -.07)], 10), br); a.add(lathe([(.05, -.3), (.068, -.25), (.066, -.19), (.045, -.13)], 10, cap0=False, cap1=False), g2); a.add(lathe([(.012, -.29), (.022, -.25), (.002, -.18)], 6), gl)
+    a.add(lathe([(.085, -.42), (.09, -.4), (.088, -.34), (.055, -.3)], 12), br)
+    for k in range(4): t = k/4*2*pi+.78; a.add(tube([(cos(t)*.082, sin(t)*.082, -.36), (cos(t)*.088, sin(t)*.088, -.22), (cos(t)*.06, sin(t)*.06, -.11)], .006, 4), ir)
+def broken_wall(a, x0, x1, h, y, mats, rr, holes=(), top=None, T=None):
+    """clapboard wall in the XZ plane with a torn upper edge and openings [(x0,x1,z0,z1)...]"""
+    z = .1; bh = .28; k = 0
+    while z < h:
+        lo, hi = x0, x1
+        segs = [(lo, hi)]
+        for (a0, a1, b0, b1) in holes:
+            if b0 < z+bh/2 < b1:
+                n = []
+                for (u, v) in segs:
+                    if a1 <= u or a0 >= v: n.append((u, v)); continue
+                    if a0 > u: n.append((u, a0))
+                    if a1 < v: n.append((a1, v))
+                segs = n
+        for (u, v) in segs:
+            x = u
+            while x < v-.05:
+                L = min(rr.uniform(1.2, 2.6), v-x); cx = x+L/2; t = top(cx) if top else h
+                if z+bh/2 < t+rr.uniform(-.25, .1):
+                    cut = rr.uniform(0, .35) if z+bh*1.5 > t else 0
+                    b = box(L-.02-cut, .05, bh+.02, (cx+cut/2, y+rr.uniform(-.01, .01), z+bh/2)); a.add(b, mats[rr.randint(0, len(mats)-1)], T)
+                x += L
+        z += bh; k += 1
+def beams(a, pts, r, m, T=None):
+    for (p, q) in pts: a.add(tube([p, V(p).lerp(V(q), .5), q], r, 4), m, T)
+def ruin(a, w, d, h, wall, seed, lean=0.):
+    """a house torn open by the water: two walls stand, the floor of the upper storey hangs, rafters, wallpaper, a stair of rubble"""
+    rr = random.Random(seed); ms = [a.m('wall', wall), a.m('wall', wall), a.m('wall2', mix(wall, '#000000', .16)), a.m('wall3', mix(wall, '#d8d0b8', .12)), a.m('wet', mix(wall, '#0c1a1c', .5))]
+    pap = a.m('paper', '#8a7a5c'); pap2 = a.m('paper2', '#6f7a66'); wd = a.m('wood', WOODD); wd2 = a.m('wood2', '#35271c'); fl = a.m('floor', '#5a4632'); rf = a.m('roof', '#3a3634'); br = a.m('brick', '#6a4a3e'); br2 = a.m('brick2', '#54392e'); gl = a.m('glass', '#1b2b30'); st = a.m('stone', '#5e6664')
+    prof = lambda s: (lambda x: h*(.62+.38*sin(x*.9+s))+(.5 if x*(1 if s < 2 else -1) > 0 else -.7))
+    hol = lambda x: (x-.45, x+.45, 1.3, 2.3)
+    broken_wall(a, -w/2, w/2, h, d/2, ms, rr, [hol(-w/4), hol(w/4)], prof(1.)); broken_wall(a, -d/2, d/2, h, 0, ms, rr, [hol(0)], prof(2.4), Tr(-w/2, 0, 0) @ Rz(pi/2)); broken_wall(a, -w/2, w/2, h*.5, -d/2, ms, rr, [(-.7, .7, 0, 2.2)], lambda x: h*.32+.6*sin(x*2+seed)); broken_wall(a, -d/2, d/2, h*.42, 0, ms, rr, [], lambda x: h*.24+.5*sin(x*1.7), Tr(w/2, 0, 0) @ Rz(pi/2))
+    broken_wall(a, -w/2+.1, w/2-.1, h*.9, d/2-.09, [pap, pap, pap2], rr, [hol(-w/4), hol(w/4)], lambda x: prof(1.)(x)-.3); broken_wall(a, -d/2+.1, d/2-.1, h*.9, 0, [pap2, pap, pap2], rr, [hol(0)], lambda x: prof(2.4)(x)-.3, Tr(-w/2+.09, 0, 0) @ Rz(pi/2))
+    for x in (-w/2, 0, w/2): a.add(box(.18, .18, h*(.95 if x < w/2 else .5), (x, d/2, h*(.475 if x < w/2 else .25))), wd)
+    a.add(box(.18, .18, h*.9, (-w/2, -d/2, h*.45)), wd); a.add(box(.18, .18, h*.42, (w/2, -d/2, h*.21)), wd)
+    # the hanging floor and its joists
+    zf = h*.56; T = Tr(-w/2, 0, zf) @ Ry(.13)
+    for i in range(int(d/.62)): a.add(box(w*.62*rr.uniform(.75, 1.05), .12, .16, (w*.3, -d/2+.4+i*.62, 0), T=T), wd2)
+    for i in range(int(d/.24)):
+        if rr.random() < .82: L = w*.56*rr.uniform(.6, 1.05); a.add(box(L, .22, .05, (L/2+.05, -d/2+.2+i*.24, .11), T=T), fl)
+    # rafters and what is left of the roof
+    for i in range(6):
+        y = -d/2+.4+i*(d-.8)/5; L = rr.uniform(2.6, 4.4); e = V((-w/2+L*.866, y+rr.uniform(-.12, .12), h-.02+L*.5)); a.add(tube([V((-w/2-.3, y, h-.2)), e], .07, 4), wd2)
+    for j in range(5):
+        for i in range(7):
+            if rr.random() < .86 and j+i*.45 < 5.4: a.add(box(.66, .92, .05, (0, 0, 0), T=Tr(-w/2+.1+j*.52, -d/2+.55+i*.9, h+.17+j*.3) @ Ry(-.52) @ Rz(rr.uniform(-.06, .06))), rf)
+    # chimney breast
+    for k in range(int((h+1.2)/.17)):
+        if k > (h+.4)/.17 and rr.random() < .4: continue
+        a.add(box(.9, .5, .155, (w*.18, d/2-.32, k*.17+.08)), br if k % 2 else br2)
+    # the rubble slope at the torn corner
+    for i in range(34):
+        t = rr.random(); x = w*.5-1.8+rr.uniform(-1.4, 2.0); y = -d/2+rr.uniform(-1.2, 2.6); s = rr.uniform(.12, .42); b = box(s*rr.uniform(1, 2.2), s, s*.6, (0, 0, 0)); jitter(b, .03, i); xform(b, Rz(rr.uniform(0, 3)) @ Rx(rr.uniform(-.5, .5))); a.add(b, (br, br2, st, wd)[i % 4], Tr(x, y, .1+rr.uniform(0, .5)*max(0, 1-abs(x-w*.5+1.2)/2)))
+    for i in range(9): p = V((w*.5+rr.uniform(-2.6, .6), -d/2+rr.uniform(-1, 2), rr.uniform(.1, .5))); q = p+V((rr.uniform(-1.6, 1.6), rr.uniform(-1.6, 1.6), rr.uniform(.1, 1.1))); a.add(tube([p, q], .06, 4), wd2)
+@asset('a5_ruin_a')
+def _(a): ruin(a, 8, 7, 5.2, '#7a7466', 91)
+@asset('a5_ruin_b')
+def _(a): ruin(a, 7, 6, 4.6, '#5e6e6a', 92)
+@asset('a5_facade', ground=False)
+def _(a):
+    """a house front 7 x 4.6 that comes down in one piece: hinge at the origin (bottom edge), standing up along Z"""
+    rr = random.Random(93); wl = '#80745e'; ms = [a.m('wall', wl), a.m('wall2', mix(wl, '#000000', .15)), a.m('wall3', mix(wl, '#d8d0b8', .12))]; tr = a.m('trim', '#b8ae96'); wd = a.m('wood', WOODD); gl = a.m('glass', '#1b2b30')
+    hs = [(-2.7, -1.7, 1.2, 2.3), (1.7, 2.7, 1.2, 2.3), (-.6, .6, 0, 2.2), (-2.0, -1.1, 3.0, 3.9), (1.1, 2.0, 3.0, 3.9)]
+    broken_wall(a, -3.5, 3.5, 4.6, 0, ms, rr, hs, lambda x: 4.5-.6*max(0, sin(x*1.3+1)))
+    for (x0, x1, z0, z1) in hs:
+        for x in (x0, x1): a.add(box(.12, .16, z1-z0+.2, (x, -.02, (z0+z1)/2)), tr)
+        a.add(box(x1-x0+.24, .18, .12, ((x0+x1)/2, -.02, z1+.06)), tr)
+        if z0 > 0: a.add(box(x1-x0+.3, .22, .1, ((x0+x1)/2, -.05, z0-.04)), tr); a.add(box(.06, .1, z1-z0, ((x0+x1)/2, 0, (z0+z1)/2)), tr)
+    for x in (-3.4, -1.7, 0.9, 3.4): a.add(box(.14, .16, 4.3, (x, .1, 2.15)), wd)
+    for z in (.15, 2.6, 4.2): a.add(box(6.9, .14, .16, (0, .12, z)), wd)
+    a.add(tube([(-3.3, .14, .2), (-1.8, .14, 2.5)], .06, 4), wd); a.add(tube([(3.3, .14, .2), (1.0, .14, 2.5)], .06, 4), wd)
+@asset('a5_roofraft')
+def _(a):
+    """a torn piece of roof that floats: 5 x 3.4, flat enough to stand on"""
+    rr = random.Random(94); wd = a.m('wood', WOODD); w2 = a.m('wood2', '#5a4632'); r1 = a.m('slate', '#3c3836'); r2 = a.m('slate2', '#2e2b2a'); r3 = a.m('slate3', '#4a4642')
+    for x in (-2.1, -1.05, 0, 1.05, 2.1): a.add(box(.14, 3.5+rr.uniform(-.3, .5), .18, (x, rr.uniform(-.1, .1), .1)), wd)
+    for i in range(9): L = 5+rr.uniform(-.8, .3); a.add(box(L, .34, .05, (rr.uniform(-.15, .15), -1.6+i*.4, .22)), w2)
+    for j in range(8):
+        x = -2.45
+        while x < 2.3:
+            L = rr.uniform(.5, .9)
+            if rr.random() < .78 and not (abs(x) > 1.7 and j > 5): a.add(box(L-.03, .48, .035, (x+L/2, -1.5+j*.42, .27+(j % 2)*.012), T=None), (r1, r1, r2, r3)[rr.randint(0, 3)])
+            x += L
+    a.add(tube([(2.2, -1.2, .2), (3.0, -1.5, .5)], .05, 4), wd); a.add(tube([(-2.2, 1.2, .2), (-2.9, 1.9, .35)], .05, 4), wd)
+@asset('a5_rubble')
+def _(a):
+    rr = random.Random(95); cs = [a.m('wood', WOODD), a.m('wood2', '#5e4a34'), a.m('brick', '#6a4a3e'), a.m('brick2', '#54392e'), a.m('stone', '#5e6664'), a.m('plaster', '#8a8472')]
+    for i in range(70):
+        d = abs(rr.gauss(0, 1)); t = rr.uniform(0, 6.28); x, y = cos(t)*d*1.5, sin(t)*d*1.0; z = max(0, 1.25-d*.75)*rr.random(); s = rr.uniform(.14, .42); b = box(s*rr.uniform(1, 2), s, s*rr.uniform(.4, .8), (0, 0, 0)); jitter(b, .035, i); xform(b, Tr(x, y, z+s*.3) @ Rz(rr.uniform(0, 3)) @ Rx(rr.uniform(-.6, .6))); a.add(b, cs[2+i % 4])
+    for i in range(18):
+        t = rr.uniform(0, 3.14); L = rr.uniform(1.2, 3.2); c = V((rr.uniform(-1.2, 1.2), rr.uniform(-.8, .8), rr.uniform(.4, 1.3))); d = V((cos(t), sin(t), rr.uniform(-.5, .5)))*L/2; b = tube([c-d, c+d], .07 if i % 3 else .1, 4, sq=.6); a.add(b, cs[i % 2])
+@asset('a5_trunk')
+def _(a):
+    bk = a.m('bark', '#4a3c2e'); b2 = a.m('bark2', '#362c22'); rr = random.Random(96)
+    a.add(displace(tube([(0, -3.2, .3), (.1, -1, .34), (-.08, 1.2, .32), (0, 3.0, .4)], [.2, .27, .32, .4], 9), .05, 4, 5), lambda f: b2 if f.index % 4 == 0 else bk)
+    for i in range(11): t = i/11*6.28; r = rr.uniform(.8, 1.4); a.add(tube([(0, 2.9, .4), (cos(t)*.5, 3.3, .4+sin(t)*.5), (cos(t+.3)*r, 3.5+rr.uniform(-.2, .3), .4+sin(t+.3)*r)], [.15, .09, .02], 5), b2)
+    for i in range(5): y = -2.8+i*.7; s = 1 if i % 2 else -1; a.add(tube([(0, y, .35), (s*.6, y-.4, .6), (s*1.0, y-1.0, .7)], [.07, .045, .012], 5), bk)
+@asset('a5_pole', ground=False)
+def _(a):
+    """telegraph pole, the foot at the origin, standing along Z"""
+    w = a.m('wood', '#4c3e30'); w2 = a.m('wood2', '#3a2f25'); ir = a.m('iron', IRON); gl = a.m('ins', '#7fa89a', .1)
+    a.add(tube([(0, 0, -.4), (.02, 0, 3), (0, 0, 7)], [.17, .14, .1], 9), lambda f: w2 if f.index % 4 == 0 else w)
+    for z in (6.5, 5.9):
+        a.add(box(2.0, .11, .13, (0, -.12, z)), w2)
+        for x in (-.85, -.45, .45, .85): a.add(cyl(.025, .025, .1, 5, at=(x, -.12, z+.06)), ir); a.add(lathe([(.05, 0), (.055, .05), (.035, .1), (.02, .12)], 8, T=Tr(x, -.12, z+.14)), gl)
+    a.add(tube([(-.5, -.12, 5.9), (0, -.1, 5.4), (.5, -.12, 5.9)], .02, 4), ir)
+@asset('a5_schooldesk')
+def _(a):
+    w = a.m('wood', '#6a4e34'); w2 = a.m('wood2', '#523b28'); ir = a.m('iron', IRON); ink = a.m('ink', '#16161c')
+    a.add(box(1.15, .48, .045, (0, -.12, .74), T=Tr(0, -.12, .74) @ Rx(.16) @ Tr(0, .12, -.74)), w); a.add(box(1.15, .1, .05, (0, .16, .785)), w2); a.add(box(1.1, .42, .14, (0, -.1, .64)), w2); a.add(cyl(.035, .03, .04, 8, at=(.4, .16, .81)), ink)
+    a.add(box(1.15, .32, .045, (0, .62, .43)), w); a.add(box(1.15, .04, .34, (0, .8, .68), T=Tr(0, .8, .68) @ Rx(-.14) @ Tr(0, -.8, -.68)), w)
+    for x in (-.5, .5): a.add(tube([(x, -.28, .03), (x, -.1, .34), (x, .02, .62)], .025, 5), ir); a.add(tube([(x, -.3, .025), (x, .78, .025)], .025, 5), ir); a.add(tube([(x, .74, .03), (x, .62, .42), (x, .84, .84)], .022, 5), ir)
+@asset('a5_pigeonholes')
+def _(a):
+    w = a.m('wood', '#5e4630'); w2 = a.m('wood2', '#3a2b1e'); p = a.m('letter', '#d2c6a4'); p2 = a.m('letter2', '#b8ac8e'); rr = random.Random(97); br = a.m('brass', BRASS)
+    a.add(box(2.4, .04, 1.9, (0, .17, 1.35)), w2); a.add(box(2.5, .56, .08, (0, -.08, .42)), w); a.add(box(2.4, .5, .36, (0, -.06, .2)), w2)
+    for i in range(9): a.add(box(.03, .34, 1.8, (-1.2+i*.3, 0, 1.38)), w)
+    for j in range(7): a.add(box(2.42, .34, .03, (0, 0, .48+j*.3)), w)
+    for i in range(8):
+        for j in range(6):
+            a.add(box(.06, .012, .03, (-1.05+i*.3, -.175, .495+j*.3)), br)
+            for k in range(rr.randint(0, 3)): a.add(box(.2, .26, .012, (-1.05+i*.3+rr.uniform(-.02, .02), rr.uniform(-.05, .02), .515+j*.3+k*.016)), p if k % 2 else p2)
+def cyclopean(a, prof, seed, seg=9, twist=.0, lean=(0, 0), glyph=6):
+    """a stone of the drowned city: a polygon section (seg corners) that twists as it rises, set-back ledges, carved grooves, glowing glyphs"""
+    s1 = a.m('stone', '#20403a'); s2 = a.m('stone2', '#142824'); s3 = a.m('stone3', '#335a4e'); wd = a.m('weed', '#2b4530'); gy = a.m('glyph', '#58e0a8', .85); ba = a.m('barn', '#6f8478'); rr = random.Random(seed); H_ = prof[-1][1]
+    N = seg*4; cr = [rr.uniform(.84, 1.14) for _ in range(seg)]
+    def sec(k):   # radius of an irregular polygon with soft corners
+        t = k/N*seg; i = int(t); f = t-i; ch = cos(pi/seg)/cos((f-.5)*2*pi/seg); return (cr[i % seg]*(1-f)+cr[(i+1) % seg]*f)*(.35+.65*ch)
+    sc_ = [sec(k) for k in range(N)]
+    rad = lambda z: next((r0+(r1-r0)*(z-z0)/max(1e-6, z1-z0) for (r0, z0), (r1, z1) in zip(prof, prof[1:]) if z0 <= z <= z1), prof[-1][0])
+    P_ = lambda r, z, k: V((cos(k/N*2*pi+twist*z/H_)*r*sc_[int(k) % N]+lean[0]*(z/H_)**2, sin(k/N*2*pi+twist*z/H_)*r*sc_[int(k) % N]+lean[1]*(z/H_)**2, z))
+    zs = []; z = 0; dz = max(.35, H_/34)
+    while z < H_-.05: zs.append((z, 1.)); z += dz*rr.uniform(.8, 1.2)
+    grooves = [rr.uniform(.1, .9)*H_ for _ in range(max(3, int(H_/2.4)))]; gz = []
+    for g in grooves: gz += [(g-.09, 1.), (g-.05, .945), (g+.05, .945), (g+.09, 1.)]
+    zs = sorted([q for q in zs if all(abs(q[0]-g) > .2 for g in grooves)]+[q for q in gz if 0 < q[0] < H_])+[(H_, 1.)]
+    rings = [[P_(rad(z)*k_*(1+.02*sin(z*2.3+seed)), z, k) for k in range(N)] for z, k_ in zs]
+    bm = loft(rings); displace(bm, .11, .8, seed); displace(bm, .035, 3.1, seed+1)
+    dark = lambda z: any(abs(z-g) < .07 for g in grooves)
+    def col(f):
+        c = f.calc_center_median()
+        if dark(c.z): return s2
+        if f.normal.z > .45: return s3
+        if c.z < H_*.1+.25*sin(atan2(c.y, c.x)*3+seed)+.2*sin(atan2(c.y, c.x)*7): return wd
+        return s1
+    a.add(bm, col)
+    for i in range(glyph):
+        z = H_*rr.uniform(.14, .82); k = rr.randint(0, seg-1)*4+2; c = P_(rad(z), z, k); t = k/N*2*pi+twist*z/H_; g_ = rr.uniform(.35, .8)*max(.6, H_/16); T = Tr(c.x, c.y, z) @ Rz(t+pi/2)
+        # a sign: a bent stroke, a ring segment and dots sunk into the face
+        a.add(tube([(-.5*g_, .0, -.6*g_), (-.1*g_, .0, -.1*g_), (-.35*g_, .0, .5*g_), (.3*g_, .0, .7*g_)], .055*g_+.02, 4, T=T), gy); a.add(tube([(cos(q*.5+1)*.45*g_+.2*g_, 0, sin(q*.5+1)*.45*g_-.1*g_) for q in range(7)], .045*g_+.02, 4, T=T), gy)
+        a.add(ico(.09*g_+.03, 1, (.25*g_, 0, -.1*g_)), gy, T)
+    for i in range(18): z = rr.uniform(.1, H_*.35); p = P_(rad(z), z, rr.randint(0, N-1)); q = rr.uniform(.05, .11); a.add(lathe([(q, 0), (q*.6, q*.8), (q*.3, q*.75)], 6, T=Tr(p.x, p.y, p.z)), ba)
+@asset('a5_mono_a')
+def _(a): cyclopean(a, [(2.2, 0), (1.9, 5), (1.45, 11), (.9, 15.5), (.12, 17)], 101, 8, 1.1, (1.6, .4), 9)
+@asset('a5_mono_b')
+def _(a): cyclopean(a, [(3.4, 0), (3.1, 2.4), (2.5, 2.6), (2.3, 6), (3.0, 6.3), (2.7, 8.2), (.5, 9)], 102, 10, .5, (0, .8), 9)
+@asset('a5_mono_c')
+def _(a): cyclopean(a, [(1.1, 0), (1.35, 3), (.8, 6), (1.5, 8.2), (1.0, 8.8), (.1, 9.4)], 103, 7, 2.3, (-1.4, 0), 6)
+@asset('a5_arch')
+def _(a):
+    """an arch whose two feet belong to different angles: the band turns over as it crosses"""
+    s1 = a.m('stone', '#1f3a34'); s2 = a.m('stone2', '#172c28'); s3 = a.m('stone3', '#2c4e44'); gy = a.m('glyph', '#58e0a8', .85); N = 22; rings = []; mid = []
+    for i in range(N+1):
+        t = i/N; an = pi*t; c = V((-cos(an)*6.2, sin(t*2*pi)*1.5, sin(an)**.8*9.5+(-.5 if i in (0, N) else 0))); w = 1.25+.5*abs(cos(an)); tw = t*pi*1.0; u = V((cos(an)*cos(tw), sin(tw), sin(an)*cos(tw))); v = V((sin(an), 0, cos(an))); v = (V((-cos(an), 0, sin(an)))); u2 = (V((0, 1, 0))*cos(tw)+v*sin(tw)); v2 = (v*cos(tw)-V((0, 1, 0))*sin(tw))
+        k = 1+.07*((i*5) % 3-1); rings.append([c+(u2*sx*w+v2*sy*w*.62)*k for sx, sy in ((-1, -1), (0, -1.15), (1, -1), (1.1, 0), (1, 1), (0, 1.15), (-1, 1), (-1.1, 0))]); mid.append((c, u2, v2, w))
+    bm = loft(rings); bmesh.ops.subdivide_edges(bm, edges=list(bm.edges), cuts=1, use_grid_fill=True); displace(bm, .1, .9, 4); a.add(bm, lambda f: s3 if f.normal.z > .5 else (s2 if f.normal.z < -.4 else s1))
+    for i in range(2, N-1, 2):
+        c, u, v, w = mid[i]; b = box(.1, .1, .8, (0, 0, 0)); R3 = M.Identity(4); n = u.cross(v)
+        for q in range(3): R3[q][0] = u[q]; R3[q][1] = n[q]; R3[q][2] = v[q]
+        for s in (-1, 1): a.add(box(.9, .16, .1, (s*.1, 0, 0), T=Tr(*(c+v*s*w*.7)) @ R3), gy)
+@asset('a5_fusehouse')
+def _(a):
+    """a Greyhaven house the stone grows through"""
+    ruin(a, 7, 6, 4.6, '#6e6a5c', 104); b = A('t'); cyclopean(b, [(2.3, 0), (2.0, 3), (1.5, 7), (.7, 10), (.1, 11)], 105, 8, 1.4, (1.2, -.6), 7)
+    for mn, col, em in b.ml: a.m('c_'+mn, col, em)
+    ids = [a.mats['c_'+x[0]] for x in b.ml]; b.bm.faces.ensure_lookup_table(); a.add(b.bm, lambda f: ids[f.material_index], Tr(1.3, .6, -.2))
+@asset('a5_ribs')
+def _(a):
+    """the ribs of an old ship standing out of the sand"""
+    w = a.m('wood', '#3c332a'); w2 = a.m('wood2', '#2a241e'); ba = a.m('barn', '#7a8478'); rr = random.Random(106)
+    a.add(tube([(0, -7, .7), (0, -5, .15), (0, 0, .05), (0, 5, .2), (0, 6.6, 1.8), (0, 7.2, 3.6)], [.2, .26, .28, .26, .22, .12], 7), w2)
+    for i in range(11):
+        y = -5.6+i*1.08; k = sin(pi*(i+1.2)/13); 
+        for s in (-1, 1):
+            e = rr.uniform(.45, 1.0); pts = [(0, y, .2), (s*1.1*k, y, .35), (s*2.0*k, y, 1.2), (s*2.25*k, y+.05, 2.4), (s*2.1*k, y+.1, 3.4)]; pts = pts[:2+max(1, int(e*3.4))]; a.add(displace(tube(pts, [.17, .16, .14, .12, .08][:len(pts)], 6), .03, 4, i), w if i % 2 else w2)
+    for s in (-1, 1):
+        for z, x in ((.7, 1.5), (1.05, 1.8), (1.5, 2.0)):
+            y = -5
+            while y < 5:
+                L = rr.uniform(1.2, 2.6)
+                if rr.random() < .55: a.add(box(.06, L, .3, (s*x*sin(pi*(y+7)/14.5), y+L/2, z)), w)
+                y += L
+    for i in range(24): a.add(cyl(.07, .03, .08, 6, at=(rr.uniform(-1.6, 1.6), rr.uniform(-5, 5), .35)), ba)
+@asset('a5_kelp')
+def _(a):
+    k1 = a.m('kelp', '#3a4a26'); k2 = a.m('kelp2', '#2a3a22'); rr = random.Random(107)
+    for i in range(9):
+        t = rr.uniform(0, 6.28); r = rr.uniform(0, .5); L = rr.uniform(.8, 1.9); bm = bmesh.new(); l = []; q = []
+        for j in range(7):
+            u = j/6; x = cos(t)*(r+L*u); y = sin(t)*(r+L*u); z = .05+.35*sin(u*2.6)*(1-u*.5); w = .09*(1-u*.8)*(1+.4*sin(j*2.1)); l.append(V((x-sin(t)*w, y+cos(t)*w, z))); q.append(V((x+sin(t)*w, y-cos(t)*w, z+.02)))
+        a.add(dbl(quadstrip(l, q)), k1 if i % 2 else k2)
+ACT5 = ['a5_valve', 'a5_autoclave', 'a5_vat', 'a5_vat_broken', 'a5_pump', 'a5_flywheel', 'a5_labdesk', 'a5_labshelf', 'a5_bell', 'a5_lantern', 'a5_ruin_a', 'a5_ruin_b', 'a5_facade', 'a5_roofraft', 'a5_rubble', 'a5_trunk', 'a5_pole', 'a5_schooldesk', 'a5_pigeonholes',
+        'a5_mono_a', 'a5_mono_b', 'a5_mono_c', 'a5_arch', 'a5_fusehouse', 'a5_ribs', 'a5_kelp']
+WALTER = ['vill_walter', 'vill_walter_head', 'vill_walter_jaw', 'vill_walter_lids']
+ALL.append(('act5.json', ACT5))

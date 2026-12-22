@@ -17,12 +17,21 @@ function engine() {
     ok('стены: нет туннелирования', n > 50 && !bad.length, { проверено: n, пробито: bad.length, примеры: bad.slice(0, 5) }); }
   // 2–3. скорость героя не зависит от FPS и направления
   { const keep = { x: P.x, z: P.z, rot: P.rot, mode: S.mode, inside: S.inside, crouch: S.crouch, frozen: S.frozen }, off = cols.map(c => c.off);
-    cols.forEach(c => c.off = true); S.mode = 'play'; S.inside = 'pub'; S.crouch = false; S.frozen = false;
+    cols.forEach(c => c.off = true); S.mode = 'play'; S.inside = 'pub'; S.crouch = false; S.frozen = false; const a5on = A5.on; A5.on = false;   // границы акта V мешают свободному бегу
     const run = (keys, dt, T = 2) => { for (const k in K) K[k] = false; keys.forEach(k => K[k] = true); P.x = 0; P.z = 0; P.vx = P.vz = 0; P.rot = 0; P.atk = 0; for (let t = 0; t < T - 1e-9; t += dt) updPlayer(dt); keys.forEach(k => K[k] = false); return hypot(P.x, P.z); };
     const a = run(['KeyW'], 1 / 60), b = run(['KeyW'], 1 / 20), c = run(['KeyW'], 1 / 144), d = run(['KeyW', 'KeyD'], 1 / 60), e = run(['KeyW', 'ShiftLeft'], 1 / 60), f1 = x => +x.toFixed(2);
     ok('ходьба: не зависит от FPS', max(abs(b - a), abs(c - a)) / a < .05, { м_за_2с: { fps20: f1(b), fps60: f1(a), fps144: f1(c) } });
     ok('ходьба: диагональ не быстрее', abs(d - a) / a < .02, { прямо: f1(a), наискосок: f1(d) });
     ok('бег быстрее шага', e > a * 1.3, { шаг: f1(a), бег: f1(e) });
+    // вода акта V: глубже — медленнее, на глубине герой плывёт, результат не зависит от FPS
+    { const k5 = ['bound', 'rw', 'fy', 'swim', 'dep', 'cx', 'cz', 'vy', 'ride', 'clT'].map(k => [k, A5[k]]), kb = A5R.a5hill, ks = A5.push.slice(); A5.on = true; A5.bound = null; S.inside = 'a5hill'; A5R.a5hill = { base: () => 0 };
+      const wet = (rw, dt) => { Object.assign(A5, { rw, fy: 0, swim: false, dep: 0, cx: 0, cz: 0, vy: 0, clT: 0 }); A5.push[0] = A5.push[1] = 0; P.x = P.z = 0; run([], dt, 2); return run(['KeyW'], dt); };
+      const dry = wet(-5, 1 / 60), knee = wet(.5, 1 / 60), deep = wet(1.2, 1 / 60), sw = wet(3, 1 / 60), swam = A5.swim && abs(A5.fy - 1.6) < .15, s20 = wet(3, 1 / 20), d20 = wet(1.2, 1 / 20);
+      ok('вода: глубже — медленнее', dry > knee && knee > deep && deep > dry * .4, { сухо: f1(dry), колено: f1(knee), грудь: f1(deep) });
+      ok('вода: на глубине плывёт', swam, { м_за_2с: f1(sw) });
+      ok('вода: не зависит от FPS', abs(s20 - sw) / sw < .06 && abs(d20 - deep) / deep < .06, { плыть: [f1(sw), f1(s20)], вброд: [f1(deep), f1(d20)] });
+      A5R.a5hill = kb; k5.forEach(([k, v]) => A5[k] = v); A5.push[0] = ks[0]; A5.push[1] = ks[1]; }
+    A5.on = a5on;
     cols.forEach((c, i) => c.off = off[i]); Object.assign(P, { x: keep.x, z: keep.z, rot: keep.rot, vx: 0, vz: 0 }); S.mode = keep.mode; S.inside = keep.inside; S.crouch = keep.crouch; S.frozen = keep.frozen; }
   // 4. обломки: не проваливаются, засыпают, не взрываются по энергии, число ограничено
   { const res = {}; let good = true;

@@ -432,7 +432,7 @@ const GUARD=[[-36.2,-20.9,PI],[-40.7,-15.3,-.8],[-34.5,-15.5,.8]].map(([x,z,r])=
 function startHunt(){S.hunt=true;S.cp=[-23.6,-19.6];for(const n of TOWN)n.c.off=true;owner.x=-44;owner.z=-27.6;con.x=-47;con.z=-23;
   for(const e of EN){if(e===crier)continue;if(e.stay){e.show=false;continue;}e.active=true;e.hx=e.x;e.hz=e.z;}SFX.alert();}
 // --- per-frame story logic (play mode)
-function story(dt){
+function story(dt){if(A5.on){stage(dt);return;}
   if(!S.hunt){for(const[e,t]of[[con,'Чего уставился, городской? Катился бы ты отсюда.'],[loaf,'*сплёвывает под ноги* Ещё один… с камерой.']]){const d=hypot(e.x-P.x,e.z-P.z);if(d<5)faceTo(e,atan2(P.x-e.x,P.z-e.z),dt,3);if(d<3&&!e.barked&&!sub){e.barked=1;say('Житель',t,VO.vil);}}
     faceTo(owner,atan2(P.x-owner.x,P.z-owner.z),dt,2);
     if(!S.inside)for(const n of TOWN){if(hypot(n.x-P.x,n.z-P.z)<6)faceTo(n,atan2(P.x-n.x,P.z-n.z),dt,2.5);}}
@@ -445,21 +445,21 @@ function story(dt){
 const M_beaconY=(()=>{const g=new Geo(.02);g.cyl(0,0,0,.28,0,.45,4,H('#ffd77a',1));g.cyl(0,-.45,0,0,.28,.45,4,H('#e0b050',1));return mesh(g);})();
 const DEADP=[[197.5,-5,1.45,0],[198.8,-3.9,1.8,1],[196.5,-3.7,1.05,2]];
 const drawNPC=n=>drawChar(CH.v[n.v],n.x,0,n.z,n.rot,{sit:n.sit,aR:n.sit?-1.1:null,aL:n.sit?-1.1:null});
-function drawStory(){if(S.inside==='cellar'){light(188,1.8,-2.7,5,[.34,.53,.56]);light(182,1.6,1.4,3.6,[.65,.42,.23]);}if(!M_int)M_int=mesh(IG);draw(M_int,null,.035);if(FIN.on||S.mode==='finale')return;
+function drawStory(){if(S.inside==='cellar'){light(188,1.8,-2.7,5,[.34,.53,.56]);light(182,1.6,1.4,3.6,[.65,.42,.23]);}if(!M_int)M_int=mesh(IG);if(!A5.on)draw(M_int,null,.035);if(FIN.on||S.mode==='finale')return;
   if(!S.curfew&&!S.inside)for(const n of TOWN)drawNPC(n);
   if(S.inside==='pub'||S.inside==='cellar'){for(const n of PUBN)if(n.room===S.inside)drawNPC(n);}
   if(S.inside==='pub')light(147,.9,-4.6,8+sin(S.t*11)*.6+sin(S.t*23)*.4,[1,.55,.25]);
   if(S.inside==='cellar'){drawCellarFight();for(const[x,z,r,i]of DEADP)if(i!==2||!CF.on)drawChar(CH.v[DEAD[i]],x,0,z,r,{lie:true,noBlob:true,aR:.25,aL:.4});light(190,2.2,0,3+abs(sin(S.t*.7))*1.5,[.5,.45,.3]);}
   for(const l of ALARML)light(...l);
   if(S.mode==='play'){const T=markTarget();if(T)draw(M_beaconY,mM(mT(T[0],2.6+sin(S.t*2.4)*.15,T[1]),mRy(S.t*1.6)),0);}
-  drawAct3();drawAct2();drawAct4();drawStage();dbrDraw();}
+  drawAct3();drawAct2();drawAct4();drawAct5();drawStage();dbrDraw();}
 function storyHud(c,w,h){if(S.rec){const s=floor(S.t-S.recT0);$('recT').textContent='00:'+String(floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
   if(S.mode!=='play')return;c.textAlign='center';c.textBaseline='middle';
   const bub=(x,z)=>{if(hypot(x-P.x,z-P.z)>13)return;const p=proj(x,2.4,z);if(p.w<=0)return;c.save();c.translate(p.x*w,p.y*h);c.fillStyle='rgba(11,20,22,.82)';c.strokeStyle='#d9cdb0';c.lineWidth=2;
     c.beginPath();c.ellipse(0,0,17,12,0,0,7);c.fill();c.stroke();c.beginPath();c.moveTo(-4,10);c.lineTo(-9,19);c.lineTo(3,11);c.fill();c.fillStyle='#d9cdb0';for(const k of[-6,0,6]){c.beginPath();c.arc(k,0,2,0,7);c.fill();}c.restore();};
   if(S.explore&&!S.alarm&&!S.inside)for(const n of TOWN)if(!n.done)bub(n.x,n.z);
   if(S.inside==='pub'&&!S.backIn&&!S.kicked)for(const n of PUBN)if(n.lines&&!n.done)bub(n.x,n.z);
-  stageHud(c,w,h);act2Hud(c,w,h);act3Hud(c,w,h);act4Hud(c,w,h);
+  stageHud(c,w,h);act2Hud(c,w,h);act3Hud(c,w,h);act4Hud(c,w,h);act5Hud(c,w,h);
   if(crier.active&&crier.flee&&crier.yellT>0){const p=proj(crier.x,2.8,crier.z);if(p.w>0){c.font='bold 22px Georgia';c.lineWidth=5;c.strokeStyle='#0b1416';c.strokeText(crier.yell,p.x*w,p.y*h-12);c.fillStyle='#ff6a5a';c.fillText(crier.yell,p.x*w,p.y*h-12);}}}
 
 // --- debug: jump to a story stage ('town', 'pub', 'back', 'cellar', 'alarm', 'stalk', 'doctor', 'play')
@@ -478,5 +478,5 @@ function storySkip(st){S.booked=S.inRoom=S.explore=true;S.hud=true;$('hud').styl
   else if(st==='alarm'){S.ev=3;EVID.forEach(e=>e.seen=1);S.inside='cellar';P.x=197;P.z=2.6;alarmSeq();}
   else if(st==='stalk'){P.x=-6.4;P.z=-20.5;startStalk();}
   else if(st==='doctor'){startStalk();S.carSeen=S.guardsMet=true;S.inside='doc';P.x=269;P.z=-29.2;P.rot=PI;S.inDoc=true;setObj(docObj());}
-  else{startStalk();S.carSeen=S.guardsMet=S.inDoc=true;DOCEV.forEach(e=>e.seen=1);S.injected=true;stage2(true);S.inside='doc';P.x=271;P.z=-30;P.rot=PI;if(ACT2ST.includes(st))act2Skip(st);else if(ACT3ST.includes(st))act3Skip(st);else if(ACT4ST.includes(st))act4Skip(st);}
+  else{startStalk();S.carSeen=S.guardsMet=S.inDoc=true;DOCEV.forEach(e=>e.seen=1);S.injected=true;stage2(true);S.inside='doc';P.x=271;P.z=-30;P.rot=PI;if(ACT2ST.includes(st))act2Skip(st);else if(ACT3ST.includes(st))act3Skip(st);else if(ACT4ST.includes(st))act4Skip(st);else if(ACT5ST.includes(st))act5Skip(st);}
   camSnap();}

@@ -82,7 +82,7 @@ function partSet(prefix,fb,opt={}){const bn=opt.bodyName||prefix+'_body',h=HUMS[
 // who is talking: the nearest non-hero person to the camera while an NPC line is being spoken (the lower lip follows the syllables)
 const TK={on:false,open:0,cand:null,cd:1e9,cur:null};
 function talkTick(dt){let tg=0;TK.on=false;
-  if(sub&&sub.who&&sub.who!==HERO&&!S.vision&&!/Уолтер|Шёпот|Голос/.test(sub.who)&&!/^\*за дверью/.test(sub.text)){const L=sub.text.length,ws=max(.6,min(sub.dur-.9,L*.05));
+  if(sub&&sub.who&&sub.who!==HERO&&!S.vision&&!/^Уолтер \(|Шёпот|Голос/.test(sub.who)&&!(sub.who==='Уолтер'&&!A5.on)&&!/^\*за дверью/.test(sub.text)){const L=sub.text.length,ws=max(.6,min(sub.dur-.9,L*.05));
     if(sub.t<ws){TK.on=true;const c=(sub.text[floor(sub.t/ws*L)]||' ').toLowerCase();tg=/[аеёиоуыэюяaeiou]/.test(c)?.7+.3*abs(sin(sub.t*23)):/[\s,.!?…—-]/.test(c)?.05:.3;}}
   TK.open+=(tg-TK.open)*min(1,dt*20);}
 function talkFrame(){TK.cur=TK.on?TK.cand:null;TK.cand=null;TK.cd=1e9;}
@@ -121,7 +121,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
     if(A.fl>0){const f=A.fl;a=lerp(a,A.fa[R_?0:1],f);e=lerp(e,A.fe,f);az=lerp(az,s*A.fz,f);if(!armed)c=lerp(c,A.fc,f);}
     a=spr(st,'a'+K,a,A.wA,dt);e=spr(st,'e'+K,e,A.wA,dt);az=spr(st,'z'+K,az,A.wA,dt);c=spr(st,'c'+K,c,14,dt);
     const U=mM(B,mT(s*sh[0]*(p.sw||1),sh[1]+br,0),mRx(a),mRz(az+s*(.06+(ch.f?.03:0))));
-    const W=drawArm(ch,U,s,e,c,o,ch.w,kz*(p.al||1));if(R_){grip=W;if(armed){grip=mM(W,mT(.022*ch.w,-.1*kz,0));draw(p.wpn||ch.wpn,grip,o);}}}
+    const W=drawArm(ch,U,s,e,c,o,ch.w,kz*(p.al||1));if(p.hw)p.hw[R_?0:1]=W;if(R_){grip=W;if(armed){grip=mM(W,mT(.022*ch.w,-.1*kz,0));draw(p.wpn||ch.wpn,grip,o);}}}
   // legs: two-bone IK onto the ground; the swing foot lifts and rolls heel-to-toe; crouching / sitting feet blend in
   if(legs){const hp=ch.hip,l1=RIG.th*kz,l2=RIG.sh*kz,an=RIG.ank*kz,lw=ch.w,S_=mS(lw,kz,lw);
     for(const s of[-1,1]){const lp=ph+(s<0?0:PI),H0=[s*hp[0],hp[1],0];
@@ -197,7 +197,7 @@ async function runInteraction(fn,receiver){
   catch(err){
     console.error('Ошибка взаимодействия',S.inside,S.obj,err);
     doorDone();
-    S.camFn=null;S.fpPose=null;CAM.rate=5;CAM.fp=false;
+    S.camFn=null;S.fpPose=null;CAM.rate=5;CAM.fp=false;if(A5.on)a5Fail();
     $('fade').style.opacity=0;
     if(A4.ph==='cut'&&S.tied){A4.ph='knife';A4.syr={...floorSyr};S.frozen=true;}
     if(S.mode==='talk')S.mode='play';
@@ -267,7 +267,7 @@ function playerAttack(shove){if(S.frozen||S.mode!=='play'||S.pause||P.cd>0||P.bl
   if(best.state!=='ko'&&best.state!=='chase')alertE(best);}
 async function die(e){if(e&&e.kind==='c'&&S.curfew){S.hp=0;sacrifice();return;}S.mode='dead';S.deaths++;P.lie=true;SFX.thud();toast('Удар… темнота.',3);await fade(1,900);await wait(1.2);
   S.inside=S.cpRoom||null;P.x=S.cp[0];P.z=S.cp[1];P.lie=false;S.hp=75;S.st=100;S.crouch=false;for(const e of EN){if(!e.active||e.kind==='f')continue;if(e.state!=='ko'){e.x=e.hx;e.z=e.hz;e.state='patrol';e.aw=0;e.wind=0;e.stun=0;e.st=0;e.wi=0;}}
-  act3Respawn();act4Respawn();if(S.cellarFight){cellarReset();toast('Тварь вцепилась вам в горло… Ещё раз — бита лежит у клеток.',4);}else toast('Вы очнулись в тени. Кажется, вас потеряли из виду…',4);S.mode='play';camSnap();await fade(0,900);}
+  act3Respawn();act4Respawn();act5Respawn();if(S.cellarFight){cellarReset();toast('Тварь вцепилась вам в горло… Ещё раз — бита лежит у клеток.',4);}else toast('Вы очнулись в тени. Кажется, вас потеряли из виду…',4);S.mode='play';camSnap();await fade(0,900);}
 
 // --- input
 addEventListener('keydown',e=>{if(e.code==='Tab'||e.code==='Space')e.preventDefault();if(e.repeat||K[e.code])return;K[e.code]=1;onKey(e.code);});
@@ -279,7 +279,7 @@ cv.addEventListener('mousedown',e=>{if(S.mode!=='play'&&subAdvance())return;if(S
 addEventListener('mousemove',e=>{if(document.pointerLockElement!==cv||S.mode!=='play'||S.pause||S.camFn)return;P.rot-=e.movementX*.0025*S.sens;CAM.pitch=clamp(CAM.pitch-e.movementY*.0022*S.sens,-1.25,1.2);});
 addEventListener('mouseup',e=>{if(e.button===2)K.RMB=0;});addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('wheel',e=>{CAM.zoom=clamp(CAM.zoom+Math.sign(e.deltaY)*.08,.7,1.3);},{passive:true});
-function curInter(){if(noteInProgress&&!S.frozen)return null;let b=null,bd=1e9;for(const o of inter){if(!o.on())continue;const d=hypot(o.x-P.x,o.z-P.z);if(d>=o.r)continue;
+function curInter(){if(noteInProgress&&!S.frozen)return null;let b=null,bd=1e9;for(const o of inter){if(A5.on&&!o.a5||!o.on())continue;const d=hypot(o.x-P.x,o.z-P.z);if(d>=o.r)continue;
     const dx=o.x-P.x,dz=o.z-P.z,aim=(dx*sin(P.rot)+dz*cos(P.rot))/(d||1);
     // Doors and wall props can end inside their own collider.
     if(!S.frozen&&aim<-.55&&d>.85)continue;
@@ -316,20 +316,20 @@ function updPlayer(dt){
   const fx=sin(P.rot),fz=cos(P.rot);let mx=fx*fw-fz*sx,mz=fz*fw+fx*sx;const mov=!!(sx||fw);
   P.block=!!(K.KeyK||K.RMB)&&P.atk<=0;S.st=100;S.tired=false;   // no stamina any more
   P.running=mov&&(K.ShiftLeft||K.ShiftRight||(TJ.on&&hypot(TJ.x,TJ.y)>.92))&&!S.tired&&!S.crouch&&!P.block;
-  const sp=S.crouch?2.2:P.running?6.7:P.block?1.7:4.1;
+  const sp=(S.crouch?2.2:P.running?6.7:P.block?1.7:4.1)*(A5.on?a5Speed():1);
   const len=hypot(mx,mz)||1,blend=1-exp(-dt*(mov?15:23));
   P.vx=lerp(P.vx||0,mx/len*sp,blend);P.vz=lerp(P.vz||0,mz/len*sp,blend);
   if(!mov&&hypot(P.vx,P.vz)<.04)P.vx=P.vz=0;
   const x0=P.x,z0=P.z;
-  moveC(P,P.vx*dt,P.vz*dt);
+  if(A5.on)a5Move(P.vx*dt,P.vz*dt,dt);else moveC(P,P.vx*dt,P.vz*dt);
   const ds=hypot(P.x-x0,P.z-z0);
   if(P.x===x0)P.vx=0;if(P.z===z0)P.vz=0;
   P.mv=ds>.0001?1:0;
   if(!P.mv)P.running=false;
   P.ph+=ds*2.3;P.stepT-=ds;
-  if(P.mv&&P.stepT<=0){P.stepT=S.crouch?1.85:PI/2.3;if(!S.crouch)SFX.step();}
-  const terrain=S.inside||P.z>45?0:groundH(P.x,P.z);
-  P.eyeOffset=lerp(P.eyeOffset||0,terrain-(S.crouch?.54:0),1-exp(-dt*13));
+  if(P.mv&&P.stepT<=0){P.stepT=S.crouch?1.85:PI/2.3;if(!S.crouch&&!(A5.on&&a5Step()))SFX.step();}
+  if(A5.on){a5Phys(dt);}else{const terrain=S.inside||P.z>45?0:groundH(P.x,P.z);
+  P.eyeOffset=lerp(P.eyeOffset||0,terrain-(S.crouch?.54:0),1-exp(-dt*13));}
   if(S.hp<100&&S.t-(S.lastHurt||0)>6&&!(S.chased>0)&&!DEF.on)S.hp=min(100,S.hp+dt*3);   // no medkits: wounds close while he stays out of trouble
   P.atk-=dt;P.cd-=dt;P.hurt-=dt;if(P.comboT>0){P.comboT-=dt;if(P.comboT<=0)P.combo=0;}
   if(!S.explore&&!S.inside&&(P.x>-24.6||P.z>-6.4)){P.x=min(P.x,-24.6);P.z=min(P.z,-6.4);if(toastT<=0)toast(S.booked?'Сначала — в номер: занести вещи и записать вступление к выпуску.':'Ночь, туман… Сначала нужно снять комнату в мотеле.',3);}
@@ -367,6 +367,6 @@ function hud2d(){const c=hctx,w=c.canvas.width,h=c.canvas.height;c.clearRect(0,0
 function edgeArrow(c,w,h,wx,wz,col,icon){const p=proj(wx,1.5,wz);let x=(p.x-.5),y=(p.y-.5);if(p.w<=0){x=-x;y=-y;}
   if(p.w>0&&abs(x)<.44&&abs(y)<.42)return;const a=atan2(y*h,x*w),rx=w/2-46,ry=h/2-86,k=1/max(abs(cos(a))/rx,abs(sin(a))/ry),px=w/2+cos(a)*k,py=h/2+sin(a)*k;
   c.save();c.translate(px,py);c.fillStyle='rgba(11,20,22,.8)';c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();c.arc(0,0,19,0,7);c.fill();c.stroke();icon();c.rotate(a);c.fillStyle=col;c.beginPath();c.moveTo(31,0);c.lineTo(23,-7);c.lineTo(23,7);c.fill();c.restore();}
-function camSnap(){P.vx=P.vz=P.eyeOffset=P.mv=0;camGoal();CAM.eye=CAM.ge.slice();CAM.tgt=CAM.gt.slice();S.camBlend=0;}
+function camSnap(){P.vx=P.vz=P.eyeOffset=P.mv=0;if(A5.on)a5Snap();camGoal();CAM.eye=CAM.ge.slice();CAM.tgt=CAM.gt.slice();S.camBlend=0;}
 function camGoal(){S.fpPlay=false;if(S.camFn){S.hadCam=1;S.camFn();return;}if(S.hadCam){S.hadCam=0;S.camBlend=1.1;CAM.rate=4;}S.fpPlay=true;CAM.fov=1.15;
-  const h=(P.lie?.35:S.kneel?.95:S.seated?1.2:1.62+(P.eyeOffset||0))+(DEV.fly?DEV.fy||0:0),bob=P.mv&&!P.lie?sin(P.ph*1)*.035:0,pt=CAM.pitch+(S.rifle?RIF.kick*.035:0),cp=cos(pt);CAM.ge=[P.x,h+bob,P.z];CAM.gt=[P.x+sin(P.rot)*cp*10,h+bob+sin(pt)*10,P.z+cos(P.rot)*cp*10];}
+  const h=(P.lie?.35:S.kneel?.95+(A5.on?P.eyeOffset:0):S.seated?1.2+(A5.on?P.eyeOffset:0):1.62+(P.eyeOffset||0))+(DEV.fly?DEV.fy||0:0),bob=P.mv&&!P.lie?sin(P.ph*1)*.035:0,pt=CAM.pitch+(S.rifle?RIF.kick*.035:0),cp=cos(pt);CAM.ge=[P.x,h+bob,P.z];CAM.gt=[P.x+sin(P.rot)*cp*10,h+bob+sin(pt)*10,P.z+cos(P.rot)*cp*10];}

@@ -102,7 +102,7 @@ const SKG=`#ifdef SKIN
 attribute vec3 aBi,aBw;uniform vec4 uB[72];
 vec4 skr(float r){return uB[int(aBi.x*3.+r+.5)]*aBw.x+uB[int(aBi.y*3.+r+.5)]*aBw.y+uB[int(aBi.z*3.+r+.5)]*aBw.z;}
 #endif`;
-const VS=`attribute vec3 aP,aN,aO;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uOut,uTime,uMat,uWave;uniform vec2 uWind;uniform vec4 uRip;varying vec3 vW,vN;varying vec4 vC;varying vec3 localPos;
+const VS=`attribute vec3 aP,aN,aO;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uOut,uTime,uMat,uWave;uniform vec2 uWind;uniform highp vec4 uRip,uFl;varying vec3 vW,vN;varying vec4 vC;varying vec3 localPos;
 ${WAVE}
 ${SKG}
 void main(){vec3 p=aP,nl=aN,ol=aO;
@@ -112,11 +112,12 @@ void main(){vec3 p=aP,nl=aN,ol=aO;
 #endif
  vec4 w=uM*vec4(p,1.);vec3 n=mat3(uM)*nl;vec4 c=aC;
  if(uMat>1.5&&uMat<2.5){float h=wh(w.xz);w.y+=h;n=normalize(vec3(h-wh(w.xz+vec2(.6,0.)),.6,h-wh(w.xz+vec2(0.,.6))));c.a=h;}
+ if(uMat>6.5)w.y+=(sin(w.x*.47+uTime*1.15)*.5+sin(w.z*.61-uTime*.93+w.x*.2)*.5)*uFl.z*.16;
  if(uMat>2.5&&uMat<3.5){float k=c.a;float ph=dot(w.xz,vec2(.31,.23));w.xz+=uWind*(sin(uTime*2.1+ph)*.45+.55+sin(uTime*5.3+ph*2.)*.15)*k*.35;c.a=0.;}
  vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;localPos=aP;vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
 const FS=`precision highp float;varying vec3 vW,vN;varying vec4 vC;varying vec3 localPos;uniform sampler2D uNz;
-uniform vec3 uFog,uAmb,uSunD,uSunC,uFocus,uCam;uniform float uFogD,uOut,uHatch,uAlpha,uFogMin,uMat,uTime,uFlash,uWet,uFogH;uniform vec4 uL[${NL}];uniform vec3 uLC[${NL}];
-void main(){if(uMat>5.5&&uMat<6.5){gl_FragColor=vec4(.015,.018,.02,uAlpha*(1.-smoothstep(.09,.55,length(localPos.xz))));return;}vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW);
+uniform vec3 uFog,uAmb,uSunD,uSunC,uFocus,uCam;uniform float uFogD,uOut,uHatch,uAlpha,uFogMin,uMat,uTime,uFlash,uWet,uFogH;uniform vec4 uL[${NL}];uniform vec3 uLC[${NL}];uniform vec4 uRg[8],uFl;
+void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){gl_FragColor=vec4(.015,.018,.02,uAlpha*(1.-smoothstep(.09,.55,length(localPos.xz))));return;}vec3 col;float em=vC.a;vec3 n=normalize(vN);vec3 V=normalize(uCam-vW);
  if(uOut>0.){col=vec3(.02,.045,.05);em=0.;}
  else{vec3 base=vC.rgb;float spec=0.;
   if(uMat>.5&&uMat<1.5){em=0.;vec4 a=texture2D(uNz,vW.xz*.017),b=texture2D(uNz,vW.xz*.11),c=texture2D(uNz,vW.xz*.73);
@@ -128,6 +129,15 @@ void main(){if(uMat>5.5&&uMat<6.5){gl_FragColor=vec4(.015,.018,.02,uAlpha*(1.-sm
   else if(uMat>4.5&&uMat<5.5){vec3 an=abs(n);vec4 s1=texture2D(uNz,vW.zy*.09)*an.x+texture2D(uNz,vW.xz*.09)*an.y+texture2D(uNz,vW.xy*.09)*an.z;
    vec4 s2=texture2D(uNz,vW.zy*.31)*an.x+texture2D(uNz,vW.xz*.31)*an.y+texture2D(uNz,vW.xy*.31)*an.z;
    float scale=smoothstep(.08,.42,s2.a);base*=.55+.6*s1.r;base*=.7+.42*scale;base=mix(base,base*vec3(.75,1.15,1.05),s1.g*.5);spec=.75*(1.-scale*.4);}
+  // flood water: vC.rg = direction of the current, vC.b = foam at walls and rapids; uFl = (current, green glow, chop, daylight), uRg = rings (x, z, age, height)
+  else if(uMat>6.5){em=0.;vec2 fl=(vC.rg-.5)*2.*uFl.x;float t1=fract(uTime*.31),t2=fract(t1+.5),w=abs(t1*2.-1.);bool up7=abs(n.y)>.5;vec3 n0=n;vec2 q=up7?vW.xz*.083+vec2(uTime*.004,-uTime*.003):vec2((vW.z+vW.x)*.09,vW.y*.034+uTime*.16);
+   vec4 a=mix(texture2D(uNz,q-fl*t1*.5),texture2D(uNz,q+.37-fl*t2*.5),w),b=mix(texture2D(uNz,q*3.3-fl*t1*1.7),texture2D(uNz,q*3.3+.21-fl*t2*1.7),w);
+   vec2 g=(vec2(a.r,a.b)-.5)*.42+(vec2(b.r,b.b)-.5)*(.3+uFl.z*.5);float rh=0.;
+   for(int i=0;i<8;i++){vec2 dv=vW.xz-uRg[i].xy;float dd=length(dv)+.001,r=dd-uRg[i].z*1.35,k=uRg[i].w*exp(-r*r*5.)*cos(r*8.);g+=dv/dd*k;rh+=max(k,0.);}
+   n=up7?normalize(vec3(-g.x,1.,-g.y)):normalize(n0+vec3(g.y,g.x,g.y)*.9);float fr=pow(1.-max(dot(n,V),0.),3.);vec3 deep=mix(vec3(.022,.062,.066),vec3(.07,.13,.14),uFl.w),up=mix(vec3(.06,.13,.125),vec3(.16,.24,.23),uFl.w);
+   base=mix(deep,up,a.g);base+=fr*(uFog*1.25+vec3(.05,.08,.085))*1.5;float sp7=length(fl);
+   float foam=smoothstep(.66,.95,b.r*.75+vC.b*.42+min(sp7,2.)*.09+rh*.8);base=mix(base,vec3(.52,.6,.58),foam*.6);
+   base+=uFl.y*vec3(.03,.62,.38)*(smoothstep(.35,.85,a.g)*.55+smoothstep(.5,.8,b.b)*.35);spec=1.05;al=clamp(uAlpha+fr*.5+foam*.25,0.,1.);}
   // Cool sky fill, warm reflected light and grazing highlights on wet surfaces.
   float sky=.5+.5*n.y;
   vec3 l=uAmb*mix(vec3(.79,.73,.68),vec3(1.13,1.17,1.22),sky)+uSunC*max(dot(n,uSunD),0.);
@@ -147,7 +157,7 @@ void main(){if(uMat>5.5&&uMat<6.5){gl_FragColor=vec4(.015,.018,.02,uAlpha*(1.-sm
   col*=1.-uHatch*(1.-em)*(.34*h*(1.-smoothstep(.05,.2,lum))+.3*h2*(1.-smoothstep(.02,.09,lum)));
   col=mix(col,vC.rgb*(1.+uFlash*.3),em);}
  float d=distance(vW,uFocus)*uFogD;float f=1.-exp(-d*d);float hf=exp(-max(vW.y,0.)*uFogH);f=max(f,uFogMin*(.6+.4*hf))*(1.-em*.75);
- gl_FragColor=vec4(mix(col,uFog*(1.+uFlash*.8),clamp(f,0.,1.)),uAlpha);}`;
+ gl_FragColor=vec4(mix(col,uFog*(1.+uFlash*.8),clamp(f,0.,1.)),al);}`;
 // depth pass: distance from camera packed into 2 bytes
 const DVS=`attribute vec3 aP;attribute vec4 aC;uniform mat4 uVP,uM;uniform float uMat,uTime,uWave;uniform vec4 uRip;varying vec3 vW;
 ${WAVE}
@@ -217,16 +227,16 @@ function smoothNormals(v,n,cs=.67){const nv=n/13,qx=new Int32Array(nv),qy=new In
   for(let i=0;i<nv;i++){const o=i*13;v[o+3]=out[i*3];v[o+4]=out[i*3+1];v[o+5]=out[i*3+2];}}
 function mesh(g,flat){if(!flat&&g.n)smoothNormals(g.v,g.n,g.cs);const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,g.v.subarray(0,g.n),gl.STATIC_DRAW);return{b,n:g.n/13};}
 const R={items:[],lights:[],fog:[.075,.15,.165],fogD:1/30,fogMin:0,fogH:.15,focus:[0,0,0],amb:[.36,.47,.5],sunC:[.34,.42,.46],scale:1,outline:false,hatch:false,vp:null,w:1,h:1,
-  t:0,wind:[1,.35],wave:0,flash:0,wet:0,rip:[0,0,0,0],mist:{on:true,den:1,top:3.4,col:[.32,.44,.45],steps:10,maxD:90},eye:[0,0,0],uw:0};
+  t:0,wind:[1,.35],wave:0,flash:0,wet:0,rip:[0,0,0,0],rg:new Float32Array(32),fl:[0,0,0,0],mist:{on:true,den:1,top:3.4,col:[.32,.44,.45],steps:10,maxD:90},eye:[0,0,0],uw:0};
 const I4=mT(0,0,0);
 // mat: 0 default, 1 ground, 2 water, 3 vegetation (sway), 5 creature skin
-function draw(m,mat,out=.035,alpha=1,mode=0){R.items.push({m,mat:mat||I4,out,alpha,mode});if(m.sleeve)R.items.push({m:m.sleeve,mat:mat||I4,out:0,alpha:alpha*.42,mode});}
+function draw(m,mat,out=.035,alpha=1,mode=0){if(!m)return;R.items.push({m,mat:mat||I4,out,alpha,mode});if(m.sleeve)R.items.push({m:m.sleeve,mat:mat||I4,out:0,alpha:alpha*.42,mode});}
 function light(x,y,z,r,c){R.lights.push([x,y,z,r,c[0],c[1],c[2]]);}
 function bindMesh(m,A){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.vertexAttribPointer(A.aP,3,gl.FLOAT,false,52,0);if(A.aN!=null&&A.aN>=0)gl.vertexAttribPointer(A.aN,3,gl.FLOAT,false,52,12);if(A.aC!=null&&A.aC>=0)gl.vertexAttribPointer(A.aC,4,gl.FLOAT,false,52,24);if(A.aO!=null&&A.aO>=0)gl.vertexAttribPointer(A.aO,3,gl.FLOAT,false,52,40);}
 function bindSkin(m,P){gl.bindBuffer(gl.ARRAY_BUFFER,m.sk);gl.vertexAttribPointer(P.A.aBi,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(P.A.aBw,3,gl.FLOAT,false,24,12);gl.uniform4fv(P.U.uB,m.bones);}
 function useAttrs(A,list){for(let i=0;i<8;i++)gl.disableVertexAttribArray(i);for(const k of list)if(A[k]!=null&&A[k]>=0)gl.enableVertexAttribArray(A[k]);}
 function resize(){const w=floor(innerWidth*R.scale),h=floor(innerHeight*R.scale);if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}R.w=w;R.h=h;const hc=$('hud2d');if(hc.width!==innerWidth||hc.height!==innerHeight){hc.width=innerWidth;hc.height=innerHeight;}}
-function setCommon(U){gl.uniformMatrix4fv(U.uVP,false,R.vp);if(U.uTime)gl.uniform1f(U.uTime,R.t);if(U.uWave)gl.uniform1f(U.uWave,R.wave);if(U.uRip)gl.uniform4fv(U.uRip,R.rip);if(U.uWind)gl.uniform2fv(U.uWind,R.wind);if(U.uCam)gl.uniform3fv(U.uCam,R.eye);}
+function setCommon(U){gl.uniformMatrix4fv(U.uVP,false,R.vp);if(U.uTime)gl.uniform1f(U.uTime,R.t);if(U.uWave)gl.uniform1f(U.uWave,R.wave);if(U.uRip)gl.uniform4fv(U.uRip,R.rip);if(U.uWind)gl.uniform2fv(U.uWind,R.wind);if(U.uFl)gl.uniform4fv(U.uFl,R.fl);if(U.uRg)gl.uniform4fv(U.uRg,R.rg);if(U.uCam)gl.uniform3fv(U.uCam,R.eye);}
 const localLightData=new Float32Array(NL*4),localLightColors=new Float32Array(NL*3);
 function render(eye,tgt,fov,up){
   resize();R.eye=eye;R.vp=mMul(mPersp(fov,R.w/R.h,.3,900),mLook(eye,tgt,up||[0,1,0]));
@@ -239,7 +249,7 @@ function render(eye,tgt,fov,up){
   if(mist){const dw=max(1,floor(R.w/2)),dh=max(1,floor(R.h/2));depthFB(dw,dh);if(DF.ok){gl.bindFramebuffer(gl.FRAMEBUFFER,DF.fb);gl.viewport(0,0,dw,dh);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.disable(gl.BLEND);
     for(const P of[PD,PDS]){const sk=P===PDS;gl.useProgram(P.p);useAttrs(P.A,sk?['aP','aBi','aBw']:['aP']);setCommon(P.U);
-      for(const it of R.items)if(!it.m.sk===!sk&&it.alpha>=1&&it.mode!==3&&!it.nodepth){if(sk)bindSkin(it.m,P);bindMesh(it.m,P.A);gl.uniformMatrix4fv(P.U.uM,false,it.mat);gl.uniform1f(P.U.uMat,it.mode);gl.drawArrays(gl.TRIANGLES,0,it.m.n);}}
+      for(const it of R.items)if(!it.m.sk===!sk&&(it.alpha>=1||it.mode===7&&it.alpha>.9)&&it.mode!==3&&!it.nodepth){if(sk)bindSkin(it.m,P);bindMesh(it.m,P.A);gl.uniformMatrix4fv(P.U.uM,false,it.mat);gl.uniform1f(P.U.uMat,it.mode);gl.drawArrays(gl.TRIANGLES,0,it.m.n);}}
     gl.bindFramebuffer(gl.FRAMEBUFFER,null);}}
   // 2) main pass: static meshes, then skinned ones
   gl.viewport(0,0,R.w,R.h);const fc=R.fog.map(c=>c*(1+R.flash*.8));gl.clearColor(fc[0],fc[1],fc[2],1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);
@@ -327,7 +337,7 @@ function auInit(){if(AU.ctx)return;const C=window.AudioContext||window.webkitAud
   auVol();}catch(e){console.error('Web Audio',e);AU.ctx?.close();AU.ctx=null;}}
 function auVol(){if(!AU.ctx)return;AU.master.gain.value=AU.vol;AU.amb.gain.value=AU.ambVol;}
 // room acoustics: wet reverb in stone halls and the cave, a short dry room indoors, open air outside
-function auRoom(){if(!AU.ctx||!AU.rvb)return;const r=S.inside,w=r==='cave'||r==='rlyeh'?.85:r==='church'||r==='cellar'?.6:r?.28:S.halluc||S.vision?.5:.12;AU.rvb.gain.setTargetAtTime(w,AU.ctx.currentTime,.4);}
+function auRoom(){if(!AU.ctx||!AU.rvb)return;const r=S.inside,w=r==='cave'||r==='rlyeh'||r==='a5sea'?.85:r==='a5hill'?.1:r==='a5bell'||r==='a5lab'?.55:r==='church'||r==='cellar'?.6:r?.28:S.halluc||S.vision?.5:.12;AU.rvb.gain.setTargetAtTime(w,AU.ctx.currentTime,.4);}
 function stormAudio(k,uw){if(!AU.ctx)return;const t=AU.ctx.currentTime;AU.rainL.g.gain.setTargetAtTime(.16*k,t,.5);AU.gust.g.gain.setTargetAtTime(.22*k,t,.5);AU.gust.fl.frequency.setTargetAtTime(260+k*320,t,.8);AU.surf.g.gain.setTargetAtTime(.25*k,t,.6);
   AU.wind.g.gain.setTargetAtTime(.07+.12*k,t,.6);AU.mfl.frequency.setTargetAtTime(uw?420:20000,t,uw?.08:.3);}
 function tone(f,d,o={}){if(!AU.ctx||!isFinite(f)||!isFinite(d)||d<=0||(o.to!=null&&!(o.to>0))||!isFinite(o.delay||0))return;const c=AU.ctx,t=c.currentTime+(o.delay||0),os=c.createOscillator(),g=c.createGain();os.type=o.type||'sine';os.frequency.setValueAtTime(f,t);if(o.to)os.frequency.exponentialRampToValueAtTime(o.to,t+d);
