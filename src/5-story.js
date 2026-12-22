@@ -143,7 +143,8 @@ IG.bx(205,-.12,-17,190,.06,74,H('#030506'));
 function iRound(cx,cz,r,h,c,n=22){const L=2*r*sin(PI/n)+.1;
   for(let i=0;i<n;i++){const am=(i+.5)/n*2*PI,x=cx+sin(am)*r,z=cz+cos(am)*r;if(abs(atan2(sin(am),cos(am)))<.2){IG.at(mM(mT(x,2.1,z),mRy(am)),()=>IG.bx(0,0,0,L,h-2.1,.5,c));continue;}const hh=h;
     IG.at(mM(mT(x,0,z),mRy(am)),()=>{IG.bx(0,0,0,L,hh,.5,c);for(let y=.5;y<hh-.1;y+=.55)IG.bx(0,y,0,L+.03,.05,.54,H('#2c3130'));IG.bx(0,0,0,L+.08,.3,.6,H('#3a403e'));IG.bx(0,hh,0,L+.06,.08,.56,H('#3a403e'));});
-    col(x-.55,z-.55,x+.55,z+.55,3);}}
+    col(x-.55,z-.55,x+.55,z+.55,3);}
+  col(cx-1.1,cz+r+.25,cx+1.1,cz+r+.6,3);}   // the doorway is closed behind the threshold, as in iShell: the way out is the door interaction
 {const cx=140,cz=-36,r=3.8,LW=H('#a8a394');IG.cyl(cx,-.03,cz,r+.3,r+.3,.05,24,H('#262a29'));
  for(let k=0;k<3;k++)IG.cyl(cx,-.02+k*.005,cz,r-.2-k*1.2,r-.2-k*1.2,.05,24,H(['#5a605e','#525856','#626866'][k]));
  iRound(cx,cz,r,3.2,LW);IG.cyl(cx,3.2,cz,r+.4,r+.4,.14,22,H('#2c302f'));for(let k=0;k<4;k++)IG.at(mM(mT(cx,3.0,cz),mRy(k*PI/4)),()=>IG.bx(0,0,0,2*r,.2,.2,PAL.woodD));
