@@ -28,10 +28,12 @@ function house(x0,z0,x1,z1,o={}){const h=o.h||3.2,wc=H(o.wall||PAL.wall[floor(rn
   const dx=o.door==null?cx:o.door;W.bx(dx,0,z1+.04,1,2,.1,PAL.woodD);W.bx(dx,2,z1+.05,1.25,.14,.14,PAL.wood);
   for(const wx of[x0+1.5,x1-1.5]){if(abs(wx-dx)<1.3)continue;W.bx(wx,1.3,z1+.03,1.05,1.05,.08,PAL.wood);W.bx(wx,1.38,z1+.06,.8,.85,.08,rnd()<(o.lit??.4)?PAL.lit:PAL.unlit);}
   if(!o.noCh)W.bx(x0+1.2,h+.6,cz-.5,.6,1.8,.6,PAL.stone);}
+// houses the flood tears apart in act V (16 the shop, 24, 26), the crane and the schooner are separate meshes: act V hides or moves them
+const RUINED=[16,24,26],GONE={},goneGeo=k=>GONE[k]||(GONE[k]={g:new Geo(.06),off:false,cols:[]});
 const BLD=[];
 HOUSES.forEach((b,i)=>{const[x0,z0,x1,z1,o]=b;BLD.push([x0,z0,x1,z1]);const cx=(x0+x1)/2,cz=(z0+z1)/2;
-  if(!W.at(mT(cx,0,cz),()=>W.model('house_'+i)))house(x0,z0,x1,z1,o);
-  col(x0,z0,x1,z1,8);
+  const RU=RUINED.includes(i),G=RU?goneGeo('h'+i).g:W;if(!G.at(mT(cx,0,cz),()=>G.model('house_'+i)))house(x0,z0,x1,z1,o);
+  const hc=col(x0,z0,x1,z1,8);if(RU)GONE['h'+i].cols.push(hc);
   // lit windows glow a little into the mist
   if(o.lit)LAMPS.push([cx,1.6,z1+1.2,6,[.7,.45,.2]]);});
 
@@ -129,10 +131,10 @@ prop('anchor',16.5,0,43.6,.4,1,null,null);prop('cart',-20.5,0,-10.2,.3,1,null,nu
  // west quay: jetties, moored boats, a schooner, a cargo crane, net racks, drying racks, crates and barrels
  for(const jx of[-60,-88,-126]){W.bx(jx,-.25,54,3,.3,15,H('#5c4a38'));for(let z=47;z<62;z+=1.2)W.bx(jx,.04,z,3,.03,.07,PAL.woodD);for(let z=49;z<62;z+=3.5)for(const s of[-1.4,1.4])W.cyl(jx+s,-2.2,z,.18,.18,3.1,5,PAL.woodD);
    boat(jx+3.2,53,0,'#5a4a3a',0);boat(jx-3.1,57,.08,'#4f5a56',1);}
- prop('schooner',-106,-1.25,57,0,1,null,()=>{W.bx(0,.5,0,4,2.2,15,H('#3e3a34'));W.cyl(0,2,-2.6,.14,.08,10,6,PAL.woodD);W.cyl(0,2,2,.14,.08,8.5,6,PAL.woodD);});
+ {const G=goneGeo('schooner').g;prop('schooner',-106,-1.25,57,0,1,null,()=>{G.bx(0,.5,0,4,2.2,15,H('#3e3a34'));G.cyl(0,2,-2.6,.14,.08,10,6,PAL.woodD);G.cyl(0,2,2,.14,.08,8.5,6,PAL.woodD);},G);}
  LAMPS.push([-106,2.4,59.8,6,[1,.72,.4]]);
- {const cx=-116,cz=44.4;W.cyl(cx,0,cz,.4,.3,6.5,6,PAL.woodD);W.at(mM(mT(cx,5.6,cz),mRy(.5),mRx(-1.1)),()=>W.cyl(0,0,0,.18,.12,7,6,PAL.wood));const tip=[cx+sin(.5)*6.3,5.6+cos(1.1)*7*.42+.4,cz+cos(.5)*6.3*.92];
-  W.bx(tip[0],2.1,tip[2],.03,tip[1]-2.1,.03,H('#7a6a50'));W.bx(tip[0],1.3,tip[2],1,.8,.8,PAL.wood);W.bx(cx,0,cz,1.6,.3,1.6,PAL.stone);col(cx-.8,cz-.8,cx+.8,cz+.8,2);}
+ {const cx=-116,cz=44.4,CG=goneGeo('crane').g;CG.cyl(cx,0,cz,.4,.3,6.5,6,PAL.woodD);CG.at(mM(mT(cx,5.6,cz),mRy(.5),mRx(-1.1)),()=>CG.cyl(0,0,0,.18,.12,7,6,PAL.wood));const tip=[cx+sin(.5)*6.3,5.6+cos(1.1)*7*.42+.4,cz+cos(.5)*6.3*.92];
+  CG.bx(tip[0],2.1,tip[2],.03,tip[1]-2.1,.03,H('#7a6a50'));CG.bx(tip[0],1.3,tip[2],1,.8,.8,PAL.wood);CG.bx(cx,0,cz,1.6,.3,1.6,PAL.stone);GONE.crane.cols.push(col(cx-.8,cz-.8,cx+.8,cz+.8,2));}
  for(const nx of[-132,-80,-70,-50])prop('netrack',nx,0,39,0,1,null,()=>{W.bx(-1.6,0,0,.12,2,.12,PAL.woodD);W.bx(1.6,0,0,.12,2,.12,PAL.woodD);W.bx(0,1.2,0,3.2,1.5,.05,H('#48564e'));}),col(nx-1.7,38.9,nx+1.7,39.1,2);
  for(const[x,z]of[[-96,40.4],[-139,30]]){for(const s of[-1.5,1.5])W.bx(x+s,0,z,.1,1.9,.1,PAL.woodD);for(const y of[1.25,1.75]){W.bx(x,y,z,3.1,.04,.04,PAL.woodD);for(let k=0;k<9;k++)W.sph(x-1.3+k*.32,y-.22,z,.05,.2,.03,H(k%2?'#8a9a94':'#a89a7a'),5,3);}col(x-1.6,z-.1,x+1.6,z+.1,1.8);}
  [[-120,40.6],[-118.8,40.8,.9],[-102,40.4],[-101,39.4,.9],[-84,40.6],[-74,40.8],[-73,39.8,.9],[-54,40.6],[-130,24],[-131,25.2,.9],[-104.4,37.8],[-79,-11.2],[-79.6,-10.2,.9],[-135,-11.6],[-66.2,-1]].forEach(c=>crate(c[0],c[1],c[2]||1.1,rr(-.2,.2)));
@@ -247,3 +249,4 @@ function los(x0,z0,x1,z1,low){const dx=x1-x0,dz=z1-z0;for(let i=0;i<cols.length;
     if(abs(dz)<1e-6){if(z0<c.z0||z0>c.z1)continue;}else{let a=(c.z0-z0)/dz,b=(c.z1-z0)/dz;if(a>b){const t=a;a=b;b=t;}t0=max(t0,a);t1=min(t1,b);if(t0>t1)continue;}
     return false;}return true;}
 const M_world=mesh(W),M_far=mesh(FAR),M_ground=mesh(GR),M_sea=mesh(SEA),M_veg=mesh(VEG);
+for(const k in GONE)GONE[k].m=mesh(GONE[k].g);

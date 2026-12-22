@@ -11,7 +11,7 @@ description: Проверка физики игры «Зов из тумана»
 ```bash
 node .claude/skills/game-physics-testing/scripts/physics.js                      # town, cellar, act4_city, ~15 с
 node .claude/skills/game-physics-testing/scripts/physics.js --stage=cave,rlyeh   # свои этапы
-node .claude/skills/game-physics-testing/scripts/physics.js --stage=all          # все 30 этапов, ~2 минуты
+node .claude/skills/game-physics-testing/scripts/physics.js --stage=all          # все 40 этапов, ~3 минуты
 ```
 Ещё есть `--seed=N` (другой случайный ввод), `--json=файл`, `--html=файл` (другая сборка, удобно для сравнения «до/после»). Код выхода 1, если есть провалы.
 

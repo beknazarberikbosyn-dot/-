@@ -49,6 +49,6 @@ async function pool(items, fn, n = Math.max(1, Math.min(4, os.cpus().length - 1)
   return out;
 }
 const arg = (name, def) => { const a = process.argv.find(x => x.startsWith('--' + name + '=')); return a ? a.slice(name.length + 3) : process.argv.includes('--' + name) ? true : def; };
-const STAGES = ['town','pub','back','cellar','alarm','stalk','doctor','play','upstairs','paul','church','churchin','cave','rlyeh','return','chase','defense','escort','chapelend','act4_chapel','act4_street','act4_church','act4_records','act4_first_change','act4_market','act4_city','act4_escort','act4_revelation','act4_quay','act4_finale'];
+const STAGES = ['town','pub','back','cellar','alarm','stalk','doctor','play','upstairs','paul','church','churchin','cave','rlyeh','return','chase','defense','escort','chapelend','act4_chapel','act4_street','act4_church','act4_records','act4_first_change','act4_market','act4_city','act4_escort','act4_revelation','act4_quay','act4_finale','act5_quay','act5_church','act5_walter','act5_flood','act5_lab','act5_boat','act5_bell','act5_road','act5_last','act5_epilogue'];
 const pickStages = def => { const s = arg('stage'); return !s || s === true ? def : s === 'all' ? STAGES : s.split(','); };
 module.exports = { launch, openStage, pool, arg, pickStages, STAGES, INDEX };
