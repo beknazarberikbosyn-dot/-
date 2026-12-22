@@ -39,7 +39,9 @@
 | `tools/json2models.py` | JSON-экспорт → `src/models.js` |
 | `tools/tripo_cthulhu.py` | Ктулху из модели Tripo: поворот, Decimate, склейка швов, 24 кости, веса (`weights_hybrid`), цвет по вершинам `vc`, экспорт `cth_full` с весами |
 | `tools/addmodel.py` | влить JSON модели в `src/models.js` (заменяет одноимённые) |
+| `tools/harness.js` | общий запускатель игры в headless Chromium: сразу нужный этап, ручной шаг кадров `__step`; на нём работают навыки проверки |
 
 ## Тестирование
+Навыки (`.claude/skills/`): `game-physics-testing` — столкновения, движение, двери, обломки; `webgl-game-audit` — ошибки GL, утечки, нагрузка, снимки этапов. Запускать после `./build.sh`.
 В игре: **F2** (или `) — меню разработчика; адрес `index.html#dev=этап` сразу запускает нужный этап.
 Headless Chrome + Playwright (SwiftShader: очень медленно, ~1 кадр/с на полном разрешении). Приёмы: `DBG.R.scale=.3` между кадрами, `DBG.S.ts` — ускорение игрового времени, `DBG.toPlay(этап)` — пропуск вступления до этапа `'town'|'pub'|'back'|'cellar'|'alarm'|'stalk'|'doctor'|'play'|'upstairs'|'paul'|'church'|'churchin'|'cave'|'rlyeh'|'return'|'chase'|'defense'|'escort'|'chapelend'|'act4_chapel'|'act4_street'|'act4_church'|'act4_records'|'act4_first_change'|'act4_market'|'act4_city'|'act4_escort'|'act4_revelation'|'act4_quay'|'act4_finale'` (`'play'` — комендантский час в кабинете доктора), `DBG.halluc(1..4)` — галлюцинация, `DBG.sacrifice()` — кат-сцена смерти. Скриншоты делать при `R.scale=1`.
