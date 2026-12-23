@@ -59,18 +59,17 @@ const SKN=(()=>{const D=typeof MODELS!=='undefined'&&MODELS.cth_full,M=D&&D.w&&g
   const P=M.pos,nv=P.length/3,ix=M.idx,nt=ix.length/3,bn=D.bn,bi={};bn.forEach((n,i)=>bi[n]=i);
   const B=bn.map(n=>({n,p:D.b[n].p?bi[D.b[n].p]:-1,h:D.b[n].h,t:D.b[n].t}));
   // static vertex data (rest pose) + bone indices/weights per corner; the vertex shader does the skinning
-  const g=new Geo(0);g.grow(nt*39);const VC=D.vc&&b64(D.vc,Uint8Array),W=b64(D.w,Uint8Array),sd=new Float32Array(nt*18);let nc=0;
+  const g=new Geo(0);g.grow(nt*VST*3);const VC=D.vc&&b64(D.vc,Uint8Array),W=b64(D.w,Uint8Array),sd=new Float32Array(nt*18);let nc=0;
   const sn=new Float32Array(nv*3);for(let v=0;v<nv;v++)sn.set(vNorm([M.sn[v*3],M.sn[v*3+1],M.sn[v*3+2]]),v*3);
   for(let t=0;t<nt;t++){const f=[ix[t*3],ix[t*3+1],ix[t*3+2]];
     for(const v of f){const o=M.ao[v]/255*.62+.38,n=[sn[v*3],sn[v*3+1],sn[v*3+2]],col=VC?[VC[v*3]/255,VC[v*3+1]/255,VC[v*3+2]/255]:M.pal[M.tc[t]];
       g.vert([P[v*3],P[v*3+1],P[v*3+2]],n,[col[0]*o,col[1]*o,col[2]*o,0],n);for(let k=0;k<3;k++){sd[nc*6+k]=W[v*6+k];sd[nc*6+3+k]=W[v*6+3+k]/255;}nc++;}}
-  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,g.v.subarray(0,g.n),gl.STATIC_DRAW);
-  const sb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,sd,gl.STATIC_DRAW);
+  const m=mesh(g,true,0,sd);m.bones=new Float32Array(B.length*12);
   const h=n=>B[bi[n]].h,L1=vLen(vSub(h('farm_L'),h('uarm_L'))),L2=vLen(vSub(h('hand_L'),h('farm_L')));
   // rest pole of each elbow (model space): pushed out along the elbow's own bend so the IK keeps the model's twist
   const pole=['L','R'].map(s=>{const S=h('uarm_'+s),E=h('farm_'+s),W=h('hand_'+s),m=vSc(vAdd(S,W),.5);return vAdd(E,vSc(vSub(E,m),3));});
   const sx=h('uarm_R')[0]>0?1:-1;   // side sign of the 'R' bones in game x
-  return{B,bi,nv,nc,m:{b:buf,n:nc,sk:sb,bones:new Float32Array(B.length*12)},L1,L2,pole,sx,
+  return{B,bi,nv,nc,m,L1,L2,pole,sx,
     // hand (wrist) targets relative to the root: at rest, raised, spread, reaching. Kept close to rest: the arms are fused with
     // the tentacles and wings, and a long swing drags that skin into thin stretched strips
     ht:{rest:[20,17,-22.5],up:[22,27,-20],down:[23,21,-20],reach:[17,17,-28]}};})();
@@ -212,7 +211,7 @@ function updImps(dt,u){for(const im of FIN.imps){if(u<im.t0)continue;
 function impMat(im){const sp=vLen(im.v);if(sp>.6)im.f=vNorm(im.v);const f=im.f||[0,0,1],k=clamp(sp/25,0,1);
   const up=vNorm(vAdd([0,1,0],vSc([f[0],0,f[2]],.7*k)));return mM(mBasis(im.p,vSc(up,-1),vSc(f,-1)),mS(1.15,1.15,1.15));}
 function drawImp(im){if(!im.on)return;const B=impMat(im),fl=sin(im.flap)*.85+.15;
-  draw(IMP.body,B,.03,1,5);draw(IMP.wL,mM(B,mT(-.1,.3,.18),mRz(-fl)),.02,1,5);draw(IMP.wR,mM(B,mT(.1,.3,.18),mRz(fl)),.02,1,5);}
+  draw(IMP.body,B,.03,1,0);draw(IMP.wL,mM(B,mT(-.1,.3,.18),mRz(-fl)),.02,1,0);draw(IMP.wR,mM(B,mT(.1,.3,.18),mRz(fl)),.02,1,0);}
 function impCentroid(){let c=[0,0,0],n=0;for(const im of FIN.imps)if(im.on){c=vAdd(c,im.p);n++;}return n?vSc(c,1/n):null;}
 function impCry(v){for(let k=0;k<3;k++){const f=1100+Math.random()*700;tone(f,.3+Math.random()*.35,{type:'sawtooth',vol:v,to:f*.45,lp:3600,delay:k*.12+Math.random()*.1});}}
 function scream(d){tone(620,d,{type:'sawtooth',vol:.13,to:380,lp:2600});tone(655,d,{type:'sawtooth',vol:.09,to:410,lp:2600});}
@@ -369,23 +368,27 @@ function drawAll(){talkFrame();poseFrame();
   for(const e of EGGS){if(S.eggs[e.id]||!(e.id==='book'?S.inRoom:S.explore)||FIN.on||A5.on||S.mode==='finale')continue;draw(M_egg,mM(mT(e.x,e.y+.55+sin(S.t*2.4+e.x)*.07,e.z),mRy(S.t*1.8)),0);}
   drawStory();doorDraw();drawFinale();}
 // the hero's own arms in first person: swing on attack, raised on block, the weapon in the right hand
-function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f),sw=P.mv?sin(P.ph)*.03:0;if(S.tied)return;if(A5.on&&LAB.turn&&LAB.turn.t>.3){labHands(e,f,r,up);return;}if(S.rifle){drawFpRifle(e,f,r,up);return;}
+function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f),sw=(S.shakeOn?sin(P.ph)*.03*GAIT.k:0)+GAIT.lagY*-1;if(S.tied)return;if(A5.on&&LAB.turn&&LAB.turn.t>.3){labHands(e,f,r,up);return;}if(S.rifle){drawFpRifle(e,f,r,up);return;}
   for(const s of[1,-1]){if(S.fpPose&&s>0){let pl=S.fpPose==='palm',sp=vAdd(e,vAdd(vAdd(vSc(r,.3),vSc(up,-.48)),vSc(f,-.05))),tip=vAdd(sp,vAdd(vAdd(vSc(f,pl?.52:.62),vSc(up,pl?.38:.5)),vSc(r,-.14)));
       if(!pl)tip=vAdd(tip,vSc(r,-.2));let cu;[tip,cu]=fpSmooth(s,sp,tip,r,up,f,pl?.05:.95);S.fpHand=vAdd(tip,vSc(f,.06));fpArm(sp,tip,s,pl?r:up,f,false,cu,vNorm(vAdd(f,vSc(up,pl?-.1:-.25))));continue;}
     if(s<0&&A5.on&&A5.lant){const sp=vAdd(e,vAdd(vAdd(vSc(r,-.34),vSc(up,-.44)),vSc(f,.12)));const[tip,cu]=fpSmooth(s,sp,vAdd(e,vAdd(vAdd(vSc(r,-.33),vSc(up,-.1+sw*.6)),vSc(f,.6))),r,up,f,1.45);fpArm(sp,tip,s,up,f,false,cu,vNorm(vAdd(f,vSc(up,-.35))));a5Lantern(vAdd(tip,vAdd(vSc(f,.07),[0,-.03,0])),1.05,sin(P.ph)*.06*P.mv);continue;}
     let a=0;if(s>0&&P.atk>0){const t=1-P.atk/.28;a=P.shove?sin(t*PI)*.5:sin(t*PI)*1.1;}if(P.block)a=.55;if(P.shove&&P.atk>0)a=sin((1-P.atk/.28)*PI)*.5;
-    const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.3),vSc(up,-.48+sw)),vSc(f,-.05)));const[tip,cu]=fpSmooth(s,sp,vAdd(sp,vAdd(vAdd(vSc(f,.48+a*.25),vSc(up,.1+a*.42)),vSc(r,-s*(.06+a*.12)))),r,up,f,s>0&&S.weapon?1.5:P.block||P.atk>0?1.3:.45);
+    const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.3),vSc(up,-.48+sw)),vSc(f,-.05)));const gb=s>0?grabHand(e,r,up,f):null;let gp=vAdd(sp,vAdd(vAdd(vSc(f,.48+a*.25),vSc(up,.1+a*.42+(S.shakeOn?s*sin(P.ph)*.022*GAIT.k:0))),vSc(r,-s*(.06+a*.12)+GAIT.lag))),gc=s>0&&S.weapon?1.5:P.block||P.atk>0?1.3:.45;if(gb){gp=vLerp(gp,gb.p,gb.w);gc=lerp(gc,gb.c,gb.w);}const[tip,cu]=fpSmooth(s,sp,gp,r,up,f,gc);
     fpArm(sp,tip,s,up,f,s>0&&!!S.weapon,cu);}}
-function atmosphere(){const q=R.scale,M=R.mist;M.steps=q>=1?10:q>=.8?7:0;M.on=M.steps>0;
+// picture presets: [render scale, mist steps, MSAA, moon shadow map, lamp shadows, ambient occlusion, bloom, relief of materials]
+const QUAL={low:[.6,0,0,0,0,0,0,.7],mid:[.8,7,2,1024,1,1,1,1],high:[1,12,4,2048,2,1,1,1]};
+function setQual(k){const q=QUAL[k]||QUAL.high;R.scale=q[0];R.msteps=q[1];R.q={sm:q[2],sh:q[3],ls:q[4],ao:q[5],bl:q[6],det:q[7]};}
+setQual(matchMedia('(pointer:coarse)').matches?'mid':'high');$('sQ').value=matchMedia('(pointer:coarse)').matches?'mid':'high';
+function atmosphere(){const q=R.scale,M=R.mist;M.steps=q<.5?0:R.msteps;M.on=M.steps>0;R.sky=null;R.damp=0;R.flW=null;R.grade=[1.02,.12,.5,1.22];R.sun=[-.42,.72,.4];R.aoR=.55;
   if(A5.on&&!R.uw&&!S.vision&&!S.halluc){a5Atmo(M);return;}
   if(S.vision||S.halluc){visionAtmo(M);return;}
   if(S.inside==='rlyeh'){rlAtmo(M);return;}
   if(R.uw){R.fog=[.012,.05,.056];R.fogD=1/30;R.fogMin=0;R.amb=[.12,.2,.22];R.sunC=[.05,.1,.12];M.on=false;return;}
-  R.sunC=[.34,.42,.46];
-  if(FIN.on){const g=FIN.u>0?kf(FIN.u,4,20):0;R.fog=[lerp(.06,.13,g),lerp(.13,.25,g),lerp(.145,.27,g)];R.fogD=S.fogK/lerp(80,175,g);R.fogMin=.03;R.fogH=.04;R.amb=[.3,.41,.45];
+  R.sunC=[.42,.53,.62];R.damp=.38;R.flW=1;
+  if(FIN.on){const g=FIN.u>0?kf(FIN.u,4,20):0;R.fog=[lerp(.06,.13,g),lerp(.13,.25,g),lerp(.145,.27,g)];R.fogD=S.fogK/lerp(80,175,g);R.fogMin=.03;R.fogH=.04;R.amb=[.3,.41,.45];R.sky={top:[.03,.065,.085],m:.5,cl:1.15};
     M.den=.75*S.fogK;M.top=6.5;M.col=[.22,.32,.34];M.maxD=80;return;}
-  if(S.inside){const I=ROOMS[S.inside];R.fog=I.fog||[.025,.03,.032];R.amb=I.amb||[.28,.3,.3];R.sunC=[.1,.12,.13];R.fogD=1/60;R.fogMin=0;R.fogH=.05;M.den=(I.mist||.22)*S.fogK;M.top=1.5;M.col=[.16,.17,.17];M.maxD=40;return;}
-  R.fog=[.075,.15,.165];R.amb=[.36,.47,.5];R.fogH=.15;M.col=[.3,.42,.43];M.maxD=90;
+  if(S.inside){const I=ROOMS[S.inside];R.fog=I.fog||[.025,.03,.032];R.amb=(I.amb||[.28,.3,.3]).map(c=>c*.86);R.sunC=[.05,.06,.065];R.damp=I.damp||0;R.flW=0;R.grade=I.grade||[1.03,.15,.55,1.25];R.aoR=.42;R.fogD=1/60;R.fogMin=0;R.fogH=.05;M.den=(I.mist||.22)*S.fogK;M.top=1.5;M.col=[.16,.17,.17];M.maxD=40;return;}
+  R.fog=[.07,.128,.15];R.amb=[.3,.385,.42];R.sky={top:[.02,.042,.062],moon:[-.42,.5,.62],m:1,cl:1};R.fogH=.15;M.col=[.3,.42,.43];M.maxD=90;
   if(S.mode==='drive'||S.mode==='title'){R.fogD=S.fogK/30;R.fogMin=.03;M.den=.75*S.fogK;M.top=3.2;}else{R.fogD=S.fogK/25;R.fogMin=.05*S.fogK;M.den=1.05*S.fogK;M.top=3.5;}
   if(A4.on)a4Atmo(M);}
 let last=0;
@@ -398,7 +401,7 @@ function frame(now){const dt=min(.05,(now-last)/1000||.016)*(S.ts||1);last=now;
     updFinale(dt);stageTick(dt);PT.update(dt,CAM.eye);if(S.hud||S.mode==='finale')updHud(dt);}
   camGoal();if(document.pointerLockElement===cv&&(S.pause||S.mode!=='play'||S.camFn))document.exitPointerLock();const k=S.fast||S.fpPlay&&!S.camBlend?1:1-exp(-dt*CAM.rate);if(S.fpPlay&&S.camBlend)S.camBlend=max(0,S.camBlend-dt);for(let i=0;i<3;i++){CAM.eye[i]=lerp(CAM.eye[i],CAM.ge[i],k);CAM.tgt[i]=lerp(CAM.tgt[i],CAM.gt[i],k);}
   S.shake=max(0,S.shake-dt*1.4);const sh=S.shakeOn?S.shake*(CAM.fp?.22:.55):0,eye=[CAM.eye[0]+(Math.random()-.5)*sh,CAM.eye[1]+(Math.random()-.5)*sh,CAM.eye[2]+(Math.random()-.5)*sh];
-  atmosphere();R.focus=S.focus?S.focus():CAM.fp?CAM.eye:[P.x,0,P.z];drawAll();let up=null;if(CAM.roll){const f=vNorm(vSub(CAM.tgt,eye)),r=vNorm(vCross(f,[0,1,0])),u=vCross(r,f);up=vAdd(vSc(u,cos(CAM.roll)),vSc(r,sin(CAM.roll)));}render(eye,CAM.tgt,CAM.fov,up);hud2d();requestAnimationFrame(frame);}
+  atmosphere();R.focus=S.focus?S.focus():CAM.fp?CAM.eye:[P.x,0,P.z];drawAll();let up=null;const rl=(CAM.roll||0)+(S.fpPlay&&!P.lie?GAIT.roll:0);if(rl){const f=vNorm(vSub(CAM.tgt,eye)),r=vNorm(vCross(f,[0,1,0])),u=vCross(r,f);up=vAdd(vSc(u,cos(rl)),vSc(r,sin(rl)));}render(eye,CAM.tgt,CAM.fov,up);hud2d();requestAnimationFrame(frame);}
 // title backdrop
 devBoot();$('title').style.display='flex';S.camFn=()=>{CAM.ge=[-23,15,-279];CAM.gt=[-28,0,-292];};S.focus=()=>[-28,0,-289];camSnap();drawFace();requestAnimationFrame(frame);
 // debug / test hooks

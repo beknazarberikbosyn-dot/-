@@ -42,8 +42,8 @@ function crwInit(){if(CRW.length)return;
     crwNew({vi,b,x,z,rot:PI,mo:4,goal:4,beh:'rage',pts,pi:0,sp:1.1,on:false,hunter:true});
   CRW.forEach(c=>{if(c.beh==='hold'||c.beh==='sea'||c.lie)c.hold=1;});}
 // ---------------------------------------------------------------- behaviour
-function crwSees(c){const dx=P.x-c.x,dz=P.z-c.z,dp=hypot(dx,dz),r=S.crouch?5.5:P.running?15:10.5;let da=atan2(dx,dz)-c.rot;da=((da+PI)%(2*PI)+2*PI)%(2*PI)-PI;
-  return{dp,vis:dp<r&&abs(da)<(c.hs==='search'?1.7:1.15)&&los(c.x,c.z,P.x,P.z,false),hear:dp<(S.crouch?1.8:P.running?6:3.6),r};}
+function crwSees(c){const dx=P.x-c.x,dz=P.z-c.z,dp=hypot(dx,dz),r=(S.crouch?5.5:P.running?15:10.5)*(c.hunter?(HKIND[c.b]||HKIND.lanky).see:1);let da=atan2(dx,dz)-c.rot;da=((da+PI)%(2*PI)+2*PI)%(2*PI)-PI;
+  return{dp,vis:dp<r&&abs(da)<(c.hs==='search'?1.7:1.15)&&los(c.x,c.z,P.x,P.z,false),hear:dp<(S.crouch?1.8:P.running?6:3.6)+(c.hunter&&!S.crouch?(HKIND[c.b]||HKIND.lanky).hear:0),r};}
 function crwGo(c,w,sp,dt){const ex=w[0]-c.x,ez=w[1]-c.z,d=hypot(ex,ez);if(d<.7)return true;const s=min(d,sp*dt);c.x+=ex/d*s;c.z+=ez/d*s;faceTo(c,atan2(ex,ez),dt,3);c.mv=1;c.ph+=dt*sp*2.3;return false;}
 function crwUpd(c,dt){if(!c.on)return;
   while(c.sched.length&&CITY.st>=c.sched[0][0]&&CITY.t-(CITY.ts[c.sched[0][0]]||0)>=c.sched[0][1]){const s=c.sched.shift();c.goal=s[2];c.rate=s[3]||.08;if(s[4]){c.beh=s[4];c.path=s[5];c.pi=0;c.lie=0;}}
@@ -67,27 +67,50 @@ function crwUpd(c,dt){if(!c.on)return;
   else if(c.beh==='stand'&&c.mo<1.2&&!c.hold&&Math.random()<dt*.1)c.rot+=rr(-.5,.5);}
 // a hunter: wanders its points, hears, sees; once it has noticed it runs until the line of sight is broken or it catches. Idle, it also
 // watches for an ordinary resident within reach (c.vt) and goes for them instead — it does not spare its own kind's victims.
+// Three kinds of hunter. «lanky» — the listener: stands at every corner with its head on one side, then comes in rushes with short stops to
+// scent. «hunch» — goes on all fours, low and weaving: hears far, sees poorly. «mass» — slow and heavy; roars, digs in and charges in a
+// straight line, and is winded after a miss. All of them are slower than a running man over a distance.
+const HKIND={lanky:{see:1,hear:0,walk:1.05},hunch:{see:.75,hear:2.4,walk:1.5},mass:{see:1,hear:0,walk:.85}};
+function hunterGo(c,tx,tz,d,dt){const k=c.b;c.kt=(c.kt||0)+dt;
+  if(k==='lanky'){const u=c.kt%2.5;if(u>2.05&&d>2.6){c.act='scent';faceTo(c,atan2(tx-c.x,tz-c.z),dt,6);return 0;}c.act='rush';goDir(c,tx,tz,5.3,dt);return 1;}
+  if(k==='hunch'){c.act='crawl';const a=atan2(tx-c.x,tz-c.z)+(d>3.5?sin(c.kt*3.1)*.75:0);goDir(c,c.x+sin(a)*3,c.z+cos(a)*3,4.9,dt);return 1;}
+  if(k==='mass'){if(c.act==='dig'){c.at-=dt;if(c.at>.25)faceTo(c,atan2(tx-c.x,tz-c.z),dt,7);if(c.at<=0){c.act='charge';c.at=1.15;c.ca=c.rot;SFX.roar(1.4,.8);}return 0;}
+    if(c.act==='charge'){c.at-=dt;const x0=c.x,z0=c.z;goDir(c,c.x+sin(c.ca)*4,c.z+cos(c.ca)*4,7.6,dt);S.shake=max(S.shake,.22*clamp(1-d/14,0,1));if(c.at<=0||hypot(c.x-x0,c.z-z0)<dt*2){c.act='spent';c.at=1.3;if(d<16)SFX.thud();}return 1;}
+    if(c.act==='spent'){c.at-=dt;if(c.at<=0){c.act='';c.cd=2.6;}return 0;}
+    c.cd=(c.cd||0)-dt;if(c.cd<=0&&d<9&&d>3){c.act='dig';c.at=.85;SFX.roar(1.1,.7);return 0;}goDir(c,tx,tz,3.9,dt);return 1;}
+  goDir(c,tx,tz,4.5,dt);return 1;}
 function crwHunt(c,dt){const pr=S.mode==='play'&&!S.inside,vt=c.vt,tx=vt?vt.x:P.x,tz=vt?vt.z:P.z;
   const q=vt?{dp:hypot(tx-c.x,tz-c.z),vis:los(c.x,c.z,tx,tz,false),hear:false,r:9}:crwSees(c),M=c;
-  if(c.hs==='idle'||c.hs==='search'){if(c.hs==='idle'){const w=c.pts[c.pi];c.mv=0;if(crwGo(c,w,c.sp,dt))c.pi=(c.pi+1)%c.pts.length;
+  if(c.hs==='idle'||c.hs==='search'){if(c.hs==='idle'){const w=c.pts[c.pi];c.mv=0;if(c.ear>0){c.ear-=dt;c.rot+=sin(S.t*.8+c.ph)*dt*.5;}else if(crwGo(c,w,c.sp*(HKIND[c.b]||HKIND.lanky).walk,dt)){c.pi=(c.pi+1)%c.pts.length;c.ear=c.b==='lanky'?3.2:c.b==='mass'?1.6:.7;}
       let best=null,bd=6.5;for(const o2 of CRW){if(o2===c||!o2.on||o2.hunter||o2.mo>=3.5||o2.lie)continue;const dd=hypot(o2.x-c.x,o2.z-c.z);if(dd<bd&&los(c.x,c.z,o2.x,o2.z,false)){bd=dd;best=o2;}}
       if(best){c.vt=best;c.hs='alert';c.t=.6;SFX.roar(1.6,1.25);return;}}
     else{c.t-=dt;c.rot+=sin(S.t*1.7)*dt*1.2;if(c.t<=0){c.hs='idle';c.vt=null;}}
     if(pr){if(q.vis||q.hear)c.seen=min(1.2,c.seen+dt*(q.vis?1.5:1)*(1.3-q.dp/q.r*.7)*(c.hs==='idle'?.6:1));else c.seen=max(0,c.seen-dt*.7);if(c.seen>=1){c.hs='alert';c.t=.8;c.vt=null;SFX.roar(2,1.2);S.shake=.4;toast('<b>Оно заметило вас.</b> Бегите — разорвите линию взгляда.',3.5);}}
     else c.seen=max(0,c.seen-dt);}
-  else if(c.hs==='alert'){c.t-=dt;faceTo(c,atan2(tx-c.x,tz-c.z),dt,10);if(c.t<=0){c.hs='chase';c.lost=0;}}
-  else if(c.hs==='chase'){goDir(M,tx,tz,4.5,dt);c.ph+=dt*4;
+  else if(c.hs==='alert'){c.t-=dt;faceTo(c,atan2(tx-c.x,tz-c.z),dt,10);if(c.t<=0){c.hs='chase';c.lost=0;c.act='';c.cd=.4;c.kt=0;}}
+  else if(c.hs==='chase'){c.mv=hunterGo(M,tx,tz,q.dp,dt);if(c.mv)c.ph+=dt*4;
     if(q.dp<1.25){if(vt){vt.lie=1;c.hs='search';c.t=3;c.vt=null;}else if(S.mode==='play'){c.hs='search';c.t=5;die(c);}return;}
     if(!q.vis||(!vt&&S.inside))c.lost+=dt;else c.lost=max(0,c.lost-dt*2);
     if(c.lost>3.6||q.dp>36||(!vt&&S.inside)){c.hs='search';c.t=4;c.seen=0;c.vt=null;}}
-  if(c.hs==='chase')c.mv=1;
   if(c.mv&&c.hs!=='alert'){c.sc=(c.sc||0)-dt;if(c.sc<=0){c.sc=c.hs==='chase'?.3:.62;mwStep(clamp(1.1-hypot(c.x-P.x,c.z-P.z)/45,0,1));}}}
+function hunterPose(c,o,t,al,ch,hu){o.jaw=.05+.03*sin(t*1.7+c.ph);
+  if(al){o.jaw=.62*sstep(0,.25,.8-c.t);o.aR=-1.75;o.aL=-1.6;o.aRz=-.3;o.aLz=.3;o.eR=.3;o.eL=.3;return-.12;}
+  if(!ch){if(c.b==='hunch'){o.crouch=.75;o.aR=-.95+sin(c.ph)*.35*c.mv;o.aL=-.95-sin(c.ph)*.35*c.mv;o.eR=.3;o.eL=.3;return .5;}return hu;}
+  o.jaw=.22+.12*sin(t*9);
+  if(c.act==='crawl'){o.crouch=.9;o.aR=-1.15+sin(c.ph)*.6;o.aL=-1.15-sin(c.ph)*.6;o.eR=.25;o.eL=.25;o.cR=.5;o.cL=.5;o.look=0;return .62;}
+  if(c.act==='scent'){o.aR=-.35;o.aL=-.3;o.eR=.9;o.eL=.9;o.look=.5*sin(t*7);o.jaw=.12;return -.02;}
+  if(c.act==='rush'){o.aR=-1.35+sin(c.ph)*.35;o.aL=-1.3-sin(c.ph)*.35;return .22;}
+  if(c.act==='dig'){o.crouch=.5;o.aR=.5;o.aL=.5;o.eR=.9;o.eL=.9;o.jaw=.55;o.look=0;return .42;}
+  if(c.act==='charge'){o.aR=.35;o.aL=.3;o.eR=.8;o.eL=.8;o.jaw=.35;o.look=0;return .55;}
+  if(c.act==='spent'){o.crouch=.35;o.aR=-.5;o.aL=-.45;o.eR=.2;o.eL=.2;o.jaw=.3+.2*sin(t*5);return .4+.05*sin(t*5);}
+  return hu;}
 function crwPose(c){const t=S.t,r=moRig(c.mo,c.bd),o={ph:c.ph,mv:c.mv},cv=c.cv*(.5+.5*sin(t*33+c.ph));let hu=0;
   if(c.lie){o.lie=true;o.fall='collapse';o.fallDir=c.rot;o.mv=0;}
   else if(c.panic>0){o.aR=-1.2+sin(c.ph)*.4;o.aL=-1.2-sin(c.ph)*.4;o.eR=.65;o.eL=.65;o.cR=1.1;o.cL=1.1;hu=.2;}
   else if(c.beh==='hold'){o.aR=-.85+sin(t*1.3+c.ph)*.08;o.eR=.7;o.cR=1;o.aL=-.15;o.look=sin(t*.5+c.ph)*.5;hu=.12;}
   else if(c.beh==='sea'){o.aR=-.18+sin(t*.8+c.ph)*.05;o.aL=-.16;o.look=sin(t*.35+c.ph)*.12;hu=.05;o.mv=0;}
-  else if(c.beh==='rage'){const ch=c.hs==='chase',al=c.hs==='alert';if(ch||al){o.aR=-1.15+sin(c.ph)*.5;o.aL=-1.15-sin(c.ph)*.5;o.eR=.5;o.eL=.5;o.cR=1.4;o.cL=1.4;hu=.25;}else{o.look=sin(t*.9+c.ph)*.8;hu=.1;}}
+  else if(c.beh==='rage'){const ch=c.hs==='chase',al=c.hs==='alert';if(ch||al){o.aR=-1.15+sin(c.ph)*.5;o.aL=-1.15-sin(c.ph)*.5;o.eR=.5;o.eL=.5;o.cR=1.4;o.cL=1.4;hu=.25;}else{o.look=sin(t*.9+c.ph)*.8;hu=.1;if(c.ear>0){o.look=sin(t*.6+c.ph)*1.1;hu=c.b==='lanky'?-.04:.16;}}
+    if(c.hunter)hu=hunterPose(c,o,t,al,ch,hu);}
   else if(c.beh==='walk'||c.beh==='sink'){o.aR=-.12;o.aL=-.1;hu=c.mo>2.5?.12:0;}
   else{o.look=sin(t*.4+c.ph)*.45;if(c.mo>.6){o.aR=-.2+sin(t*.9+c.ph)*.06;o.aL=-.2;hu=.08;}}
   if(c.cv>.05){o.aR=(o.aR||0)-.6*c.cv;o.aL=(o.aL||0)-.5*c.cv;o.eR=.8*c.cv;o.eL=.8*c.cv;o.cR=1.2;o.cL=1.2;hu+=cv*.3;}
@@ -142,7 +165,7 @@ function cityMeshes(){if(M_cd2)return;const wd=H('#4a3626'),wd2=H('#3a2a1e'),wd3
   let g=new Geo(.012);   // stage 2: baskets, a toppled drying rack, wet footprints toward the sea, shoes
   const dropped=[[-95.2,2.2],[-101.3,6],[-97.6,10],[-103.5,3.2],[-99.2,17],[-101,24]];for(const[x,z]of dropped){g.cyl(x,0,z,.22,.18,.28,6,wd3);g.bx(x+.3,0,z+.2,.4,.04,.3,pl);}
   g.at(mM(mT(-93.2,.1,6.6),mRy(.5),mRz(.9)),()=>{g.bx(0,0,0,1.8,.06,.06,wd);g.bx(0,0,.6,1.8,.06,.06,wd);g.bx(0,0,1.2,1.8,.06,.06,wd);});
-  for(let z=-4;z<45;z+=.9){const x=-100+sin(z*.9)*.8+(z%2?.3:-.3);g.bx(x,.014,z,.28,.02,.5,wt);}
+
   M_cd2=mesh(g);
   g=new Geo(.012);   // stage 3: door slabs, shutters, crates smashed, a burnt beam across the road, a dragged net
   for(const[x,z,a]of[[-96,15.4,.3],[-107.6,19,1.2],[-92.2,29,.1],[-99.5,-6,.5]])g.at(mM(mT(x,.04,z),mRy(a)),()=>{for(let i=0;i<4;i++)g.bx(-.4+i*.27,0,0,.25,.07,1.9,i%2?wd:wd2);g.bx(0,.07,.5,1.1,.04,.12,dk);});
@@ -153,14 +176,20 @@ function cityMeshes(){if(M_cd2)return;const wd=H('#4a3626'),wd2=H('#3a2a1e'),wd3
   g=new Geo(.012);const hl=H('#4a3a2c'),hl2=H('#33271d');   // an overturned boat: the keel up
   g.bx(0,.05,0,1.5,.12,3.4,hl);g.bx(-.6,.0,0,.2,.6,3.2,hl2);g.bx(.6,.0,0,.2,.6,3.2,hl2);g.bx(0,.17,0,.16,.12,3.1,dk);g.bx(0,.45,0,1.3,.12,.18,wd);g.bx(0,.45,1.1,1.3,.12,.18,wd);g.bx(0,.45,-1.1,1.3,.12,.18,wd);M_cboat=mesh(g);
   g=new Geo(.012);g.bx(0,0,0,.26,.24,3.4,H('#2c2118'));g.bx(.04,.22,.2,.2,.1,2.6,H('#3a2a1e'));M_cbeam=mesh(g);
-  g=new Geo(.012);for(const[x,z,s]of[[-92.4,3.6,1.7],[-97.8,6.6,1.2],[-103.2,2.4,1.3],[-101.8,14.8,1.6],[-95.6,13.4,1],[-98,36.6,2],[-104,40,1.6],[-93,41,1.8]])g.cyl(x,.01,z,s,s,.03,9,wt);M_cpud=mesh(g);
+  // water that stands and creeps in the streets: uneven sheets that thin out to nothing at the rim (colour = current, foam; alpha = the rim)
+  g=new Geo(0);const up_=[0,1,0],wq=(a,b)=>[.5,.5+.12*b,.04+.1*a,a];
+  for(const[x,z,s]of[[-92.4,3.6,1.7],[-97.8,6.6,1.2],[-103.2,2.4,1.3],[-101.8,14.8,1.6],[-95.6,13.4,1],[-98,36.6,2],[-104,40,1.6],[-93,41,1.8]]){const N=26,rd=i=>{const a=(i%N)/N*2*PI;return s*1.25*(1+.22*sin(a*2+x)+.13*sin(a*3+z*1.7)+.08*sin(a*5+x*z));},pt=(i,k)=>{const a=(i%N)/N*2*PI,r=rd(i)*k;return[x+cos(a)*r*1.15,.028,z+sin(a)*r*.9];};
+    for(let i=0;i<N;i++)for(const[k0,k1,a0,a1]of[[0,.62,0,0],[.62,1,0,1]])for(const[j,k,a]of[[i,k0,a0],[i+1,k1,a1],[i,k1,a1],[i,k0,a0],[i+1,k0,a0],[i+1,k1,a1]])g.vert(pt(j,k),up_,wq(a,0),up_);}
+  M_cpud=mesh(g,true);
   const F=new Geo(0),c=H('#14353a');for(let x=-122;x<-54;x+=2)for(let z=22;z<46;z+=2)for(const t of[[[x,0,z],[x,0,z+2],[x+2,0,z+2]],[[x,0,z],[x+2,0,z+2],[x+2,0,z]]])for(const p of t)F.vert(p,[0,1,0],c,[0,1,0]);M_cflood=mesh(F);
   g=new Geo(.4);const tw=H('#0d1c19'),tw2=H('#12261f'),lt=H('#8dffc0',1);   // the towers of the drowned city: far on the horizon, rising
   for(const[x,z,h,r]of[[-70,230,95,9],[-30,260,130,12],[10,215,80,8],[55,250,120,11],[100,225,70,8],[-5,300,170,15],[-120,270,85,9]]){g.cyl(x,0,z,r,r*.45,h,7,tw);g.cyl(x,h*.6,z,r*.7,r*.25,h*.5,7,tw2);for(let i=0;i<5;i++)g.bx(x-r*.3+((i*37)%7)*.6,h*(.16+i*.13),z-r*.45,2.4,4,.5,lt);}
   M_ctow=mesh(g);
-  g=new Geo(.01);for(let z=46;z>-10;z-=2.4){g.bx(-100+sin(z*.5)*.4,.013,z,2.8,.02,1.2,wt);}M_ctrail=mesh(g);}
+  g=new Geo(0);const tz=z=>-100+sin(z*.5)*.5+sin(z*.19+1)*.7,tw7=(z,u)=>[tz(z)+u*(1.25+.45*sin(z*.83)+.25*sin(z*1.9+u)),.02,z],ta=(z,u)=>max(abs(u)>.9?1:0,sstep(-6,-10,z));
+  for(let z=46;z>-10;z-=.8)for(const[u0,u1]of[[-1,-.5],[-.5,.5],[.5,1]])for(const[z0,u]of[[z,u0],[z,u1],[z-.8,u1],[z,u0],[z-.8,u1],[z-.8,u0]])g.vert(tw7(z0,u),up_,wq(ta(z0,u),1),up_);
+  M_ctrail=mesh(g,true);}
 function drawCity(){if(S.inside||CITY.st<1)return;cityMeshes();const t=S.t;
-  if(CITY.st>=2){draw(M_cd2,null,.02);draw(M_cpud,null,0,.85);draw(M_ctrail,null,0,.9);}
+  if(CITY.st>=2){draw(M_cd2,null,.02);if(!A5.on)R.fl=[.35,0,.3,.12];draw(M_cpud,null,0,.88,7);draw(M_ctrail,null,0,.86,7);}
   if(CITY.st>=3){draw(M_cd3,null,.02);
     for(const[x,z,a]of[[-60,53.4,.2],[-93,56,.5],[-80,50.5,-.3],[-123,52,.1],[-108,48,.7]])draw(M_cboat,mM(mT(x,.72,z),mRy(a),mRz(PI)),.02);
     draw(M_cboat,mM(mT(-101.6,.72,40.4),mRy(1.1),mRz(PI)),.02);}

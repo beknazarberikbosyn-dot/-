@@ -32,16 +32,15 @@ function iPlanks(x0,z0,x1,z1,cl,hole){for(let x=x0;x<x1-.01;x+=.42){const w=min(
 function iTiles(x0,z0,x1,z1,cl){IG.bx((x0+x1)/2,-.02,(z0+z1)/2,x1-x0,.04,z1-z0,H('#262a29'));
   for(let x=x0;x<x1-.01;x+=1)for(let z=z0;z<z1-.01;z+=1){const w=min(1,x1-x),d=min(1,z1-z);IG.bx(x+w/2,0,z+d/2,w-.06,.05,d-.06,H(cl[floor(rnd()*cl.length)]));}}
 // wall segment like the motel's (wainscot or stone courses), with collision
-function iWall(x0,z0,x1,z1,h,c,o={}){const sx=max(.3,x1-x0),sz=max(.3,z1-z0),cx=(x0+x1)/2,cz=(z0+z1)/2;IG.bx(cx,0,cz,sx,h,sz,c);
-  if(o.stone){for(let y=.5;y<h-.1;y+=.55)IG.bx(cx,y,cz,sx+.04,.05,sz+.04,H('#2c3130'));IG.bx(cx,0,cz,sx+.1,.3,sz+.1,H('#3a403e'));}
-  else{if(h>2){IG.bx(cx,0,cz,sx+.06,1,sz+.06,WAIN);IG.bx(cx,1,cz,sx+.08,.07,sz+.08,PAL.woodD);}IG.bx(cx,0,cz,sx+.1,.14,sz+.1,PAL.woodD);}
-  IG.bx(cx,h,cz,max(.36,x1-x0+.06),.08,max(.36,z1-z0+.06),o.stone?H('#3a403e'):PAL.woodD);col(min(x0,x1)-.15,min(z0,z1)-.15,max(x0,x1)+.15,max(z0,z1)+.15,3);}
+const iWall=(x0,z0,x1,z1,h,c,o={})=>wallBody(IG,x0,z0,x1,z1,h,c,o);
 // room shell (first person): four full-height walls, a doorway with a lintel in the front wall, a ceiling with beams
-function iShell(r,h,c,c2,o={}){const{x0,z0,x1,z1,gap}=r;iWall(x0,z0,x1,z0,h,c,o);iWall(x0,z0,x0,z1,h,c,o);iWall(x1,z0,x1,z1,h,c,o);
+function iShell(r,h,c,c2,o={}){const{x0,z0,x1,z1,gap}=r;o=Object.assign({c:[(x0+x1)/2,(z0+z1)/2]},o);iWall(x0,z0,x1,z0,h,c,o);iWall(x0,z0,x0,z1,h,c,o);iWall(x1,z0,x1,z1,h,c,o);
   IG.bx((x0+x1)/2,h,(z0+z1)/2,x1-x0+.4,.14,z1-z0+.4,o.stone?H('#2c302f'):H('#2e2620'));for(let x=x0+1.6;x<x1-.8;x+=2.4)IG.bx(x,h-.22,(z0+z1)/2,.22,.22,z1-z0,o.stone?H('#3a403e'):PAL.woodD);
-  if(gap==null)iWall(x0,z1,x1,z1,h,c2,o);else{iWall(x0,z1,gap-.75,z1,h,c2,o);iWall(gap+.75,z1,x1,z1,h,c2,o);IG.bx(gap,2.1,z1,1.7,h-2.1,.36,c2);col(gap-.8,z1+.25,gap+.8,z1+.6,3);IG.bx(gap,.05,z1-.45,1.3,.02,.8,H('#3a2c20'));}}
+  if(gap==null)iWall(x0,z1,x1,z1,h,c2,o);else{iWall(x0,z1,gap-.75,z1,h,c2,o);iWall(gap+.75,z1,x1,z1,h,c2,o);IG.bx(gap,2.1,z1,1.7,h-2.1,.36,c2);col(gap-.8,z1+.25,gap+.8,z1+.6,3);ip('rug',gap,.05,z1-.5,0,[.5,1,.42],{pal:{rug:H('#3a2c20')}},null);}}
 function iDoor(x,z,ry,dark){IG.at(mM(mT(x,0,z),mRy(ry)),()=>{if(!IG.model('door',dark?{k:.7}:null))IG.bx(0,0,0,1.2,1.9,.12,PAL.woodD);
   IG.bx(0,1.92,0,1.45,.14,.2,PAL.wood);IG.bx(-.67,0,0,.1,1.98,.2,PAL.wood);IG.bx(.67,0,0,.1,1.98,.2,PAL.wood);});}
+// papers, mugs and lamps on a table top at height y
+const iPapers=(x,y,z,ry=0,s=1)=>ip('papers',x,y,z,ry,s,null,()=>IG.bx(0,0,0,.42,.01,.3,H('#d8cfb0'))),iLampH=(x,y,z)=>ip('hanglamp',x,y,z,0,1,null,null),iSconce=(x,y,z,ry)=>ip('sconce',x,y,z,ry,1,null,()=>IG.bx(0,0,0,.18,.26,.12,H('#f6cf70',1)));
 const RUST=H('#5a3a28'),IRON=H('#2a2e30'),PAPER2=H('#d8cfb0');
 
 // --- interiors
@@ -68,74 +67,75 @@ IG.bx(205,-.12,-17,190,.06,74,H('#030506'));
  for(const x of[128.38,130.62])IG.bx(x,-2.4,-4.45,.08,2.4,2.9,H('#0a0c0c'));
  for(const z of[-3.05,-5.8])IG.bx(130.78,0,z,.09,1,.09,PAL.woodD);IG.bx(130.78,.95,-4.42,.08,.07,2.85,PAL.woodD);col(128.3,-5.9,130.85,-3.0,2);
  iCrate(131.7,-5.2);iCrate(132.9,-5.25,1);iCrate(132.3,-5.2,.8,.3,1.1);iBarrel(128.8,4.9);iBarrel(129.8,5.2);iBarrel(128.8,3.95);
- for(const[x,z]of[[132.8,4.9],[133.3,5.3],[132.6,5.4]])IG.sph(x,.3,z,.38,.32,.3,H('#7a6a48'),6,4);iCol(132.2,4.4,133.8,5.8,1);
- IG.cyl(131.4,0,4.6,.24,.2,.4,7,H('#4a4e50'));IG.bx(131.6,0,4.3,.05,1.4,.05,PAL.wood);
- for(const y of[1.1,1.7])IG.bx(132,y,-5.7,2.6,.05,.4,PAL.woodD);for(let i=0;i<7;i++)IG.cyl(130.9+i*.36,1.15+(i%2)*.6,-5.7,.1,.1,.26,6,H(['#5d8a6a','#8a6a3a','#9ab0a8'][i%3],.15));
+ ip('sacks',133,0,5.1,.4,1,null,()=>IG.sph(0,.3,0,.5,.32,.3,H('#7a6a48'),6,4));iCol(132.2,4.4,133.8,5.8,1);
+ ip('bucket',131.4,0,4.6,.3,1.1,null,()=>IG.cyl(0,0,0,.24,.2,.4,7,H('#4a4e50')));IG.at(mM(mT(131.62,0,5.62),mRx(.16)),()=>IG.model('broom'));
+ for(const[x,y]of[[131.4,1.15],[132.8,1.15],[132.1,1.75]])ip('shelf_sm',x,y,-5.84,0,1,null,()=>IG.bx(0,0,.13,1.2,.05,.26,PAL.woodD));
  // hall: bar counter (customer side faces +x), bottle shelves, stools, taps
  ip('counter',136.3,0,.5,PI/2,1,null,()=>{IG.bx(0,0,0,5,1.05,.9,PAL.wood);IG.bx(0,1.05,0,5.2,.08,1.1,PAL.woodD);});iCol(135.7,-2,136.85,3,1.1);
- for(const y of[1.15,1.6,2.05]){IG.bx(134.36,y,.5,.32,.05,4.4,PAL.woodD);for(let i=0;i<11;i++){const z=-1.5+i*.4,c=H(['#2f6a4a','#8a5a20','#9ab0a8','#5a2a20'][(i*7+y*10|0)%4],.25);IG.cyl(134.38,y+.05,z,.065,.065,.24,6,c);IG.cyl(134.38,y+.29,z,.025,.025,.1,4,c);}}
- for(const z of[-1,0,1])IG.cyl(136.15,1.1,z,.04,.04,.32,5,H('#b08d3c',.25));
- for(const z of[-1.2,.4,2])IG.cyl(137.35,0,z,.05,.05,.7,5,PAL.woodD),IG.cyl(137.35,.7,z,.22,.22,.06,8,H('#4a2b2b'));
+ ip('barshelf',134.36,0,.5,PI/2,1,null,()=>IG.bx(0,1.1,0,4.6,1.5,.34,PAL.woodD));
+ for(const z of[-1,0,1]){IG.cyl(136.15,1.13,z,.03,.03,.26,10,HM('#b08d3c','brass'));IG.at(mM(mT(136.15,1.36,z),mRz(-1.2)),()=>IG.cyl(0,0,0,.022,.016,.14,8,HM('#b08d3c','brass')));IG.cyl(136.15,1.4,z,.028,.02,.16,8,HM('#2a1a12','wood'));}
+ for(const z of[-1.2,.4,2])ip('stool',137.35,0,z,z,1,null,()=>IG.cyl(0,0,0,.2,.2,.76,8,PAL.woodD));
+ for(const[x,z]of[[136.5,-1.5],[136.6,.75],[136.35,2.4]])ip('mug',x,1.13,z,z*3,1,null,null);ip('plates',136.55,1.13,1.6,1.9,1,null,null);
  // tables with chairs
- for(const[x,z]of[[142,-2.6],[147,1.6],[141.2,2.8]]){IG.cyl(x,0,z,.08,.08,.72,6,PAL.woodD);IG.cyl(x,.72,z,.6,.6,.06,10,PAL.wood);IG.cyl(x+.15,.78,z+.1,.06,.05,.16,6,H('#c9b98a',.2));iCol(x-.55,z-.55,x+.55,z+.55,1);
+ for(const[x,z]of[[142,-2.6],[147,1.6],[141.2,2.8]]){ip('table_round',x,0,z,x,1,null,()=>IG.cyl(0,0,0,.6,.6,.78,10,PAL.wood));ip('mug',x+.18,.78,z+.12,x*2,1,null,null);ip('mug',x-.26,.78,z+.2,z*5,1,null,null);ip('plates',x-.05,.78,z-.28,z,1,null,null);ip('candle',x,.78,z,x,1,null,null);iCol(x-.55,z-.55,x+.55,z+.55,1);
    for(const a of[.6,2.6,4.5])ip('chair',x+sin(a)*.95,0,z+cos(a)*.95,a+PI,1,null,()=>{IG.bx(0,0,0,.45,.45,.45,PAL.wood);IG.bx(0,.45,-.2,.45,.5,.06,PAL.woodD);});}
  // fireplace, dartboard, trophy fish, anchor, barrels, sconces, rug
- IG.bx(147,0,-5.55,2.6,1.7,.9,H('#5a605e'));IG.bx(147,.12,-5.08,1.5,1.05,.06,H('#0b0807'));IG.bx(147,1.7,-5.42,3,.12,1.05,PAL.woodD);IG.bx(147,1.82,-5.72,1.8,.98,.55,H('#545a58'));
- IG.sph(147,.32,-5.0,.36,.28,.18,H('#ff7a22',1),6,4);IG.sph(147,.42,-4.98,.18,.24,.12,H('#ffe08a',1),5,3);for(const s of[-1,1])IG.at(mM(mT(147,.16,-5.0),mRy(s*.4),mRz(PI/2)),()=>IG.cyl(0,-.5,0,.09,.09,1,6,H('#3a2618')));
+ ip('hearth',147,0,-5.42,0,1,null,()=>IG.bx(0,0,0,2.6,1.7,.9,H('#5a605e')));
+ IG.sph(147,.4,-5.2,.16,.24,.1,H('#ff8a2a',1),7,5);IG.sph(146.8,.36,-5.16,.1,.17,.08,H('#ffb04a',1),6,4);IG.sph(147.22,.35,-5.18,.09,.15,.08,H('#ff7a22',1),6,4);
+ ip('plates',146.1,1.83,-5.5,.3,1,null,null);ip('candle',147.9,1.83,-5.5,2,1,null,null);ip('mug',146.4,1.83,-5.42,2,1,null,null);
  iCol(145.7,-6,148.3,-5.0,1.7);
- IG.at(mM(mT(140,1.75,-5.84),mRx(PI/2)),()=>{IG.cyl(0,0,0,.32,.32,.05,12,H('#1f1f1a'));IG.cyl(0,.05,0,.2,.2,.02,12,H('#7a2a20'));IG.cyl(0,.07,0,.06,.06,.02,8,H('#2a6a3a'));});
- IG.bx(143.6,1.5,-5.83,1.3,.55,.06,PAL.wood);IG.sph(143.5,1.77,-5.74,.5,.16,.1,H('#6a8a80'),7,4);IG.at(mM(mT(144.05,1.77,-5.74),mRz(.6)),()=>IG.bx(0,-.15,0,.06,.3,.08,H('#5a7a70')));
+ ip('dartboard',140,1.75,-5.84,0,1,null,()=>IG.bx(0,-.3,0,.6,.6,.06,H('#1f1f1a')));
+ ip('trophy',143.6,1.8,-5.84,0,1,null,()=>IG.bx(0,-.25,0,1.3,.5,.06,PAL.wood));ip('pic_ship',147,2.32,-5.0,0,.75,null,null);ip('pic_coast',141.7,1.85,-5.84,0,1,null,null);ip('helm',151.82,1.95,1.6,-PI/2,1,null,null);ip('pic_man',151.84,1.8,-1.2,-PI/2,1,null,null);ip('clock_tall',151.55,0,-3,-PI/2,1,null,null);iCol(151.3,-3.35,151.9,-2.65,2);ip('coatrack',135,0,5.4,.5,1,null,null);iCol(134.8,5.2,135.2,5.6,1.8);
+ for(const x of[139,142.4,148.6])ip('curtain_win',x,1.6,5.84,PI,1,null,null);iLampH(143,2.72,1);iLampH(138.4,2.72,-2.4);iLampH(131,2.72,.6);
  ip('anchor',150.7,0,-5.1,0,.8,null,()=>{IG.bx(0,0,0,.12,1.4,.12,IRON);IG.bx(0,.2,0,.9,.12,.12,IRON);});iCol(150.2,-5.6,151.2,-4.6,1.2);
  iBarrel(151.1,4.6);iBarrel(151.1,3.6);iBarrel(150.2,5.2);ip('rug',146,.06,-1.2,0,1.4,{pal:{rug:H('#4a2b2b')}},null);
- for(const x of[138,150])IG.bx(x,1.85,-5.8,.18,.26,.12,H('#f6cf70',1));
+ for(const x of[138,150])iSconce(x,1.9,-5.84,0);
  LAMPS.push([138,2,-5,7,[1,.7,.4]],[150,2,-5,7,[1,.68,.38]],[143,2.4,1,9,[1,.7,.42]],[136,2.3,.5,6,[1,.72,.4]],[131,2.2,0,6.5,[.7,.52,.32]]);}
 
 // CELLAR: cages, shackles, operating table, photos, the desk, the dead in the corner
 {const SW=H('#4f5553'),SW2=H('#454a49'),so={stone:true};
  iTiles(180,-6,200,6,['#3f4442','#383d3b','#454a48']);iShell(ROOMS.cellar,2.8,SW,SW2,so);
  for(let k=0;k<6;k++)IG.bx(181.5,0,-3.35-k*.45,2.1,.3*(k+1),.45,PAL.woodD);for(const z of[-3.2,-5.7])IG.bx(182.62,0,z,.08,2.2,.08,PAL.woodD);IG.bx(182.62,1.1,-4.45,.07,.07,2.6,PAL.woodD);col(180.2,-6,182.75,-3.1,2);
- const cage=(cx,cz,w,d,open)=>{const zf=cz+d/2,h=2.15;for(let x=cx-w/2;x<=cx+w/2+.01;x+=.3){if(open&&abs(x-cx)<.5)continue;IG.bx(x,0,zf,.06,h,.06,RUST);}
-   for(const sx of[-1,1])for(let z=cz-d/2;z<zf;z+=.3)IG.bx(cx+sx*w/2,0,z,.06,h,.06,RUST);
+ const bars=(x,z,ry,w,k=1)=>IG.at(mM(mT(x,0,z),mRy(ry),mS(w/1.2,k,1)),()=>{if(!IG.model('cage_bars'))for(let u=-.6;u<=.61;u+=.15)IG.bx(u,0,0,.03,2.2,.03,RUST);});
+ const cage=(cx,cz,w,d,open)=>{const zf=cz+d/2,h=2.15;if(open){for(const s of[-1,1])bars(cx+s*(w/2+.5)/2,zf,0,w/2-.5);bars(cx-.95,zf+.42,1.1,1);}else for(const s of[-1,1])bars(cx+s*w/4,zf,0,w/2);
+   for(const sx of[-1,1])for(const s of[-1,1])bars(cx+sx*w/2,cz+s*d/4,PI/2,d/2);
    for(const[x,z,a,b]of[[cx,zf,w,.08],[cx,cz-d/2,w,.08],[cx-w/2,cz,.08,d],[cx+w/2,cz,.08,d]])IG.bx(x,h,z,a,.08,b,RUST);
-   IG.bx(cx,.05,cz,w-.2,.03,d-.2,H('#5e5230'));IG.cyl(cx+.6,.05,cz-.5,.2,.16,.12,7,IRON);
-   if(open){for(const s of[-1,1])IG.at(mM(mT(cx+s*.3,0,zf),mRz(s*.35)),()=>IG.bx(0,0,0,.06,h*.95,.06,RUST));IG.at(mM(mT(cx-.55,0,zf+.7),mRy(1.1)),()=>{for(let x=-.45;x<.5;x+=.3)IG.bx(x,0,0,.06,h,.06,RUST);IG.bx(0,h-.1,0,1,.08,.08,RUST);});}
+   {const n=9;for(let i=0;i<n;i++)IG.at(mM(mT(cx-w/2+.2+(w-.4)*((i*5%n)/n),.05,cz-d/2+.3+(d-.7)*((i*7%n)/n)),mRy(i*1.3)),()=>IG.bx(0,0,0,.5,.018+.006*(i%3),.3,HM(['#6a5c38','#5a4e30','#756640'][i%3],'rope')));}ip('bucket',cx+.75,.05,cz-.6,cx,.8,null,()=>IG.cyl(0,0,0,.2,.16,.12,7,IRON));
    iCol(cx-w/2-.05,cz-d/2,cx+w/2+.05,zf+.05,2.2);};
  cage(185.3,-4.7,2.6,2.4,false);cage(188.5,-4.7,2.6,2.4,true);cage(191.7,-4.7,2.6,2.4,false);
  for(const z of[-1.8,-.4,1])IG.at(mT(199.82,0,z),()=>{IG.at(mM(mT(0,1.75,0),mRz(PI/2)),()=>IG.cyl(0,-.03,0,.1,.1,.06,8,IRON));for(let k=0;k<6;k++)IG.bx(-.04,1.66-k*.11,0,.04,.08,.06,IRON);
    IG.at(mM(mT(-.06,.95,0),mRz(PI/2),mRx(.4)),()=>IG.cyl(0,-.03,0,.13,.13,.06,8,IRON));});
- IG.bx(189.5,0,1.6,.9,.82,2.1,H('#4d5559'));IG.bx(189.5,.82,1.6,1.02,.08,2.24,H('#7a8488'));for(const z of[.9,1.6,2.3])IG.bx(189.5,.9,z,1.06,.03,.12,H('#2a1f18'));
- IG.bx(189.4,.91,1.85,.62,.012,.8,H('#3a0e0c'));IG.bx(188.4,.052,2.9,1.3,.01,.8,H('#2e0c0a'));IG.bx(190.6,.052,.3,.6,.01,.5,H('#2e0c0a'));IG.cyl(190,.051,3.3,.25,.25,.012,8,H('#101212'));iCol(188.95,.45,190.05,2.75,1);
- IG.bx(191.2,0,.4,.5,.8,.4,IRON);for(let i=0;i<4;i++)IG.bx(191.05+i*.1,.81,.4,.03,.02,.3,H('#9aa0a2',.2));
+ ip('optable',189.5,0,1.6,0,1,null,()=>IG.bx(0,0,0,1,.9,2.2,H('#4d5559')));
+ for(const[x,z,r,q]of[[188.4,2.9,.62,.4],[188.9,3.2,.3,1],[190.6,.3,.3,.7],[190.9,.6,.14,2],[188.1,2.2,.12,0]])IG.at(mM(mT(x,.052,z),mRy(q),mS(1.25,1,.8)),()=>IG.cyl(0,0,0,r,r,.008,18,HM('#240a08','glass')));IG.cyl(190,.051,3.3,.25,.25,.012,18,HM('#101212','iron'));iCol(188.95,.45,190.05,2.75,1);
+ ip('tray',191.2,0,.4,.2,1,null,()=>IG.bx(0,0,0,.5,.8,.4,IRON));ip('basin',191,0,5.5,PI,1,null,null);iCol(190.6,5.1,191.4,5.9,1);ip('pipes_run',187,2.45,-5.7,0,1,null,null);ip('pipes_run',191,2.45,-5.7,0,1,null,null);ip('pipes_run',194,2.45,5.65,PI,1,null,null);iLampH(190,2.72,.9);
  IG.bx(180.2,1,1.5,.06,1.25,2.5,H('#6a5236'));for(let i=0;i<10;i++)IG.bx(180.25,1.12+(i%3)*.4,.55+i*.2+(i%2)*.06,.02,.34,.26,PAPER2),IG.bx(180.27,1.17+(i%3)*.4,.55+i*.2+(i%2)*.06,.01,.22,.2,H('#3a3228'));
- IG.bx(199.1,0,2.6,.9,.78,2,PAL.wood);IG.bx(199.1,.78,2.6,1,.05,2.1,PAL.woodD);for(const[z,r]of[[2.2,.2],[2.6,-.3],[3.1,.1]])IG.at(mM(mT(198.95,.84,z),mRy(r)),()=>IG.bx(0,0,0,.42,.01,.3,PAPER2));
- IG.cyl(199.3,.83,1.9,.1,.1,.03,6,IRON);IG.cyl(199.3,.86,1.9,.02,.02,.4,4,IRON);IG.sph(199.2,1.26,1.95,.1,.06,.1,H('#ffe08a',1),5,3);IG.cyl(199.25,.83,3.4,.05,.05,.16,6,H('#d8cfb0',.3));
+ ip('desk',199.1,0,2.6,-PI/2,[1,1,.94],null,()=>IG.bx(0,0,0,2,.83,1,PAL.wood));iPapers(199.05,.815,2.7,-PI/2);ip('inkset',199.3,.815,3.3,-1.2,1,null,null);ip('bookpile',199.35,.815,1.9,.4,.8,null,null);
+ ip('table_lamp',199.3,.815,2.25,0,.9,null,null);
  ip('chair',198,0,2.6,-PI/2,1,null,()=>IG.bx(0,0,0,.45,.45,.45,PAL.wood));iCol(198.6,1.55,199.7,3.65,1);
- for(const y of[1,1.6])IG.bx(195.2,y,-5.72,2.6,.05,.42,PAL.woodD);for(let i=0;i<8;i++){const x=194.1+(i%4)*.72,y=1.05+floor(i/4)*.6;IG.cyl(x,y,-5.72,.15,.15,.34,8,H('#5d8a6a',.35));IG.sph(x,y+.16,-5.72,.09,.08,.07,H('#c9c2a8',.15),5,3);}
- IG.bx(198.2,.05,-4.6,2.3,.06,1.6,H('#5a4a32'));col(196.1,-5.9,199.9,-3.1,.5);
+ ip('jarshelf',195.2,0,-5.66,0,1,null,()=>{for(const y of[1,1.6])IG.bx(0,y,0,2.6,.05,.42,PAL.woodD);});
+ for(let i=0;i<14;i++)IG.at(mM(mT(197.3+(i*.37%1.9),.05,-5.2+(i*.61%1.3)),mRy(i*1.1)),()=>IG.bx(0,0,0,.55,.02+.006*(i%3),.32,HM(['#5a4a32','#4e4230','#665638'][i%3],'rope')));col(196.1,-5.9,199.9,-3.1,.5);
  LAMPS.push([190,2.4,0,11,[.85,.72,.48]],[199,1.4,2,5,[1,.8,.5]],[195.2,1.4,-5.1,4,[.3,.7,.45]],[186,2,-3,5,[.5,.5,.42]]);}
 
 // WORKSHOP of the sculptor (house 1): the broken bas-relief (puzzle 1)
 {iPlanks(233,-5,247,5,['#6a553c','#5f4b35','#735c41']);iShell(ROOMS.work,2.8,H('#7d7262'),MW2);
  ip('sculptor_table',240,0,-2,0,1,null,()=>{IG.bx(0,0,0,1.7,.9,.7,PAL.wood);IG.at(mM(mT(0,1.2,-.15),mRx(-.35)),()=>IG.box(0,0,0,.75,.62,.08,H('#9a8a68')));});iCol(239.1,-2.4,240.9,-1.6,1);
- const statue=(x,z,s)=>{IG.bx(x,0,z,.7,.9,.7,H('#6f6a60'));const c=H('#8a7a5c');IG.sph(x,.9+.55*s,z,.32*s,.42*s,.3*s,c,6,4);IG.sph(x,.9+1.08*s,z,.34*s,.3*s,.32*s,c,6,4);
-   for(let k=0;k<5;k++)IG.at(mM(mT(x+(k-2)*.1*s,.9+.92*s,z+.2*s),mRx(.35)),()=>IG.cyl(0,-.5*s,0,.015,.05*s,.5*s,4,c));for(const sd of[-1,1])IG.at(mM(mT(x+sd*.3*s,.9+1.0*s,z-.1),mRz(sd*1.1)),()=>IG.cyl(0,0,0,.05,.01,.5*s,4,c));iCol(x-.35,z-.35,x+.35,z+.35,1);};
+ const statue=(x,z,s)=>{ip(s<1?'statue_b':'statue_a',x,0,z,atan2(240-x,-1-z),1,null,()=>IG.bx(0,0,0,.7,1.8,.7,H('#8a7a5c')));iCol(x-.35,z-.35,x+.35,z+.35,1);};
  statue(235,-3.8,1);statue(236.6,-4,.8);statue(245.3,-3.8,1.1);statue(245.6,2.6,.9);
- for(let i=0;i<5;i++){const x=237+i*1.2;IG.bx(x,1.2+(i%2)*.25,-4.83,.62,.8,.02,PAPER2);IG.bx(x,1.45+(i%2)*.25,-4.81,.4,.04,.01,H('#3a3228'));IG.bx(x,1.6+(i%2)*.25,-4.81,.3,.3,.01,H('#4a4238'));}
+ for(let i=0;i<5;i++)ip('sketch',237+i*1.2,1.62+(i%2)*.22,-4.84,0,.9+.08*(i%3),null,null);
  ip('bed',234.6,0,1.8,0,.9,{pal:{blanket:H('#5a4a40')}},()=>IG.bx(0,0,0,2,.55,3.4,H('#5a4a40')));iCol(233.5,-.1,235.7,3.7,1);
- IG.bx(243.4,0,-1.6,1.4,.75,.8,PAL.wood);for(let i=0;i<4;i++)IG.cyl(242.9+i*.3,.75,-1.6,.12,.09,.2,6,H('#7a6a50'));iCol(242.7,-2,244.1,-1.2,1);
- for(const[x,z]of[[238,3.6],[238.6,3.9]])IG.cyl(x,0,z,.25,.22,.5,7,H('#4a4e50'));ip('table_lamp',243.6,.75,-1.4,0,1,null,null);
+ ip('table_low',243.4,0,-1.6,0,1,null,()=>IG.bx(0,0,0,1.4,.75,.8,PAL.wood));ip('papers',243.15,.75,-1.6,.2,.8,null,null);ip('mug',243,.75,-1.85,1,1,null,null);iCol(242.7,-2,244.1,-1.2,1);
+ for(const[x,z]of[[238,3.6],[238.6,3.9]])ip('bucket',x,0,z,x*3,1.2,null,()=>IG.cyl(0,0,0,.25,.22,.5,7,H('#4a4e50')));ip('sacks',244.2,0,4,2,1,null,null);iCol(243.6,3.5,244.8,4.5,1);ip('shelf_sm',246.84,1.5,0,-PI/2,1,null,null);iLampH(240,2.72,-.4);ip('curtain_win',237.4,1.6,4.84,PI,1,null,null);ip('curtain_win',242.8,1.6,4.84,PI,1,null,null);ip('stove',234,0,4.2,2.4,1,null,null);iCol(233.6,3.8,234.4,4.6,1.5);ip('table_lamp',243.6,.75,-1.4,0,1,null,null);
  LAMPS.push([240,2.3,-1,9,[1,.72,.42]],[235.5,2,-3.5,5,[.9,.65,.4]],[243.5,1.4,-1.4,4,[1,.75,.45]]);}
 
 // CHAPEL: pews, the altar, the vestry door with the ring lock (puzzle 2)
 {const CW=H('#5f6765'),so={stone:true};iTiles(282,-7,298,7,['#4f5654','#474e4c','#565d5a']);iShell(ROOMS.chapel,3.2,CW,CW,so);
- IG.bx(290,.05,0,1.6,.02,13,H('#4a1f22'));
- for(let z=-3;z<=4.3;z+=1.8)for(const x of[285.6,294.4]){IG.bx(x,0,z,5,.45,.5,PAL.woodD);IG.bx(x,.45,z+.28,5,.6,.08,PAL.wood);iCol(x-2.5,z-.25,x+2.5,z+.35,1);}
+ ip('runner',290,.05,2.6,0,[1,1,1.15],{pal:{rug:H('#4a1f22')}},()=>IG.bx(0,0,0,1.6,.02,6,H('#4a1f22')));
+ for(let z=-3;z<=4.3;z+=1.8)for(const x of[285.6,294.4]){ip('pew',x,0,z,PI,1,null,()=>IG.bx(0,0,0,5,.45,.5,PAL.woodD));iCol(x-2.5,z-.25,x+2.5,z+.35,1);}
  ip('altar',290,0,-5.6,0,.75,{pal:{blood:H('#2a0e0c'),rune:H('#3aa57a',.4)}},()=>{IG.bx(0,0,0,1.4,1,2.8,H('#555e5c'));IG.bx(0,1,0,1.7,.16,3.1,H('#3c4543'));});iCol(289.3,-6.8,290.7,-4.4,1);
- for(const[x,z]of[[289.5,-5],[290.5,-5],[289.4,-6.1],[290.6,-6.1]])ip('candle',x,.8,z,0,1,null,()=>IG.cyl(0,0,0,.05,.05,.2,5,H('#e8e0c0',.3)));
- IG.bx(290,1.3,-6.8,3.4,1.9,.1,H('#47504e'));{const g=H('#3f7f6a',.25);IG.sph(290,2.5,-6.72,.42,.38,.08,g,7,4);for(let k=0;k<6;k++)IG.at(mM(mT(289.62+k*.15,2.2,-6.72),mRz((k-2.5)*.08)),()=>IG.cyl(0,-.55,0,.015,.05,.55,4,g));
-   for(const s of[-1,1])IG.at(mM(mT(290+s*.4,2.5,-6.72),mRz(s*-.9)),()=>IG.cyl(0,0,0,.08,.01,.9,4,g));IG.sph(290,1.55,-6.72,.32,.4,.07,g,6,4);}
+ for(const[x,z]of[[289.5,-5],[290.5,-5],[289.4,-6.1],[290.6,-6.1]])ip('candles',x,.87,z,x*9+z,1,null,()=>IG.cyl(0,0,0,.05,.05,.2,5,H('#e8e0c0',.3)));for(const x of[287.4,292.6])ip('candelabra',x,0,-5.8,x,1,null,null);
+ ip('relief_cth',290,1.2,-6.78,0,1,null,()=>IG.bx(0,0,0,3.4,1.9,.1,H('#47504e')));
  iDoor(295,-6.83,0);IG.at(mM(mT(295,1.05,-6.74),mRx(PI/2)),()=>{[[.34,0],[.24,1],[.14,2]].forEach(([r,k])=>IG.cyl(0,k*.02,0,r,r,.05,16,H('#b08d3c',.3)));});
- for(const x of[282.17,297.83])for(const z of[-3.5,1,5])IG.bx(x,1.2,z,.06,1.6,.7,H('#57c79a',.85));
+ for(const x of[282.17,297.83])for(const z of[-3.5,1,5])ip('win_lancet',x<290?282.27:297.73,1.15,z,x<290?PI/2:-PI/2,1,null,()=>IG.bx(0,0,0,.7,1.6,.06,H('#57c79a',.85)));
  LAMPS.push([284,2.2,-2,7,[.3,.75,.55]],[296,2.2,-2,7,[.3,.75,.55]],[290,1.6,-5,6,[1,.7,.4]],[290,2.4,3,8,[.4,.6,.55]]);}
 
 // LIGHTHOUSE keeper's room: round, inside the tower (r 3.8): the log on the lectern (puzzle 3), spiral stairs up the wall
@@ -151,8 +151,8 @@ function iRound(cx,cz,r,h,c,n=22){const L=2*r*sin(PI/n)+.1;
  for(let k=0;k<11;k++){const a=1.15+k*.19;IG.at(mM(mT(cx+sin(a)*(r-.75),.28*k,cz+cos(a)*(r-.75)),mRy(a)),()=>{IG.bx(0,0,0,1.3,.1,.62,PAL.woodD);IG.bx(.62,0,0,.06,.9,.06,PAL.woodD);});}
  IG.at(mM(mT(cx+sin(2.6)*(r-.75),3.1,cz+cos(2.6)*(r-.75))),()=>IG.bx(0,0,0,1.3,.08,1.3,H('#2a2622')));col(cx+1.4,cz-3.6,cx+3.8,cz+.2,2);
  ip('lectern',140,0,-38,0,1,null,()=>{IG.bx(0,0,0,.5,1.05,.5,PAL.woodD);IG.bx(0,1.05,0,.6,.08,.5,H('#d9cdb0',.3));});iCol(139.75,-38.25,140.25,-37.75,1);
- IG.at(mM(mT(137.3,0,-37.4),mRy(-.9)),()=>{IG.bx(0,0,0,1.5,.78,.8,PAL.wood);IG.bx(0,.78,0,1.4,.02,.7,PAPER2);for(let i=0;i<3;i++)IG.bx(-.4+i*.4,.8,(i-1)*.15,.45,.01,.04,H('#3a3228'));});iCol(136.6,-38.2,138,-36.6,1);
- iBarrel(137.6,-34.2);IG.cyl(138.6,0,-39.2,.24,.24,.8,8,IRON);IG.sph(138.6,1.15,-39.2,.4,.45,.4,H('#f3e6a0',.8),8,5);iCol(138.2,-39.6,139,-38.8,1.5);
+ ip('table_low',137.3,0,-37.4,-.9,1,null,()=>IG.bx(0,0,0,1.5,.78,.8,PAL.wood));IG.at(mM(mT(137.3,.752,-37.4),mRy(-.9)),()=>{IG.model('papers');IG.at(mT(.45,0,-.15),()=>IG.model('inkset'));IG.at(mT(-.5,0,-.2),()=>IG.model('mug'));});iCol(136.6,-38.2,138,-36.6,1);
+ iBarrel(137.6,-34.2);ip('stove',138.7,0,-39.05,.35,1,null,()=>IG.cyl(0,0,0,.24,.24,.8,8,IRON));iLampH(140,3.1,-36);ip('coatrack',143,0,-37.6,1,1,null,null);iCol(142.8,-37.8,143.2,-37.4,1.7);iCol(138.2,-39.6,139,-38.8,1.5);
  ip('bed',142.7,0,-34.6,PI/2+.5,.62,null,()=>IG.bx(0,0,0,2,.55,3.4,H('#5a6a6a')));iCol(141.6,-35.6,143.6,-33.6,1);ip('ropecoil',141.6,0,-38.4,0,.8,null,null);
  LAMPS.push([140,2.3,-36,8,[1,.82,.5]],[138.6,1.4,-38.6,4,[1,.9,.5]]);}
 
@@ -160,22 +160,22 @@ function iRound(cx,cz,r,h,c,n=22){const L=2*r*sin(PI/n)+.1;
 {iPlanks(181,-42,199,-30,['#4a3c2c','#423528','#54432f']);const WH=H('#5d5346');iShell(ROOMS.ware,3,WH,WH);
  iCrate(183,-40.8);iCrate(184.2,-40.9,1);iCrate(183.1,-40.8,1,.2,1.1);iCrate(196.8,-40.7);iCrate(197.9,-40.8,1);iCrate(197.4,-39.4,1);iCrate(182.4,-33,1.1);iCrate(182.6,-31.8,.9);
  iBarrel(186,-41);iBarrel(186.9,-41.2);iBarrel(194,-41.1);iBarrel(197.8,-33.4);iBarrel(197,-32.6);
- IG.bx(186,0,-35,2,.6,1,H('#8fb0b8',.12));for(let i=0;i<6;i++)IG.sph(185.3+i*.28,.66,-35+(i%2)*.2,.06,.05,.28,H('#9aa6a2'),5,3);iCol(185,-35.5,187,-34.5,.6);
+ ip('fishbin',186,0,-35,0,1,null,()=>IG.bx(0,0,0,2,.6,1,PAL.wood));iCol(185,-35.5,187,-34.5,.6);
  IG.bx(190,2.25,-37.5,8.4,.03,.03,H('#b9a36a'));for(const x of[185.75,194.25]){IG.bx(x,0,-37.5,.14,2.45,.14,PAL.woodD);IG.bx(x,0,-37.5,.5,.1,.5,PAL.woodD);IG.at(mM(mT(x,1.4,-37.5),mRz(x<190?.5:-.5)),()=>IG.bx(0,0,0,.08,.9,.08,PAL.woodD));}iCol(185.6,-37.65,185.9,-37.35,2);iCol(194.1,-37.65,194.4,-37.35,2);
- for(let x=186.3;x<194;x+=.7)IG.bx(x,1.95,-37.5,.01,.3,.01,H('#b9a36a'));for(let x=186.3;x<194;x+=.7)IG.sph(x,1.88,-37.5,.08,.3,.05,H('#8a9a94'),5,3);
+ for(let x=186.3;x<194;x+=.7)IG.bx(x,1.95,-37.5,.01,.3,.01,H('#b9a36a'));for(let x=186.3,i=0;x<194;x+=.7,i++)ip('fishhang',x,1.97,-37.5,i%2?.5:-.4+PI*(i%3==0),.9+.1*(i%4),null,()=>IG.sph(0,-.1,0,.08,.3,.05,H('#8a9a94'),5,3));iLampH(190,2.92,-35.2);iLampH(185,2.92,-39);ip('sacks',197,0,-36,.7,1,null,null);iCol(196.4,-36.5,197.6,-35.5,1);ip('ropecoil',184.4,0,-32,0,1.1,null,null);ip('trap',187.5,0,-31.2,.5,1,null,null);iCol(187,-31.6,188,-30.8,.7);
  ip('netrack',194.5,0,-36,0,1,null,null);iCol(192.8,-36.1,196.2,-35.9,2);
  ip('idol_shelf',190,0,-40.6,0,1,null,()=>{IG.bx(0,0,0,2.8,1,.6,PAL.stone);for(let i=0;i<4;i++){IG.cyl(-1+i*.66,1,0,.16,.1,.42,5,H('#5c8a6a',.25));IG.sph(-1+i*.66,1.5,0,.13,.13,.13,H('#5c8a6a',.25),5,3);}});iCol(188.6,-40.9,191.4,-40.3,1.1);
  LAMPS.push([190,2.4,-35.5,10,[.8,.72,.52]],[190,1.8,-39.2,5,[.9,.7,.4]]);}
 
 // HARBOUR MASTER'S OFFICE (house 10): the safe (puzzle 6) and the finale ambush
 {iPlanks(234,-41,246,-31,['#5c4632','#523e2c','#664e37']);iShell(ROOMS.office,2.8,H('#6f6a5a'),MW2);
- IG.bx(237,0,-38.2,1.9,.78,.9,PAL.wood);IG.bx(237,.78,-38.2,2,.06,1,PAL.woodD);for(const[x,r]of[[236.6,.2],[237.4,-.15]])IG.at(mM(mT(x,.85,-38.2),mRy(r)),()=>IG.bx(0,0,0,.42,.01,.3,PAPER2));
- ip('table_lamp',236.3,.84,-38.5,0,1,null,null);iCol(236,-38.7,238,-37.7,1);ip('chair',237,0,-37.2,PI,1,null,null);
- for(const x of[240.5,241.4,242.3])IG.bx(x,0,-40.6,.85,1.6,.7,H('#4a4a42')),IG.bx(x,1.1,-40.24,.3,.05,.02,H('#b08d3c',.2));iCol(240,-41,242.8,-40.2,1.6);
- IG.bx(237.5,1.2,-40.83,2.2,1.2,.03,H('#c9bf9a'));for(let i=0;i<5;i++)IG.at(mM(mT(236.7+i*.42,1.55+sin(i*1.7)*.2,-40.8),mRz(i*.7)),()=>IG.bx(0,0,0,.5,.03,.01,H('#4a4238')));
- IG.at(mM(mT(234.18,1.7,-35),mRz(PI/2)),()=>{IG.cyl(0,0,0,.5,.5,.06,12,PAL.woodD);IG.cyl(0,.02,0,.38,.38,.06,12,H('#1a1410'));for(let k=0;k<8;k++)IG.at(mRy(k*PI/4),()=>IG.bx(.45,0,0,.4,.06,.06,PAL.wood));});
+ ip('desk',237,0,-38.2,0,1,null,()=>IG.bx(0,0,0,2,.81,1,PAL.wood));iPapers(237.1,.815,-38.2);ip('inkset',237.7,.815,-38.5,0,1,null,null);ip('bookpile',237.65,.815,-37.95,.3,.8,null,null);ip('ledger',236.75,.822,-37.95,0,.8,null,null);
+ ip('table_lamp',236.3,.815,-38.5,0,1,null,null);iCol(236,-38.7,238,-37.7,1);ip('chair',237,0,-37.2,PI,1,null,null);
+ for(const x of[240.5,241.4,242.3])ip('filecab',x,0,-40.6,0,1,null,()=>IG.bx(0,0,0,.85,1.6,.7,H('#4a4a42')));ip('bookpile',241.5,1.6,-40.6,1,1,null,null);iCol(240,-41,242.8,-40.2,1.6);
+ ip('wallmap',237.5,1.8,-40.84,0,1,null,()=>IG.bx(0,-.6,0,2.2,1.2,.03,H('#c9bf9a')));
+ ip('helm',234.16,1.7,-35,PI/2,1,null,()=>IG.bx(0,-.4,0,.8,.8,.06,PAL.wood));ip('pic_coast',234.17,1.7,-37.3,PI/2,1,null,null);ip('pic_man',243.6,1.75,-40.84,0,1,null,null);ip('curtain_win',237,1.6,-31.16,PI,1,null,null);ip('curtain_win',243,1.6,-31.16,PI,1,null,null);iLampH(240,2.72,-35.6);ip('stove',245.2,0,-31.9,-2.4,1,null,null);iCol(244.8,-32.3,245.6,-31.5,1.4);
  ip('safe',244.4,0,-35,-PI/2,1,null,()=>{IG.bx(0,0,0,.55,.8,.55,H('#3a4448'));IG.cyl(0,.4,.28,.1,.1,.06,6,H('#b08d3c',.3));});iCol(244.1,-35.3,244.7,-34.7,1);
- IG.cyl(235,0,-32.2,.04,.04,1.8,5,PAL.woodD);IG.sph(235.15,1.5,-32.2,.18,.5,.12,H('#2e3a40'),6,4);
+ ip('coatrack',235,0,-32.2,.2,1,null,()=>IG.cyl(0,0,0,.04,.04,1.8,5,PAL.woodD));
  LAMPS.push([240,2.3,-36,9,[1,.74,.45]],[236.3,1.3,-38.2,4,[1,.8,.5]]);}
 
 // --- new details in the village: the pub sign, its back door and back yard (house 0 is the pub)
@@ -445,7 +445,7 @@ function story(dt){if(A5.on){stage(dt);return;}
 const M_beaconY=(()=>{const g=new Geo(.02);g.cyl(0,0,0,.28,0,.45,4,H('#ffd77a',1));g.cyl(0,-.45,0,0,.28,.45,4,H('#e0b050',1));return mesh(g);})();
 const DEADP=[[197.5,-5,1.45,0],[198.8,-3.9,1.8,1],[196.5,-3.7,1.05,2]];
 const drawNPC=n=>drawChar(CH.v[n.v],n.x,0,n.z,n.rot,{sit:n.sit,aR:n.sit?-1.1:null,aL:n.sit?-1.1:null});
-function drawStory(){if(S.inside==='cellar'){light(188,1.8,-2.7,5,[.34,.53,.56]);light(182,1.6,1.4,3.6,[.65,.42,.23]);}if(!M_int)M_int=mesh(IG);if(!A5.on)draw(M_int,null,.035);if(FIN.on||S.mode==='finale')return;
+function drawStory(){if(S.inside==='cellar'){light(188,1.8,-2.7,5,[.34,.53,.56]);light(182,1.6,1.4,3.6,[.65,.42,.23]);}if(!M_int)M_int=mesh(IG,false,12);if(!A5.on)draw(M_int,null,.035);if(FIN.on||S.mode==='finale')return;
   if(!S.curfew&&!S.inside)for(const n of TOWN)drawNPC(n);
   if(S.inside==='pub'||S.inside==='cellar'){for(const n of PUBN)if(n.room===S.inside)drawNPC(n);}
   if(S.inside==='pub')light(147,.9,-4.6,8+sin(S.t*11)*.6+sin(S.t*23)*.4,[1,.55,.25]);

@@ -35,27 +35,26 @@ iDoor(269,-28.06,PI);iDoor(214,-26.06,PI);   // the street doors seen from insid
 
 // UPSTAIRS (x 258..280, z -24..-10): the library, the bedroom with the wall safe, the landing — and a chair in the middle
 {const r=ROOMS.doc2,DW=H('#5a5650'),DW2=H('#4c4944');iPlanks(258,-24,280,-10,['#3e3024','#372a20','#45362a']);iShell(r,3,DW,DW2);
- for(const x of[262,270,276])IG.bx(x,1.2,-10.2,1.1,1.1,.06,H('#1a2a2e',.05));   // dark windows over the street
+ for(const x of[262,270,276])ip('curtain_win',x,1.75,-10.16,PI,1,null,()=>IG.bx(0,-.5,0,1.1,1.1,.06,H('#1a2a2e',.05)));   // dark windows over the street
  // library: shelves along the west and back walls, a reading desk, a ladder, books everywhere
- const books=(x0,z0,x1,z1,y0,y1)=>{for(let y=y0;y<y1;y+=.5)for(let t=0;t<1;t+=.045){const x=lerp(x0,x1,t),z=lerp(z0,z1,t);IG.bx(x,y+.03,z,x0===x1?.26:.05,.34+((t*97)%3)*.03,x0===x1?.05:.26,H(['#5a2a24','#2a3a4a','#3a4a2a','#6a5a3a','#2a2a2a','#4a3a5a'][floor(t*137+y*7)%6]));}};
- IG.bx(258.35,0,-17,.5,2.8,13.4,PAL.woodD);books(258.6,-23.4,258.6,-10.6,.2,2.6);iCol(258,-23.8,258.75,-10.2,3);
- IG.bx(261.5,0,-23.65,6.4,2.8,.5,PAL.woodD);books(258.8,-23.4,264.6,-23.4,.2,2.6);iCol(258.3,-24,264.8,-23.3,3);
- IG.bx(265.2,0,-21,.4,2.2,6,PAL.woodD);books(265.05,-23.6,265.05,-18.2,.2,2);books(265.35,-23.6,265.35,-18.2,.2,2);iCol(265,-24,265.45,-18,2.2);
- IG.bx(261.6,0,-16.4,2.2,.78,1.1,PAL.wood);IG.bx(261.6,.78,-16.4,2.3,.05,1.2,PAL.woodD);for(const[x,ry]of[[261,.3],[261.8,-.25],[262.3,.1]])IG.at(mM(mT(x,.84,-16.4),mRy(ry)),()=>IG.bx(0,0,0,.42,.01,.3,PAPER2));
- ip('table_lamp',262.4,.82,-16.8,0,1,null,null);ip('chair',261.6,0,-15.3,PI,1,null,null);iCol(260.4,-17,262.8,-15.8,1);
- IG.at(mM(mT(259.4,0,-12.4),mRz(.22)),()=>{for(const z of[-.25,.25])IG.bx(0,0,z,.07,2.9,.07,PAL.wood);for(let y=.3;y<2.8;y+=.35)IG.bx(0,y,0,.05,.05,.5,PAL.wood);});
- for(let i=0;i<9;i++)IG.at(mM(mT(259.6+rr(0,4),.05+floor(i/3)*.08,-12+rr(-1.4,1.4)),mRy(rr(0,3))),()=>IG.bx(0,0,0,.3,.07,.22,H(['#5a2a24','#2a3a4a','#6a5a3a'][i%3])));
+ for(let k=0;k<6;k++)ip(k%2?'bookcase':'bookcase',258.37,0,-22.1+k*2.31,PI/2,[1,1.1,1],null,()=>IG.bx(0,0,0,2.3,2.5,.36,PAL.woodD));iCol(258,-23.8,258.75,-10.2,3);
+ for(const x of[260.3,262.62])ip('bookcase',x,0,-23.64,0,[1,1.1,1],null,()=>IG.bx(0,0,0,2.3,2.5,.36,PAL.woodD));iCol(258.3,-24,264.8,-23.3,3);
+ for(const z of[-22.75,-20.7,-18.98])ip('bookcase_low',265.2,0,z-.1,z===-20.7?PI/2:-PI/2,1,null,()=>IG.bx(0,0,0,2,2.15,.34,PAL.woodD));iCol(265,-24,265.45,-18,2.2);
+ ip('desk',261.6,0,-16.4,0,[1.1,1,1.1],null,()=>IG.bx(0,0,0,2.2,.81,1.1,PAL.wood));iPapers(261.7,.815,-16.4);ip('bookpile',260.9,.815,-16.6,.4,1,null,null);ip('inkset',262.1,.815,-16.8,0,1,null,null);
+ ip('table_lamp',262.4,.815,-16.8,0,1,null,null);ip('chair',261.6,0,-15.3,PI,1,null,null);iCol(260.4,-17,262.8,-15.8,1);
+ IG.at(mM(mT(259.4,0,-12.4),mRz(.22)),()=>IG.model('ladder'));
+ for(let i=0;i<9;i++)ip(i%3?'book':'bookpile',259.6+rr(0,4),.05,-12+rr(-1.4,1.4),rr(0,3),i%3?.7:.9,i%2?{pal:{cover:H(['#5a2a24','#2a3a4a','#6a5a3a'][i%3])}}:null,null);
  ip('armchair',263.6,0,-11.6,2.6,1,null,()=>IG.bx(0,0,0,.9,.9,.9,H('#4a2b2b')));iCol(263,-12.2,264.2,-11,1);
  // bedroom: bed, nightstands, wardrobe — and the safe behind a portrait in the back wall
  ip('bed',269,0,-21.6,0,1,null,()=>IG.bx(0,0,0,2,.55,3.4,H('#5a6a6a')));iCol(267.9,-23.6,270.1,-19.8,1);
  for(const x of[267.4,270.6])ip('nightstand',x,0,-23.2,0,1,null,()=>IG.bx(0,0,0,.5,.6,.5,PAL.wood));iCol(266.9,-23.7,271.1,-22.7,.7);
  ip('candle',270.6,.62,-23.2,0,1,null,null);ip('wardrobe',272,0,-22.9,0,1,null,()=>IG.bx(0,0,0,1.4,2.2,.6,PAL.woodD));iCol(271.2,-23.6,272.8,-22.3,2.2);
- IG.bx(266.4,1.05,-23.92,.7,.7,.08,H('#2e3436'));IG.bx(266.4,1.3,-23.86,.3,.3,.04,H('#1a1e20'));IG.cyl(266.4,1.4,-23.82,.07,.07,.04,8,H('#b08d3c',.3));
- IG.at(mM(mT(265.85,.95,-23.85),mRy(-1.1)),()=>{IG.bx(.45,0,0,.9,1.1,.05,H('#5a4028'));IG.bx(.45,.1,.03,.72,.88,.02,H('#3a4a44'));IG.bx(.45,.5,.045,.22,.3,.01,H('#b89a7a'));});   // the portrait, swung aside
+ IG.bx(266.4,1.05,-23.92,.7,.7,.08,HM('#2e3436','iron'));IG.bx(266.4,1.12,-23.89,.56,.56,.05,HM('#242a2c','iron'));IG.at(mM(mT(266.4,1.42,-23.84),mRx(PI/2)),()=>{IG.cyl(0,-.02,0,.075,.07,.035,20,HM('#b08d3c','brass'));IG.cyl(0,.012,0,.035,.03,.03,14,HM('#8a6a2c','brass'));});IG.bx(266.6,1.36,-23.86,.03,.12,.03,HM('#b08d3c','brass'));
+ IG.at(mM(mT(265.85,1.42,-23.85),mRy(-1.1)),()=>IG.at(mT(.4,0,.02),()=>IG.model('pic_man')));   // the portrait, swung aside
  ip('rug',269,.06,-17.4,0,1.3,{pal:{rug:H('#4a2a2a')}},null);
  // the chair in the middle, the lantern on the floor, the landing with the stair hole
- IG.bx(269,0,-16.9,.5,.45,.5,PAL.wood);IG.bx(269,.45,-16.9,.55,.05,.55,PAL.woodD);IG.bx(269,.5,-17.13,.5,.6,.06,PAL.woodD);
- IG.cyl(270.2,0,-15.4,.12,.1,.32,6,H('#2a2a2a'));
+ ip('chair',269,0,-16.9,0,1.05,null,()=>IG.bx(0,0,0,.5,.45,.5,PAL.wood));
+ ip('lantern',270.2,.05,-15.4,.4,1,null,()=>IG.cyl(0,0,0,.12,.1,.32,6,H('#2a2a2a')));ip('mirror',272.9,1.65,-23.84,0,1,null,null);ip('basin',274.6,0,-23.6,0,1,null,null);iCol(274.1,-23.9,275.1,-23.2,1);ip('pic_coast',269,1.95,-23.84,0,1.2,null,null);ip('clock_tall',279.6,0,-17,-PI/2,1,null,null);iCol(279.3,-17.35,280,-16.65,2);
  IG.bx(275.2,0,-10.75,6,.06,.9,H('#0a0806'));for(let i=0;i<7;i++)IG.bx(272.3+i*1,.0,-11.3,.06,1,.06,PAL.woodD);IG.bx(275.2,1,-11.3,6,.06,.08,PAL.wood);iCol(272.1,-11.4,278.3,-10,1);
  iCrate(278.6,-22.4,1);iCrate(278.7,-21.3,.8,.3);ip('trap',277.5,0,-23,.4,1,null,null);
  LAMPS.push([262.4,1.4,-16.8,5,[1,.78,.45]],[269,2.5,-17,7,[1,.72,.42]],[270.2,.5,-15.4,4,[1,.7,.35]],[276,2.4,-17,6,[.8,.75,.6]]);}
@@ -63,15 +62,15 @@ iDoor(269,-28.06,PI);iDoor(214,-26.06,PI);   // the street doors seen from insid
 // THE NEW CHURCH, inside (x 207..221, z -46..-26 ↔ the white church at x -94..-80, z -32..-12): pews, candles, people hiding
 const CH_IN=[214,-27.4];
 {const r=ROOMS.church,WW=H('#cfc8b8'),WW2=H('#bdb6a6');iTiles(207,-46,221,-26,['#6a6458','#5e584e','#726c60']);iShell(r,5,WW,WW2);
- IG.bx(214,0,-36,1.6,.02,19,H('#5a1e1e'));   // the aisle runner
- for(let z=-30;z>=-40.5;z-=1.6)for(const[x0,x1]of[[207.8,212.9],[215.1,220.2]]){const cx=(x0+x1)/2,w=x1-x0;IG.bx(cx,0,z,w,.45,.45,PAL.woodD);IG.bx(cx,.45,z,w,.06,.5,PAL.wood);IG.bx(cx,.5,z+.25,w,.55,.07,PAL.woodD);iCol(x0,z-.3,x1,z+.32,.9);}
- IG.bx(214,0,-44.6,9,.35,2.8,H('#8a8070'));IG.bx(214,.35,-45,2.4,.95,.9,H('#d8d0bc'));IG.bx(214,1.3,-45,2.5,.06,1,H('#e8e0cc'));iCol(212.7,-45.5,215.3,-44.5,1.3);
- IG.bx(214,1.6,-45.85,.14,2.2,.1,H('#b08d3c',.25));IG.bx(214,2.9,-45.85,1.1,.14,.1,H('#b08d3c',.25));
- for(const x of[212.3,215.7])for(let i=0;i<3;i++)IG.cyl(x+(i-1)*.18,1.36,-45.1,.03,.03,.25+i*.06,5,H('#efe6c8'));
- for(const[x,c]of[[210.5,'#7a2a2a'],[214,'#2a4a7a'],[217.5,'#3a6a3a']])IG.bx(x,2.4,-45.95,1.3,2.2,.05,H(c,.55));   // stained glass, lit from outside
- for(const z of[-29,-32.2,-35.4,-38.6,-41.8])for(const x of[207.05,220.95])if(!(x<214&&abs(z+32.2)<.1))IG.bx(x,1.2,z,.06,2.6,1,H(['#c9a24a','#7a9ab8','#b85a4a'][floor(abs(z))%3],.5));
- IG.bx(207.08,1.2,-32.2,.05,2.6,1,H('#050608'));for(let i=0;i<7;i++)IG.at(mM(mT(207.6+rr(0,.8),.02,-32.2+rr(-.6,.6)),mRy(rr(0,3))),()=>IG.bx(0,0,0,.12,.01,.07,H('#cfe0e0',.2)));   // the broken window and the glass on the floor
- for(const[x,z]of[[208,-44.5],[220,-44.5],[208,-28],[220,-28]]){IG.cyl(x,0,z,.08,.08,1.4,6,H('#2a2622'));IG.cyl(x,1.4,z,.1,.1,.08,6,H('#efe6c8',.6));}
+ for(const z of[-29.6,-35.9,-42.2+2.6])ip('runner',214,.05,z,0,1,{pal:{rug:H('#5a1e1e')}},()=>IG.bx(0,-.03,0,1.6,.02,6.3,H('#5a1e1e')));   // the aisle runner
+ for(let z=-30;z>=-40.5;z-=1.6)for(const[x0,x1]of[[207.8,212.9],[215.1,220.2]]){const cx=(x0+x1)/2,w=x1-x0;ip('pew',cx,0,z,PI,[w/5.07,1,1],null,()=>IG.bx(0,0,0,w,.45,.45,PAL.woodD));iCol(x0,z-.3,x1,z+.32,.9);}
+ IG.bx(214,0,-44.6,9,.18,2.8,HM('#8a8070','stone'));IG.bx(214,.18,-44.7,8.6,.17,2.5,HM('#7d7466','stone'));ip('church_altar',214,.35,-45,0,1,null,()=>IG.bx(0,0,0,2.4,.95,.9,H('#d8d0bc')));iCol(212.7,-45.5,215.3,-44.5,1.3);
+ IG.bx(214,1.6,-45.85,.14,2.2,.1,HM('#8f7132','brass'));IG.bx(214,2.9,-45.85,1.1,.14,.1,HM('#8f7132','brass'));IG.bx(214,1.55,-45.82,.05,2.3,.12,HM('#5e4a22','brass'));IG.bx(214,2.945,-45.82,1.2,.05,.12,HM('#5e4a22','brass'));for(const[x,y]of[[213.42,2.97],[214.58,2.97],[214,3.84]])IG.sph(x,y,-45.83,.1,.1,.07,HM('#a8873c','brass'),12,8);
+ ip('candles',213.2,1.28,-45.05,1,.8,null,null);ip('candles',214.8,1.28,-45.05,2.4,.8,null,null);ip('ledger',214,1.29,-44.85,PI,1,null,null);ip('lectern',211.4,.35,-43.8,.3,1.05,null,null);iCol(211.1,-44.1,211.7,-43.5,1.5);
+ for(const x of[210.4,217.6])ip('win_glass',x,1.75,-45.82,0,[1.25,1,1],null,()=>IG.bx(0,0,0,1.3,2.2,.05,H('#7a2a2a',.55)));   // stained glass, lit from outside
+ for(const z of[-29,-32.2,-35.4,-38.6,-41.8])for(const x of[207.05,220.95])if(!(x<214&&abs(z+32.2)<.1))ip('win_glass',x<214?207.18:220.82,1.35,z,x<214?PI/2:-PI/2,1,null,()=>IG.bx(0,0,0,1,2.6,.06,H('#c9a24a',.5)));
+ ip('win_glass',207.18,1.35,-32.2,PI/2,1,{pal:Object.fromEntries([0,1,2,3,4,5].map(i=>['gl'+i,HM('#040507','glass')]))},()=>IG.bx(0,0,0,1,2.6,.05,H('#050608')));for(let i=0;i<7;i++)IG.at(mM(mT(207.6+rr(0,.8),.02,-32.2+rr(-.6,.6)),mRy(rr(0,3))),()=>IG.bx(0,0,0,.12,.01,.07,H('#cfe0e0',.2)));   // the broken window and the glass on the floor
+ for(const[x,z]of[[208,-44.5],[220,-44.5],[208,-28],[220,-28]])ip('candelabra',x,0,z,x,1.1,null,()=>IG.cyl(0,0,0,.08,.08,1.4,6,H('#2a2622')));
  iDoor(220.92,-43.7,-PI/2);IG.bx(220.94,1.98,-43.7,.1,.1,1.5,PAL.woodD);   // the vestry door, right of the altar
  LAMPS.push([214,3.4,-36,10,[1,.78,.5]],[214,1.9,-44.6,6,[1,.75,.4]],[208,1.7,-44.5,4,[1,.7,.35]],[220,1.7,-44.5,4,[1,.7,.35]],[208,1.7,-28,4,[1,.7,.35]],[220,1.7,-28,4,[1,.7,.35]]);}
 // the people sheltering in the church: [kind, variant, x, z, rot, pose]
@@ -88,8 +87,8 @@ const rockN=(x,z,rad,sy,ry,k=.64)=>{const n=['rock_a','rock_b','rock_c'][floor(a
  for(const[x,z]of[[213.4,14],[220.6,14],[213.6,17],[220.4,17],[217,19.4]])rockN(x,z,1.9,2.4,x);
  iCol(204,-24,209.5,14,7);iCol(224.5,-24,230,14,7);iCol(204,-25,230,-18,7);iCol(204,9,215.3,14,7);iCol(218.7,9,230,14,7);iCol(213,13.5,215.4,21,7);iCol(218.6,13.5,221,21,7);iCol(213,18.6,221,21,7);
  for(let i=0;i<12;i++)rockN(rr(211,223),rr(-14,6),rr(.25,.55),.8,rr(0,6),.7);
- IG.bx(217,0,-13.2,2.6,.9,1.3,H('#4a4440'));IG.bx(217,.9,-13.2,2.8,.08,1.4,H('#3a3430'));iCol(215.7,-13.9,218.3,-12.5,.9);
- for(let i=0;i<7;i++)IG.cyl(216.1+i*.3,.98,-13.1+((i*3)%2)*.25,.035,.035,.14+((i*5)%3)*.08,5,H('#efe6c8'));
+ ip('altar',217,0,-13.2,PI/2,[.8,.86,.9],{pal:{rune:H('#2a4a44',.3)}},()=>IG.bx(0,0,0,1.3,.98,2.6,H('#4a4440')));iCol(215.7,-13.9,218.3,-12.5,.9);
+ for(const[x,z]of[[215.95,-13.3],[218.05,-13.1],[217,-13.55]])ip('candles',x,1,z,x*5,.9,null,null);
  for(const[x,z]of CAVE_T){IG.at(mM(mT(x,1.6,z),mRz(x<217?-.5:x>217?.5:0),mRx(z<-16?.5:0)),()=>{IG.cyl(0,0,0,.05,.04,.8,5,H('#3a2a1a'));IG.cyl(0,.8,0,.08,.07,.18,6,H('#2a2018'));});}
  // the painted rock face: an uneven surface (bulges, ledges), and ochre / red / chalk strokes laid on it in short worn dabs
  const WZ=-17.7,wd=(x,y)=>WZ+.22*sin(x*1.7+y*.9)+.16*sin(x*3.1-y*2.3)+.08*sin(x*5.3+y*4.1)-.5*((x-217)/6.5)**2-.18*max(0,y-4)**1.3+.06*sin(y*7.7);
