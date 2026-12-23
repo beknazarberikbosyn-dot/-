@@ -23,7 +23,6 @@ async function intro(){S.mode='drive';$('skip').style.display='block';$('gear').
   S.hud=true;$('hud').style.display='block';setObj('Войдите в мотель и снимите комнату на ночь.');S.mode='play';SFX.door();fade(0,900);
   toast(document.body.classList.contains('touch')?'Джойстик слева — идти (до упора — бег), кнопки справа — действия':'<span class="kb">WASD</span>— идти, <span class="kb">Shift</span>— бежать, <span class="kb">E</span>— действие',6);}
 $('skip').onclick=()=>{if(SAC.on)return sacSkip();S.fast=true;if(sub)sub.res();const w=waits;waits=[];w.forEach(x=>x.r());};
-$('start').onclick=()=>{auInit();$('title').style.display='none';intro();};
 
 // --- the motel, the village and the pub before the hunt: src/5-story.js
 
@@ -309,7 +308,7 @@ function drawAll(){talkFrame();poseFrame();
     drawChar(CH.hero,P.x,0,P.z,P.rot,{armed:!!S.weapon,ph:P.ph,mv:P.mv,aR,aL,crouch:S.crouch,lie:P.lie});}
   draw(M_car,mM(mT(CAR.x,0,CAR.z),mRy(CAR.rot)),.04);if(!CAR.parked){const fx=CAR.x+sin(CAR.rot)*7,fz=CAR.z+cos(CAR.rot)*7;light(fx,1.5,fz,15,[1,.9,.6]);light(CAR.x,3,CAR.z,7,[.5,.5,.45]);}
   for(const e of EGGS){if(S.eggs[e.id]||!(e.id==='book'?S.inRoom:S.explore)||FIN.on||A5.on||S.mode==='finale')continue;draw(M_egg,mM(mT(e.x,e.y+.55+sin(S.t*2.4+e.x)*.07,e.z),mRy(S.t*1.8)),0);}
-  drawStory();doorDraw();drawFinale();}
+  drawStory();doorDraw();drawFinale();menuDraw();}
 // the hero's own arms in first person: swing on attack, raised on block, the weapon in the right hand
 function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f),sw=(S.shakeOn?sin(P.ph)*.03*GAIT.k:0)+GAIT.lagY*-1;if(S.tied)return;if(A5.on&&LAB.turn&&LAB.turn.t>.3){labHands(e,f,r,up);return;}if(S.rifle){drawFpRifle(e,f,r,up);return;}
   for(const s of[1,-1]){if(S.fpPose&&s>0){let pl=S.fpPose==='palm',sp=vAdd(e,vAdd(vAdd(vSc(r,.3),vSc(up,-.48)),vSc(f,-.05))),tip=vAdd(sp,vAdd(vAdd(vSc(f,pl?.52:.62),vSc(up,pl?.38:.5)),vSc(r,-.14)));
@@ -333,20 +332,20 @@ function atmosphere(){const q=R.scale,M=R.mist;M.steps=q<.5?0:R.msteps;M.on=M.st
   if(S.inside){const I=ROOMS[S.inside];R.fog=I.fog||[.025,.03,.032];R.amb=(I.amb||[.28,.3,.3]).map(c=>c*.86);R.sunC=[.05,.06,.065];R.damp=I.damp||0;R.flW=0;R.grade=I.grade||[1.03,.15,.55,1.25];R.aoR=.42;R.fogD=1/60;R.fogMin=0;R.fogH=.05;M.den=(I.mist||.22)*S.fogK;M.top=1.5;M.col=[.16,.17,.17];M.maxD=40;return;}
   R.fog=[.07,.128,.15];R.amb=[.3,.385,.42];R.sky={top:[.02,.042,.062],moon:[-.42,.5,.62],m:1,cl:1};R.fogH=.15;M.col=[.3,.42,.43];M.maxD=90;
   if(S.mode==='drive'||S.mode==='title'){R.fogD=S.fogK/30;R.fogMin=.03;M.den=.75*S.fogK;M.top=3.2;}else{R.fogD=S.fogK/25;R.fogMin=.05*S.fogK;M.den=1.05*S.fogK;M.top=3.5;}
-  if(A4.on)a4Atmo(M);}
+  if(A4.on)a4Atmo(M);if(MENU.on)menuAtmo(M);}
 let last=0,trimT=1;
-function frame(now){const dt=min(.05,(now-last)/1000||.016)*(S.ts||1);last=now;if((trimT-=dt)<0){trimT=20;modelTrim();}
+function frame(now){const dt=min(.05,max(0,now-last)/1000||.016)*(S.ts||1);last=now;if((trimT-=dt)<0){trimT=20;modelTrim();}
   R.fxDt=S.pause?0:dt;
   if(!S.pause){S.t+=dt;R.t=S.t;tickWaits(dt);tickSub(dt);
     if(S.mode==='drive')updCar(dt);
     if(S.mode!=='play'){P.mv=P.vx=P.vz=0;P.running=P.block=false;}
     if(S.mode==='play'){updPlayer(dt);story(dt);PFt-=dt;if(PFt<=0){PFt=.3;PF=EN.some(e=>e.active&&e.state==='chase')?field(P.x,P.z):null;}for(const e of EN)updEnemy(e,dt);}
-    updFinale(dt);stageTick(dt);PT.update(dt,CAM.eye);if(S.hud||S.mode==='finale')updHud(dt);}
+    updFinale(dt);stageTick(dt);PT.update(dt,CAM.eye);if(S.hud||S.mode==='finale')updHud(dt);menuTick(dt);savTick(dt);}
   camGoal();if(document.pointerLockElement===cv&&(S.pause||S.mode!=='play'||S.camFn))document.exitPointerLock();const k=S.fast||S.fpPlay&&!S.camBlend?1:1-exp(-dt*CAM.rate);if(S.fpPlay&&S.camBlend)S.camBlend=max(0,S.camBlend-dt);for(let i=0;i<3;i++){CAM.eye[i]=lerp(CAM.eye[i],CAM.ge[i],k);CAM.tgt[i]=lerp(CAM.tgt[i],CAM.gt[i],k);}
   S.shake=max(0,S.shake-dt*1.4);const sh=S.shakeOn?S.shake*(CAM.fp?.22:.55):0,eye=[CAM.eye[0]+(Math.random()-.5)*sh,CAM.eye[1]+(Math.random()-.5)*sh,CAM.eye[2]+(Math.random()-.5)*sh];
   atmosphere();R.focus=S.focus?S.focus():CAM.fp?CAM.eye:[P.x,0,P.z];drawAll();let up=null;const rl=(CAM.roll||0)+(S.fpPlay&&!P.lie?GAIT.roll:0);if(rl){const f=vNorm(vSub(CAM.tgt,eye)),r=vNorm(vCross(f,[0,1,0])),u=vCross(r,f);up=vAdd(vSc(u,cos(rl)),vSc(r,sin(rl)));}render(eye,CAM.tgt,CAM.fov,up);hud2d();requestAnimationFrame(frame);}
-// title backdrop
-devBoot();$('title').style.display='flex';S.camFn=()=>{CAM.ge=[-23,15,-279];CAM.gt=[-28,0,-292];};S.focus=()=>[-28,0,-289];camSnap();drawFace();requestAnimationFrame(frame);
+// title backdrop: src/5k-menu.js (the developer's jump to a stage keeps the old plain one)
+devBoot();$('title').style.display=MENU.off?'none':'flex';S.camFn=()=>{CAM.ge=[-23,15,-279];CAM.gt=[-28,0,-292];};S.focus=()=>[-28,0,-289];camSnap();menuBoot();drawFace();requestAnimationFrame(frame);
 // debug / test hooks
 window.DBG={R,S,P,EN,CAM,FIN,PT,STORM,cols,blocked,field,cthPose,waveH,
   // skip the intro and jump to a story stage: 'town', 'pub', 'back', 'cellar', 'alarm', 'stalk', 'doctor', 'play' (the curfew, before the upstairs),

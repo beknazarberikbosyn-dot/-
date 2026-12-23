@@ -271,7 +271,7 @@ function onKey(c){
   if(c==='KeyJ')playerAttack(false);if(c==='KeyF')playerAttack(true);
   if(c==='KeyC'||c==='ControlLeft'){S.crouch=!S.crouch;}
 }
-function toggleSettings(){const s=$('settings'),o=s.style.display==='flex';if(!o&&(S.mode==='title'||$('journal').style.display==='flex'))return;s.style.display=o?'none':'flex';S.pause=!o||$('puz').style.display==='flex';SFX.click();}
+function toggleSettings(){const s=$('settings'),o=s.style.display==='flex';if(!o&&(S.mode==='title'||$('journal').style.display==='flex'))return;s.style.display=o?'none':'flex';$('sMenu').style.display=S.mode==='title'?'none':'';S.pause=!o||$('puz').style.display==='flex';SFX.click();}
 function toggleJournal(){const j=$('journal'),o=j.style.display==='flex';if(!o)renderJournal();j.style.display=o?'none':'flex';S.pause=!o;SFX.page();}
 $('gear').onclick=toggleSettings;$('sClose').onclick=toggleSettings;$('jClose').onclick=toggleJournal;$('ntX').onclick=closeNote;
 $('sVol').oninput=e=>{AU.vol=e.target.value/100;auVol();};$('sAmb').oninput=e=>{AU.ambVol=e.target.value/100;auVol();};
