@@ -2746,9 +2746,9 @@ function boardImg(){const c=document.createElement('canvas');c.width=1440;c.heig
     x.fillStyle='#2a1f12';x.font='14px Caveat, cursive';x.textAlign='center';x.fillText('Эд и отец, лето 1898',0,h/2-6,w-8);});
   [[200,58,.06],[300,72,-.04],[395,60,.08]].forEach(([px,py,r],k)=>ph(px,py,80,86,r,(w,h)=>{archivePrint(x,[4,5,2][k],-35,-38,70,64);
     x.fillStyle='#2a1f12';x.font='13px Caveat, cursive';x.textAlign='center';x.fillText('Объект '+([29,30,17][k]),0,h/2-6,w-8);}));
-  const pins=[[119,101],[164,81],[264,95],[431,83],[228,147]];
+  const pins=[[120,26],[164,16],[264,30],[360,17],[228,147],[124,104],[358,98]];
   x.strokeStyle='#922a21';x.lineWidth=1.4;
-  for(const [a,b] of [[0,1],[1,2],[2,3],[0,4],[3,4]]){
+  for(const [a,b] of [[0,1],[1,2],[2,3],[5,4],[6,4]]){
     x.beginPath();x.moveTo(...pins[a]);x.lineTo(...pins[b]);x.stroke();
   }
   for(const [u,v] of pins){x.fillStyle='#691e15';x.beginPath();x.arc(u,v,3,0,7);x.fill();x.fillStyle='#f3bd87';x.fillRect(u-1,v-1,1,1);}
