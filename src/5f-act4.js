@@ -72,6 +72,7 @@ function mtParams(){const t=S.t,tr=MT.trem*(.55+.45*sin(t*27)),R=moRig(MT.mo,MTE
     case'alert':o.aR=-1.7;o.aL=-1.55;o.aRz=.3;o.aLz=.3;o.cR=1.5;o.cL=1.5;hu=-.1;break;
     case'scratch':o.aR=-1.1+sin(t*5)*.35;o.aL=-1.0-sin(t*5)*.35;o.cR=1.5;o.cL=1.5;hu=.2;break;
     case'roar':o.aR=-1.75;o.aL=-1.6;o.aRz=.35;o.aLz=.35;o.eR=.2;o.eL=.2;o.cR=1.5;o.cL=1.5;hu=-.12;o.look=0;break;}
+  const pj=MT.pose;o.jaw=(pj==='roar'?.62:pj==='alert'?.4:pj==='run'?.2+.12*sin(t*9):pj==='face'||pj==='claw'?.24:pj==='hurt'||pj==='knees'?.07+.07*tr:.03+.02*sin(t*1.6))*sstep(0,.6,MT.mo+(pj==='hurt'?.6:0));   // the mouth: panting, pain, the roar
   o.hunch=R.hunch+hu+MT.jolt*.5;o.crouch=max(R.crouch,k);if(k>.05){o.hunch+=.3*k;}return o;}
 function drawMatt(x,z,rot,o){const p=Object.assign(mtParams(),o||{});if(MT.mo<.001&&MT.pose==='hurt')return drawChar(CHF.matt,x,0,z,rot,Object.assign({who:MATT},p));
   return drawMorph(MTE,MT.mo,x,0,z,rot,p);}

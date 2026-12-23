@@ -64,7 +64,7 @@ function fpSmooth(s,sp,tip,r,up,f,curl){const st=FPS[s]||(FPS[s]={}),d=vSub(tip,
 
 // --- opening a front door: the hand reaches for it, the leaf swings open on its hinge, the camera steps into the doorway
 const DOORA={d:null,t0:0,cf:null,rate:5};
-const M_leaf=(()=>{const g=new Geo(.02);g.bx(.5,0,0,.98,1.98,.07,H('#4a3426'));g.bx(.5,.02,.04,.86,.05,.02,H('#3a281c'));g.bx(.5,1.9,.04,.86,.05,.02,H('#3a281c'));
+const M_leaf=(()=>{const g=new Geo(.02);if(g.at(mM(mT(.5,0,0),mS(.83,1.04,1)),()=>g.model('door')))return mesh(g);g.bx(.5,0,0,.98,1.98,.07,H('#4a3426'));g.bx(.5,.02,.04,.86,.05,.02,H('#3a281c'));g.bx(.5,1.9,.04,.86,.05,.02,H('#3a281c'));
   g.bx(.86,.95,.055,.05,.05,.05,H('#b08d3c'));return mesh(g);})();
 const M_doorGap=(()=>{const g=new Geo(0);g.bx(0,0,0,1.02,2.02,.5,H('#060505'));return mesh(g);})();
 const doorK=()=>DOORA.d?clamp((S.t-DOORA.t0)/1.05,0,1):0;
@@ -136,3 +136,14 @@ function lifePose(st,ch,p,A,talk,sd,x,z,rot){
   o.ln+=(g.ln||0)*k;if(g.jerk)o.ln+=.05*g.jerk*max(0,sin(t*13))*max(0,sin(t*2.1));
   if(free&&(g.R||g.L)){const wob=g.sh?g.sh[0]*sin(t*g.sh[1]):0;o.w=k;if(g.R){o.R=[g.R[0]+wob,g.R[1]+wob*.4,g.R[2],g.R[3]];if(g.cross){const c=floor(t*2.2)%4;o.R[0]=[-1.5,-.75,-1.05,-1.05][c];o.R[2]=[.5,.5,.1,.75][c];}}if(g.L)o.L=[g.L[0]-wob,g.L[1]-wob*.4,g.L[2],g.L[3]];}
   return o;}
+
+// ================= HANDS ON THINGS: the hero's hand goes out to what he touches, and only then the thing happens =================
+const GRB={t:-9,T:.5,k:'',o:null,busy:false};
+const grbKind=l=>/осмотр|прочит|полист|изуч|книг|бумаг|запис|журнал|письм|доск|сейф/i.test(l)?'touch':/взять(?! интервью)|подобр|забрать|поднять(?!ся)|снять|достать|вынуть|камень|камни/i.test(l)?'take':/рычаг|повернуть|открыть|задвин|подпереть|выбить|дёрнуть|отодвин|включ|выключ|завести|постуч/i.test(l)?'push':'';
+function grab(o){if(GRB.busy)return;const k=grbKind(o.label||'');
+  if(!k||S.frozen||S.chased>0||S.weapon||S.rifle||!S.fpPlay||A5.on&&A5.lant){runInteraction(o.fn,o);return;}
+  Object.assign(GRB,{t:S.t,k,o,busy:true,T:k==='push'?.5:.62});noise(.14,{f:1500,to:700,vol:.035,att:.03,type:'bandpass',q:.8});
+  wait(.2).then(()=>{GRB.busy=false;if(S.mode==='play'&&!S.pause&&!S.frozen&&o.on())runInteraction(o.fn,o);});}
+// the offset of the right hand while it reaches: [toward the thing, up, curl] with weight w
+function grabHand(e,r,up,f){const u=(S.t-GRB.t)/GRB.T;if(u<0||u>=1||!GRB.o)return null;const w=sin(PI*pow(u,.7)),k=GRB.k,o=GRB.o;let d=[o.x-e[0],(k==='take'?.55:1.05)-e[1],o.z-e[2]];d=vNorm(d);if(vDot(d,f)<.45)d=vNorm(vAdd(vSc(f,1),vSc(up,-.35)));
+  return{w,p:vAdd(e,vAdd(vSc(d,k==='take'?.72:.68),vSc(r,.06))),c:k==='take'?lerp(.1,1.25,sstep(.35,.6,u)):k==='push'?.12:.3};}

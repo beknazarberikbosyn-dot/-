@@ -206,7 +206,7 @@ void main(){vec3 p=aP,nl=aN.xyz,ol=aO.xyz;
 #endif
  vec4 w=uM*vec4(p,1.);vec3 n=mat3(uM)*nl;vec4 c=aC;
  if(uMat>1.5&&uMat<2.5){float h=wh(w.xz);w.y+=h;n=normalize(vec3(h-wh(w.xz+vec2(.6,0.)),.6,h-wh(w.xz+vec2(0.,.6))));c.a=h;}
- if(uMat>6.5)w.y+=(sin(w.x*.47+uTime*1.15)*.5+sin(w.z*.61-uTime*.93+w.x*.2)*.5)*uFl.z*.16;
+ if(uMat>6.5&&uMat<7.5)w.y+=(sin(w.x*.47+uTime*1.15)*.5+sin(w.z*.61-uTime*.93+w.x*.2)*.5)*uFl.z*.16;
  if(uMat>2.5&&uMat<3.5){float k=c.a;float ph=dot(w.xz,vec2(.31,.23));w.xz+=uWind*(sin(uTime*2.1+ph)*.45+.55+sin(uTime*5.3+ph*2.)*.15)*k*.35;}
  vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;localPos=aP;vNl=aN.xyz;vT=aT;vMt=int(aN.w*127.+.5);vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
 const FS=`precision highp float;precision highp sampler2DArray;precision highp sampler2DShadow;
@@ -225,6 +225,12 @@ vec4 relief(vec3 p,vec3 n,vec3 T,float L,float sd,out vec3 g){vec3 B=normalize(c
  return r;}
 vec4 mx(vec2 q,float L){return texture(uMx,vec3(q,L));}
 void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){fragColor=vec4(.012,.014,.016,uAlpha*(1.-smoothstep(.06,.55,length(localPos.xz))));return;}
+ if(uMat>7.5){   // a tongue of fire on a card turned to the eye: noise runs up through a tapering body, white-hot at the root, red at the torn edges
+  vec2 p=vec2(localPos.x/.23,localPos.y/.56);float sd=dot(uM[3].xyz,vec3(.37,.61,.53)),a=texture(uNz,vec2(p.x*.05+sd,p.y*.07-uTime*.11)).r-.5,b=texture(uNz,vec2(p.x*.13-sd,p.y*.15-uTime*.23)).r-.5,c=texture(uNz,vec2(p.x*.3+sd*2.,p.y*.27-uTime*.4)).b-.5;
+  p.x+=(a*1.9+b*.9)*p.y*(1.2-p.y*.3);float w=.74*pow(max(1.-p.y,0.),.62)*(.55+.45*smoothstep(0.,.22,p.y)),f=1.-abs(p.x)/max(w,.02);f+=(b*1.5+c*1.1)*smoothstep(.05,.8,p.y)-.12*p.y;
+  float k=smoothstep(0.,.34,f)*smoothstep(0.,.07,p.y)*smoothstep(1.,.8,p.y),h=clamp(min(f,.8)*1.15-p.y*.5+.06+(b+c)*1.1,0.,1.);
+  vec3 fc=mix(vec3(.95,.13,.015),vec3(1.5,.52,.07),smoothstep(0.,.45,h));fc=mix(fc,vec3(1.42,.86,.27),smoothstep(.5,1.,h));
+  fragColor=vec4(mix(fc,uFog,clamp((1.-exp(-distance(vW,uCam)*uFogD*.35)),0.,.8)),k*(.5+.34*h)*uAlpha);return;}
  vec3 col;float em=vC.a;vec3 n=dot(vN,vN)>1e-6?normalize(vN):normalize(cross(dFdx(vW),dFdy(vW))+vec3(0.,1e-6,0.)),vL=dot(vNl,vNl)>1e-6?normalize(vNl):vec3(0.,1.,0.);if(uMat>2.5&&uMat<3.5&&!gl_FrontFacing)n=-n;vec3 V=normalize(uCam-vW);float dist=distance(vW,uCam);
  if(uOut>0.){col=vec3(.02,.045,.05);em=0.;}
  else{vec3 base=vC.rgb;float rough=.6,gloss=.22,metal=0.,wrap=0.,wetK=0.,ao=uDet>.5?texture(uAO,gl_FragCoord.xy/uRes).r:1.;float sky=.5+.5*n.y;
@@ -251,7 +257,7 @@ void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){fragColor=vec4(.012,.014,.016
    vec4 a=texture(uNz,q*.03+vec2(uTime*.01,uTime*.006)),b=texture(uNz,q*.09-vec2(uTime*.02,0.));float fd=exp(-dist*.012);
    vec2 g=s1*(.55+uWave*.6)+s2*(.42+uWave*.4)*mix(.4,1.,fd)+s3*.3*fd;n=normalize(n+vec3(-g.x,0.,-g.y)*1.25);
    base=mix(vec3(.055,.105,.1),vec3(.012,.042,.052),shore);base+=vec3(.02,.075,.07)*smoothstep(.0,.9,h+.25)*(.4+uWave);   // light through the crests
-   float run=sin(vW.z*1.3-uTime*.7+a.r*7.)*.5+.5,lace=smoothstep(.55,.8,mx(q*.2+s1*.2,${LY.cobble}.).a*.6+b.r*.55);
+   float run=sin(vW.z*1.3-uTime*.7+a.r*7.)*.5+.5,lw=abs(texture(uNz,q*.16+s1*.12+uTime*.006).g-.5),lace=(1.-smoothstep(.0,.075,lw))*smoothstep(.38,.62,a.g*.5+b.b*.5);
    float foam=smoothstep(.62,.95,b.r+h*.5+.1*a.g)*(.05+.55*clamp(h,0.,1.))*(.4+lace)+(1.-smoothstep(47.,51.5,vW.z))*smoothstep(.55,1.,run)*lace*.75;
    base=mix(base,vec3(.42,.52,.51),clamp(foam,0.,.7));rough=mix(.11,.6,clamp(foam*1.6,0.,1.));gloss=1.5;wrap=.2;}
   else if(uMat<5.5){vec3 g;vec4 r=relief(localPos*.12,normalize(vNl),vec3(0.,1.,0.),${LY.scale}.,0.,g),r2=relief(localPos*.55,normalize(vNl),vec3(0.,1.,0.),${LY.leather}.,0.,g);vec3 g1;relief(localPos*.12,normalize(vNl),vec3(0.,1.,0.),${LY.scale}.,0.,g1);
@@ -264,7 +270,7 @@ void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){fragColor=vec4(.012,.014,.016
    vec2 g=f1*(.55+uFl.z*.6)+f2*(.3+uFl.z*.4)*exp(-dist*.03);float rh=0.;
    for(int i=0;i<8;i++){vec2 dv=vW.xz-uRg[i].xy;float dd=length(dv)+.001,r=dd-uRg[i].z*1.35,k=uRg[i].w*exp(-r*r*5.)*cos(r*8.);g+=dv/dd*k;rh+=max(k,0.);}
    n=up7?normalize(vec3(-g.x,1.,-g.y)):normalize(n0+vec3(g.y,g.x,g.y)*.9);float fr=pow(1.-max(dot(n,V),0.),3.);vec3 deep=mix(vec3(.02,.052,.054),vec3(.06,.115,.12),uFl.w),up=mix(vec3(.055,.11,.1),vec3(.15,.22,.21),uFl.w);
-   base=mix(deep,up,a.g);float sp7=length(fl);float lace=mx(q*3.-fl*t1*1.5,${LY.cobble}.).a;
+   base=mix(deep,up,a.g);float sp7=length(fl);float lace=(1.-smoothstep(.0,.09,abs(b.g-.5)))*smoothstep(.42,.68,a.b)*.8;
    float foam=smoothstep(.62,.95,b.r*.6+lace*.22+vC.b*.42+min(sp7,2.)*.09+rh*.8);base=mix(base,vec3(.5,.58,.56),foam*.65);
    base+=uFl.y*vec3(.03,.62,.38)*(smoothstep(.35,.85,a.g)*.55+smoothstep(.5,.8,b.b)*.35);rough=mix(up7?.09:.42,.6,foam);gloss=up7?1.5:1.;al=clamp(uAlpha+fr*.45+foam*.25,0.,1.)*(1.-vC.a);}
   float ndv=max(dot(n,V),0.),fr5=pow(1.-ndv,5.),sx=length(fwidth(n));rough=min(1.,sqrt(rough*rough+min(sx*sx*.5,.35)));float ex=2./max(pow(rough,4.),.0012)-1.5;ex=clamp(ex,2.,900.);float nrmS=(ex+8.)*.04;vec3 f0=mix(vec3(1.),base*2.2+.1,metal);
@@ -466,7 +472,10 @@ const R={items:[],lights:[],fog:[.075,.15,.165],fogD:1/30,fogMin:0,fogH:.15,focu
   q:{sm:4,sh:2048,ls:2,ao:1,bl:1,det:1},sky:null,grade:[1.04,.16,.55,1.08],damp:0,sun:[-.4,.8,.45],puddle:1,stat:{draws:0,tris:0}};
 const I4=mT(0,0,0);
 // mat: 0 default, 1 ground, 2 water, 3 vegetation (sway), 5 creature skin
-function draw(m,mat,out=.035,alpha=1,mode=0){if(!m)return;R.items.push({m,mat:mat||I4,out,alpha,mode});if(m.sleeve)R.items.push({m:m.sleeve,mat:mat||I4,out:0,alpha:alpha*.42,mode});}
+// fire is a card that turns to the eye about its own upward axis; the size and the lean come from the matrix it is drawn with
+function fireM(a){const y=[a[4],a[5],a[6]],v=vSub(R.eye,[a[12],a[13],a[14]]);let x=[y[1]*v[2]-y[2]*v[1],y[2]*v[0]-y[0]*v[2],y[0]*v[1]-y[1]*v[0]];const l=hypot(x[0],x[1],x[2]);x=l>1e-4?vSc(x,1/l):[1,0,0];const s=hypot(a[0],a[1],a[2]),yl=hypot(y[0],y[1],y[2])||1;
+  const z=[x[1]*y[2]-x[2]*y[1],x[2]*y[0]-x[0]*y[2],x[0]*y[1]-x[1]*y[0]];return new Float32Array([x[0]*s,x[1]*s,x[2]*s,0,y[0],y[1],y[2],0,z[0]/yl,z[1]/yl,z[2]/yl,0,a[12],a[13],a[14],1]);}
+function draw(m,mat,out=.035,alpha=1,mode=0){if(!m)return;if(m.fire){mat=fireM(mat||I4);out=0;alpha=min(alpha,.99);mode=8;}R.items.push({m,mat:mat||I4,out,alpha,mode});if(m.sleeve)R.items.push({m:m.sleeve,mat:mat||I4,out:0,alpha:alpha*.42,mode});}
 function light(x,y,z,r,c){R.lights.push([x,y,z,r,c[0],c[1],c[2]]);}
 function resize(){const w=max(1,floor(innerWidth*R.scale)),h=max(1,floor(innerHeight*R.scale));if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h;}R.w=w;R.h=h;const hc=$('hud2d');if(hc.width!==innerWidth||hc.height!==innerHeight){hc.width=innerWidth;hc.height=innerHeight;}}
 function setCommon(U,vp){gl.uniformMatrix4fv(U.uVP,false,vp||R.vp);if(U.uTime)gl.uniform1f(U.uTime,R.t);if(U.uWave)gl.uniform1f(U.uWave,R.wave);if(U.uRip)gl.uniform4fv(U.uRip,R.rip);if(U.uWind)gl.uniform2fv(U.uWind,R.wind);if(U.uFl)gl.uniform4fv(U.uFl,R.fl);if(U.uRg)gl.uniform4fv(U.uRg,R.rg);if(U.uCam)gl.uniform3fv(U.uCam,R.eye);}

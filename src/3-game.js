@@ -149,7 +149,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
 const CH={hero:partSet('hero',gHero),
   v:[0,1,2,3].map(v=>partSet('vill',()=>gVillager(v),{sh:[[.29,1.47],[.27,1.47],[.25,1.52],[.31,1.47]][v],body:{},arm:'vill_arm',armW:'vill_armW',leg:'vill_leg',armO:{pal:{cloth:H(VCOL[v][0])}},legO:{pal:{trousers:H(VCOL[v][1])}},bodyName:'vill_body_'+v})),
   c:partSet('cult',gCultist,{armW:'cult_armT',noLeg:true,sh:[.3,1.45]})};
-const M_flame=modelMesh('flame')||(()=>{const g=new Geo(0);g.sph(0,.1,0,.13,.2,.13,H('#ff8a2a',1),5,3);g.sph(0,.15,0,.07,.13,.07,H('#ffe08a',1),4,3);return mesh(g);})();
+const M_flame=(()=>{const g=new Geo(0),c=H('#ff9a3a',1);g.quad([-.23,0,0],[.23,0,0],[.23,.56,0],[-.23,.56,0],c);const m=mesh(g,true);m.fire=1;return m;})();   // the picture is made in the shader (mode 8)
 const TORCH_TIP=[0,-.08,.9];   // in the torch's own space (held in the fist)
 const M_blob=(()=>{const g=new Geo(0);g.cyl(0,0,0,.55,.55,.01,10,[0,0,0,0]);return mesh(g);})();
 const mkRing=c=>{const g=new Geo(0),p=(a,r)=>[cos(a)*r,0,sin(a)*r];for(let i=0;i<48;i+=2){const a0=i/48*2*PI,a1=(i+1.2)/48*2*PI;g.quad(p(a0,.98),p(a1,.98),p(a1,1),p(a0,1),c);g.quad(p(a0,.98),p(a0,1),p(a1,1),p(a1,.98),c);}return mesh(g);};
@@ -296,7 +296,7 @@ function onKey(c){
   if(S.pause)return;
   if((c==='Space'||c==='Enter')&&subAdvance())return;
   if(S.mode!=='play')return;
-  if(c==='KeyE'){const o=curInter();if(o)runInteraction(o.fn,o);}
+  if(c==='KeyE'){const o=curInter();if(o)grab(o);}
   if(S.frozen)return;
   if(c==='KeyJ')playerAttack(false);if(c==='KeyF')playerAttack(true);
   if(c==='KeyC'||c==='ControlLeft'){S.crouch=!S.crouch;}
@@ -359,7 +359,7 @@ function updHud(dt){
   $('flash').style.opacity=clamp(P.hurt*2.2,0,.95)+(S.hp<30&&S.mode==='play'?.18+.1*sin(S.t*5):0);
   if(S.chased>0){S.chased-=dt;S.hbT=(S.hbT||0)-dt;if(S.hbT<=0){SFX.heart();S.hbT=.75;}}}
 function hud2d(){const c=hctx,w=c.canvas.width,h=c.canvas.height;c.clearRect(0,0,w,h);if(!S.hud||CAM.fp||S.mode==='finale')return;c.textAlign='center';c.textBaseline='middle';
-  if(S.fpPlay&&S.mode==='play'){c.fillStyle='rgba(230,225,205,.7)';c.beginPath();c.arc(w/2,h/2,2.4,0,7);c.fill();if(!S.frozen&&!curInter()&&document.pointerLockElement!==cv&&!document.body.classList.contains('touch')){c.font='15px Georgia';c.fillStyle='rgba(230,225,205,.8)';c.fillText('Щёлкните, чтобы управлять взглядом мышью',w/2,h/2+34);}}
+  if(S.fpPlay&&S.mode==='play'){c.fillStyle='rgba(230,225,205,.7)';c.beginPath();c.arc(w/2,h/2,2.4,0,7);c.fill();{const a=S.aimK=lerp(S.aimK||0,curInter()&&!S.pause?1:0,.18);if(a>.02){c.strokeStyle='rgba(240,214,150,'+(.75*a).toFixed(3)+')';c.lineWidth=1.6;c.beginPath();c.arc(w/2,h/2,13-5*a,0,7);c.stroke();}}if(!S.frozen&&!curInter()&&document.pointerLockElement!==cv&&!document.body.classList.contains('touch')){c.font='15px Georgia';c.fillStyle='rgba(230,225,205,.8)';c.fillText('Щёлкните, чтобы управлять взглядом мышью',w/2,h/2+34);}}
   for(const e of EN){if(!e.active||e.state==='ko')continue;const ch=e.state==='chase';if(!ch&&e.aw<.06&&e.state!=='search'&&e.stun<=0&&e.wind<=0)continue;const p=proj(e.x,2.5,e.z);if(p.w<=0)continue;const x=p.x*w,y=p.y*h;
     if(e.wind>0){c.fillStyle='#fff';c.font='bold 30px Georgia';c.fillText('⚔',x,y-4);continue;}if(e.stun>0){c.fillStyle='#f0c060';c.font='22px Georgia';c.fillText('✶✶',x,y);continue;}
     if(!ch)continue;c.font='bold 30px Georgia';c.lineWidth=5;c.strokeStyle='#0b1416';c.strokeText('!',x,y);c.fillStyle='#ff5a48';c.fillText('!',x,y);}

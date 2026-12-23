@@ -42,8 +42,8 @@ function crwInit(){if(CRW.length)return;
     crwNew({vi,b,x,z,rot:PI,mo:4,goal:4,beh:'rage',pts,pi:0,sp:1.1,on:false,hunter:true});
   CRW.forEach(c=>{if(c.beh==='hold'||c.beh==='sea'||c.lie)c.hold=1;});}
 // ---------------------------------------------------------------- behaviour
-function crwSees(c){const dx=P.x-c.x,dz=P.z-c.z,dp=hypot(dx,dz),r=S.crouch?5.5:P.running?15:10.5;let da=atan2(dx,dz)-c.rot;da=((da+PI)%(2*PI)+2*PI)%(2*PI)-PI;
-  return{dp,vis:dp<r&&abs(da)<(c.hs==='search'?1.7:1.15)&&los(c.x,c.z,P.x,P.z,false),hear:dp<(S.crouch?1.8:P.running?6:3.6),r};}
+function crwSees(c){const dx=P.x-c.x,dz=P.z-c.z,dp=hypot(dx,dz),r=(S.crouch?5.5:P.running?15:10.5)*(c.hunter?(HKIND[c.b]||HKIND.lanky).see:1);let da=atan2(dx,dz)-c.rot;da=((da+PI)%(2*PI)+2*PI)%(2*PI)-PI;
+  return{dp,vis:dp<r&&abs(da)<(c.hs==='search'?1.7:1.15)&&los(c.x,c.z,P.x,P.z,false),hear:dp<(S.crouch?1.8:P.running?6:3.6)+(c.hunter&&!S.crouch?(HKIND[c.b]||HKIND.lanky).hear:0),r};}
 function crwGo(c,w,sp,dt){const ex=w[0]-c.x,ez=w[1]-c.z,d=hypot(ex,ez);if(d<.7)return true;const s=min(d,sp*dt);c.x+=ex/d*s;c.z+=ez/d*s;faceTo(c,atan2(ex,ez),dt,3);c.mv=1;c.ph+=dt*sp*2.3;return false;}
 function crwUpd(c,dt){if(!c.on)return;
   while(c.sched.length&&CITY.st>=c.sched[0][0]&&CITY.t-(CITY.ts[c.sched[0][0]]||0)>=c.sched[0][1]){const s=c.sched.shift();c.goal=s[2];c.rate=s[3]||.08;if(s[4]){c.beh=s[4];c.path=s[5];c.pi=0;c.lie=0;}}
@@ -67,27 +67,50 @@ function crwUpd(c,dt){if(!c.on)return;
   else if(c.beh==='stand'&&c.mo<1.2&&!c.hold&&Math.random()<dt*.1)c.rot+=rr(-.5,.5);}
 // a hunter: wanders its points, hears, sees; once it has noticed it runs until the line of sight is broken or it catches. Idle, it also
 // watches for an ordinary resident within reach (c.vt) and goes for them instead — it does not spare its own kind's victims.
+// Three kinds of hunter. «lanky» — the listener: stands at every corner with its head on one side, then comes in rushes with short stops to
+// scent. «hunch» — goes on all fours, low and weaving: hears far, sees poorly. «mass» — slow and heavy; roars, digs in and charges in a
+// straight line, and is winded after a miss. All of them are slower than a running man over a distance.
+const HKIND={lanky:{see:1,hear:0,walk:1.05},hunch:{see:.75,hear:2.4,walk:1.5},mass:{see:1,hear:0,walk:.85}};
+function hunterGo(c,tx,tz,d,dt){const k=c.b;c.kt=(c.kt||0)+dt;
+  if(k==='lanky'){const u=c.kt%2.5;if(u>2.05&&d>2.6){c.act='scent';faceTo(c,atan2(tx-c.x,tz-c.z),dt,6);return 0;}c.act='rush';goDir(c,tx,tz,5.3,dt);return 1;}
+  if(k==='hunch'){c.act='crawl';const a=atan2(tx-c.x,tz-c.z)+(d>3.5?sin(c.kt*3.1)*.75:0);goDir(c,c.x+sin(a)*3,c.z+cos(a)*3,4.9,dt);return 1;}
+  if(k==='mass'){if(c.act==='dig'){c.at-=dt;if(c.at>.25)faceTo(c,atan2(tx-c.x,tz-c.z),dt,7);if(c.at<=0){c.act='charge';c.at=1.15;c.ca=c.rot;SFX.roar(1.4,.8);}return 0;}
+    if(c.act==='charge'){c.at-=dt;const x0=c.x,z0=c.z;goDir(c,c.x+sin(c.ca)*4,c.z+cos(c.ca)*4,7.6,dt);S.shake=max(S.shake,.22*clamp(1-d/14,0,1));if(c.at<=0||hypot(c.x-x0,c.z-z0)<dt*2){c.act='spent';c.at=1.3;if(d<16)SFX.thud();}return 1;}
+    if(c.act==='spent'){c.at-=dt;if(c.at<=0){c.act='';c.cd=2.6;}return 0;}
+    c.cd=(c.cd||0)-dt;if(c.cd<=0&&d<9&&d>3){c.act='dig';c.at=.85;SFX.roar(1.1,.7);return 0;}goDir(c,tx,tz,3.9,dt);return 1;}
+  goDir(c,tx,tz,4.5,dt);return 1;}
 function crwHunt(c,dt){const pr=S.mode==='play'&&!S.inside,vt=c.vt,tx=vt?vt.x:P.x,tz=vt?vt.z:P.z;
   const q=vt?{dp:hypot(tx-c.x,tz-c.z),vis:los(c.x,c.z,tx,tz,false),hear:false,r:9}:crwSees(c),M=c;
-  if(c.hs==='idle'||c.hs==='search'){if(c.hs==='idle'){const w=c.pts[c.pi];c.mv=0;if(crwGo(c,w,c.sp,dt))c.pi=(c.pi+1)%c.pts.length;
+  if(c.hs==='idle'||c.hs==='search'){if(c.hs==='idle'){const w=c.pts[c.pi];c.mv=0;if(c.ear>0){c.ear-=dt;c.rot+=sin(S.t*.8+c.ph)*dt*.5;}else if(crwGo(c,w,c.sp*(HKIND[c.b]||HKIND.lanky).walk,dt)){c.pi=(c.pi+1)%c.pts.length;c.ear=c.b==='lanky'?3.2:c.b==='mass'?1.6:.7;}
       let best=null,bd=6.5;for(const o2 of CRW){if(o2===c||!o2.on||o2.hunter||o2.mo>=3.5||o2.lie)continue;const dd=hypot(o2.x-c.x,o2.z-c.z);if(dd<bd&&los(c.x,c.z,o2.x,o2.z,false)){bd=dd;best=o2;}}
       if(best){c.vt=best;c.hs='alert';c.t=.6;SFX.roar(1.6,1.25);return;}}
     else{c.t-=dt;c.rot+=sin(S.t*1.7)*dt*1.2;if(c.t<=0){c.hs='idle';c.vt=null;}}
     if(pr){if(q.vis||q.hear)c.seen=min(1.2,c.seen+dt*(q.vis?1.5:1)*(1.3-q.dp/q.r*.7)*(c.hs==='idle'?.6:1));else c.seen=max(0,c.seen-dt*.7);if(c.seen>=1){c.hs='alert';c.t=.8;c.vt=null;SFX.roar(2,1.2);S.shake=.4;toast('<b>Оно заметило вас.</b> Бегите — разорвите линию взгляда.',3.5);}}
     else c.seen=max(0,c.seen-dt);}
-  else if(c.hs==='alert'){c.t-=dt;faceTo(c,atan2(tx-c.x,tz-c.z),dt,10);if(c.t<=0){c.hs='chase';c.lost=0;}}
-  else if(c.hs==='chase'){goDir(M,tx,tz,4.5,dt);c.ph+=dt*4;
+  else if(c.hs==='alert'){c.t-=dt;faceTo(c,atan2(tx-c.x,tz-c.z),dt,10);if(c.t<=0){c.hs='chase';c.lost=0;c.act='';c.cd=.4;c.kt=0;}}
+  else if(c.hs==='chase'){c.mv=hunterGo(M,tx,tz,q.dp,dt);if(c.mv)c.ph+=dt*4;
     if(q.dp<1.25){if(vt){vt.lie=1;c.hs='search';c.t=3;c.vt=null;}else if(S.mode==='play'){c.hs='search';c.t=5;die(c);}return;}
     if(!q.vis||(!vt&&S.inside))c.lost+=dt;else c.lost=max(0,c.lost-dt*2);
     if(c.lost>3.6||q.dp>36||(!vt&&S.inside)){c.hs='search';c.t=4;c.seen=0;c.vt=null;}}
-  if(c.hs==='chase')c.mv=1;
   if(c.mv&&c.hs!=='alert'){c.sc=(c.sc||0)-dt;if(c.sc<=0){c.sc=c.hs==='chase'?.3:.62;mwStep(clamp(1.1-hypot(c.x-P.x,c.z-P.z)/45,0,1));}}}
+function hunterPose(c,o,t,al,ch,hu){o.jaw=.05+.03*sin(t*1.7+c.ph);
+  if(al){o.jaw=.62*sstep(0,.25,.8-c.t);o.aR=-1.75;o.aL=-1.6;o.aRz=-.3;o.aLz=.3;o.eR=.3;o.eL=.3;return-.12;}
+  if(!ch){if(c.b==='hunch'){o.crouch=.75;o.aR=-.95+sin(c.ph)*.35*c.mv;o.aL=-.95-sin(c.ph)*.35*c.mv;o.eR=.3;o.eL=.3;return .5;}return hu;}
+  o.jaw=.22+.12*sin(t*9);
+  if(c.act==='crawl'){o.crouch=.9;o.aR=-1.15+sin(c.ph)*.6;o.aL=-1.15-sin(c.ph)*.6;o.eR=.25;o.eL=.25;o.cR=.5;o.cL=.5;o.look=0;return .62;}
+  if(c.act==='scent'){o.aR=-.35;o.aL=-.3;o.eR=.9;o.eL=.9;o.look=.5*sin(t*7);o.jaw=.12;return -.02;}
+  if(c.act==='rush'){o.aR=-1.35+sin(c.ph)*.35;o.aL=-1.3-sin(c.ph)*.35;return .22;}
+  if(c.act==='dig'){o.crouch=.5;o.aR=.5;o.aL=.5;o.eR=.9;o.eL=.9;o.jaw=.55;o.look=0;return .42;}
+  if(c.act==='charge'){o.aR=.35;o.aL=.3;o.eR=.8;o.eL=.8;o.jaw=.35;o.look=0;return .55;}
+  if(c.act==='spent'){o.crouch=.35;o.aR=-.5;o.aL=-.45;o.eR=.2;o.eL=.2;o.jaw=.3+.2*sin(t*5);return .4+.05*sin(t*5);}
+  return hu;}
 function crwPose(c){const t=S.t,r=moRig(c.mo,c.bd),o={ph:c.ph,mv:c.mv},cv=c.cv*(.5+.5*sin(t*33+c.ph));let hu=0;
   if(c.lie){o.lie=true;o.fall='collapse';o.fallDir=c.rot;o.mv=0;}
   else if(c.panic>0){o.aR=-1.2+sin(c.ph)*.4;o.aL=-1.2-sin(c.ph)*.4;o.eR=.65;o.eL=.65;o.cR=1.1;o.cL=1.1;hu=.2;}
   else if(c.beh==='hold'){o.aR=-.85+sin(t*1.3+c.ph)*.08;o.eR=.7;o.cR=1;o.aL=-.15;o.look=sin(t*.5+c.ph)*.5;hu=.12;}
   else if(c.beh==='sea'){o.aR=-.18+sin(t*.8+c.ph)*.05;o.aL=-.16;o.look=sin(t*.35+c.ph)*.12;hu=.05;o.mv=0;}
-  else if(c.beh==='rage'){const ch=c.hs==='chase',al=c.hs==='alert';if(ch||al){o.aR=-1.15+sin(c.ph)*.5;o.aL=-1.15-sin(c.ph)*.5;o.eR=.5;o.eL=.5;o.cR=1.4;o.cL=1.4;hu=.25;}else{o.look=sin(t*.9+c.ph)*.8;hu=.1;}}
+  else if(c.beh==='rage'){const ch=c.hs==='chase',al=c.hs==='alert';if(ch||al){o.aR=-1.15+sin(c.ph)*.5;o.aL=-1.15-sin(c.ph)*.5;o.eR=.5;o.eL=.5;o.cR=1.4;o.cL=1.4;hu=.25;}else{o.look=sin(t*.9+c.ph)*.8;hu=.1;if(c.ear>0){o.look=sin(t*.6+c.ph)*1.1;hu=c.b==='lanky'?-.04:.16;}}
+    if(c.hunter)hu=hunterPose(c,o,t,al,ch,hu);}
   else if(c.beh==='walk'||c.beh==='sink'){o.aR=-.12;o.aL=-.1;hu=c.mo>2.5?.12:0;}
   else{o.look=sin(t*.4+c.ph)*.45;if(c.mo>.6){o.aR=-.2+sin(t*.9+c.ph)*.06;o.aL=-.2;hu=.08;}}
   if(c.cv>.05){o.aR=(o.aR||0)-.6*c.cv;o.aL=(o.aL||0)-.5*c.cv;o.eR=.8*c.cv;o.eL=.8*c.cv;o.cR=1.2;o.cL=1.2;hu+=cv*.3;}

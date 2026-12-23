@@ -373,7 +373,7 @@ function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,
       if(!pl)tip=vAdd(tip,vSc(r,-.2));let cu;[tip,cu]=fpSmooth(s,sp,tip,r,up,f,pl?.05:.95);S.fpHand=vAdd(tip,vSc(f,.06));fpArm(sp,tip,s,pl?r:up,f,false,cu,vNorm(vAdd(f,vSc(up,pl?-.1:-.25))));continue;}
     if(s<0&&A5.on&&A5.lant){const sp=vAdd(e,vAdd(vAdd(vSc(r,-.34),vSc(up,-.44)),vSc(f,.12)));const[tip,cu]=fpSmooth(s,sp,vAdd(e,vAdd(vAdd(vSc(r,-.33),vSc(up,-.1+sw*.6)),vSc(f,.6))),r,up,f,1.45);fpArm(sp,tip,s,up,f,false,cu,vNorm(vAdd(f,vSc(up,-.35))));a5Lantern(vAdd(tip,vAdd(vSc(f,.07),[0,-.03,0])),1.05,sin(P.ph)*.06*P.mv);continue;}
     let a=0;if(s>0&&P.atk>0){const t=1-P.atk/.28;a=P.shove?sin(t*PI)*.5:sin(t*PI)*1.1;}if(P.block)a=.55;if(P.shove&&P.atk>0)a=sin((1-P.atk/.28)*PI)*.5;
-    const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.3),vSc(up,-.48+sw)),vSc(f,-.05)));const[tip,cu]=fpSmooth(s,sp,vAdd(sp,vAdd(vAdd(vSc(f,.48+a*.25),vSc(up,.1+a*.42+(S.shakeOn?s*sin(P.ph)*.022*GAIT.k:0))),vSc(r,-s*(.06+a*.12)+GAIT.lag))),r,up,f,s>0&&S.weapon?1.5:P.block||P.atk>0?1.3:.45);
+    const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.3),vSc(up,-.48+sw)),vSc(f,-.05)));const gb=s>0?grabHand(e,r,up,f):null;let gp=vAdd(sp,vAdd(vAdd(vSc(f,.48+a*.25),vSc(up,.1+a*.42+(S.shakeOn?s*sin(P.ph)*.022*GAIT.k:0))),vSc(r,-s*(.06+a*.12)+GAIT.lag))),gc=s>0&&S.weapon?1.5:P.block||P.atk>0?1.3:.45;if(gb){gp=vLerp(gp,gb.p,gb.w);gc=lerp(gc,gb.c,gb.w);}const[tip,cu]=fpSmooth(s,sp,gp,r,up,f,gc);
     fpArm(sp,tip,s,up,f,s>0&&!!S.weapon,cu);}}
 // picture presets: [render scale, mist steps, MSAA, moon shadow map, lamp shadows, ambient occlusion, bloom, relief of materials]
 const QUAL={low:[.6,0,0,0,0,0,0,.7],mid:[.8,7,2,1024,1,1,1,1],high:[1,12,4,2048,2,1,1,1]};
