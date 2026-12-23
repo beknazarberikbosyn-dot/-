@@ -110,7 +110,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
   if(!lying){yaw+=sin(t*.41+sd)*.07;pit+=sin(t*.29+sd*1.3)*.035+(talk?sin(t*4.1+sd)*.04:0);}
   yaw=spr(st,'hy',yaw,9,dt);pit=spr(st,'hp',pit,10,dt)+A.hp;
   const nk=ch.neck,Hm=mM(B,mT(0,nk+br,0),mRy(yaw),mRx(pit),p.hs?mS(p.hs[0],p.hs[1],p.hs[2]):I4,mT(0,-nk,0)),oH=o*.4;draw(ch.head,Hm,oH);   // thin outline: a 3 cm shell would cross the face from hats and braids
-  {const hj=(RIG.headZ-.012)*kz;draw(ch.jaw,talk&&TK.open>.01?mM(Hm,mT(0,hj,-.012),mRx(TK.open*.16),mT(0,-hj,.012)):Hm,oH);};if(ch.lids&&((t*.29+sd*.37)%1)<.035)draw(ch.lids,Hm,oH);
+  {const hj=(RIG.headZ-.012)*kz;const jo=max(talk?TK.open*.16:0,p.jaw||0);draw(ch.jaw,jo>.004?mM(Hm,mT(0,hj,-.012),mRx(jo),mT(0,-hj,.012)):Hm,oH);};if(ch.lids&&((t*.29+sd*.37)%1)<.035)draw(ch.lids,Hm,oH);
   // arms: shoulder swing/raise, automatic elbow bend, wrist, curled fingers; the right fist grips the weapon. A fall blends in its own arm pose (A.fl)
   let grip=null;const sh=ch.sh,sit=si>.5;
   for(const s of[-1,1]){const R_=s<0,K=R_?'R':'L';let a=R_?p.aR:p.aL;if(a==null)a=(R_?1:-1)*sw*(ch.f?.38:.48)+(sit?0:sin(t*.9+sd+s)*.025);

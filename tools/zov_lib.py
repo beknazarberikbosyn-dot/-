@@ -460,10 +460,9 @@ NATURE = ['pine_a', 'pine_b', 'pine_c', 'pine_lo', 'pine_dead', 'grass_a', 'gras
 # ================================================================ PROPS
 def dbl(bm):
     """make a single-sided surface double sided"""
-    fs = list(bm.faces)
+    bm.normal_update(); fs = list(bm.faces); cp = {}   # the reverse side gets its own vertices: Blender refuses a second face on the same ones
     for f in fs:
-        try: nf = bm.faces.new(list(reversed(f.verts))); nf.material_index = f.material_index
-        except ValueError: pass
+        nf = bm.faces.new([cp.setdefault(v, None) or cp.__setitem__(v, bm.verts.new(v.co-v.normal*.0006)) or cp[v] for v in reversed(f.verts)]); nf.material_index = f.material_index
     return bm
 WOOD = '#6b4f36'; WOODD = '#4a3626'; WOODL = '#7d6146'; IRON = '#2a2c2c'; BRASS = '#b08d3c'
 def plank_box(a, sx, sy, sz, at, mats, n=4, axis='z', gap=.015, rr=None):

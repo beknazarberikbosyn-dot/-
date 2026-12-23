@@ -135,38 +135,38 @@ def tuft(a, seed, n, h, cols, spread=.13, lean=(.2, .75), w=.013, dry=.2):
         for f in ((0, 1, 3), (0, 3, 2), (2, 3, 5), (2, 5, 4), (4, 5, 6)): bm.faces.new([v[x] for x in f])
         a.add(bm, dm if rr.random() < dry else ms[rr.randint(0, len(ms)-1)])
 @asset('grass_a', ao=.5)
-def _(a): tuft(a, 1, 15, .44, ['#435c38', '#51693f', '#3a5033'])
+def _(a): tuft(a, 1, 11, .46, ['#435c38', '#51693f', '#3a5033'])
 @asset('grass_b', ao=.5)
-def _(a): tuft(a, 2, 19, .27, ['#4c6038', '#5b6a3e'], .2, (.4, 1.0), .012, .28)
+def _(a): tuft(a, 2, 12, .29, ['#4c6038', '#5b6a3e'], .2, (.4, 1.0), .015, .28)
 @asset('grass_c', ao=.5)
 def _(a):
-    tuft(a, 3, 10, .52, ['#5a6340', '#6a6a46'], .1, (.15, .5), .011, .45); rr = random.Random(5); st = a.m('grass_dry', '#7c7450'); sd = a.m('grass_seed', '#8d7f58')
+    tuft(a, 3, 8, .52, ['#5a6340', '#6a6a46'], .1, (.15, .5), .011, .45); rr = random.Random(5); st = a.m('grass_dry', '#7c7450'); sd = a.m('grass_seed', '#8d7f58')
     for i in range(4):      # метёлки
         g = rr.uniform(0, 6.28); d = V((cos(g), sin(g), 0)); h = rr.uniform(.6, .82); p = [V((0, 0, 0)), d*.05+V((0, 0, h*.6)), d*.15+V((0, 0, h))]; a.add(tube(p, [.004, .003, .002], 3), st)
         for k in range(5): c = p[1].lerp(p[2], .55+k*.11); leaf(a, c+V((rr.uniform(-.015, .015), rr.uniform(-.015, .015), 0)), V((d.y, -d.x, .3)), .022, sd, rr)
 @asset('grass_d', ao=.5)
 def _(a):
     """низкая подстилка: клевер, мох и редкие былинки"""
-    rr = random.Random(12); m1 = a.m('leaf', '#41562f'); m2 = a.m('leaf2', '#556438'); tuft(a, 13, 7, .2, ['#4a5c38'], .26, (.4, 1.1), .01, .35)
+    rr = random.Random(12); m1 = a.m('leaf', '#41562f'); m2 = a.m('leaf2', '#556438'); tuft(a, 13, 5, .2, ['#4a5c38'], .26, (.4, 1.1), .01, .35)
     for i in range(12):
         g = rr.uniform(0, 6.28); r = .3*sqrt(rr.random()); c = V((cos(g)*r, sin(g)*r, rr.uniform(.03, .08)))
         for k in range(3): t = k*2.09+g; bm = tri_fan([c, c+V((cos(t-.5)*.04, sin(t-.5)*.04, .012)), c+V((cos(t)*.052, sin(t)*.052, .004)), c+V((cos(t+.5)*.04, sin(t+.5)*.04, .012))]); a.add(bm, m1 if i % 3 else m2)
 @asset('reeds', ao=.5)
 def _(a):
-    rr = random.Random(4); tuft(a, 41, 17, 1.05, ['#6d6b45', '#7d7750', '#5d6642'], .2, (.12, .42), .015, .3); st = a.m('reed', '#6f6a48'); hd = a.m('cattail', '#4a3426')
+    rr = random.Random(4); tuft(a, 41, 12, 1.05, ['#6d6b45', '#7d7750', '#5d6642'], .2, (.12, .42), .015, .3); st = a.m('reed', '#6f6a48'); hd = a.m('cattail', '#4a3426')
     for i in range(4):
         x, y = rr.uniform(-.14, .14), rr.uniform(-.14, .14); h = rr.uniform(1.05, 1.55); t = rr.uniform(-.09, .09)
         a.add(tube([(x, y, 0), (x+t*.4, y, h*.6), (x+t, y+t*.5, h)], [.008, .007, .003], 4), st); c = V((x+t*.8, y+t*.4, h-.25)); a.add(lathe([(.004, 0), (.024, .02), (.028, .1), (.022, .17), (.004, .19)], 6, T=Tr(*c)), hd)
 @asset('fern', ao=.7)
 def _(a):
     rr = random.Random(5); g = a.m('fern', '#35523a'); g2 = a.m('fern2', '#446243'); st = a.m('stem', '#4d4a30')
-    for i in range(9):
-        ang = i/9*2*pi+rr.uniform(-.25, .25); L = rr.uniform(.5, .86); d = V((cos(ang), sin(ang), 0)); s = V((-sin(ang), cos(ang), 0)); rise = rr.uniform(.36, .62); mt = g if i % 3 else g2
+    for i in range(8):
+        ang = i/8*2*pi+rr.uniform(-.25, .25); L = rr.uniform(.5, .86); d = V((cos(ang), sin(ang), 0)); s = V((-sin(ang), cos(ang), 0)); rise = rr.uniform(.36, .62); mt = g if i % 3 else g2
         P = lambda t: d*L*t+V((0, 0, sin(min(t*2.5, 2.7))*rise*L)); a.add(tube([P(t) for t in (0, .33, .66, 1)], [.009, .007, .004, .001], 3), st); bm = bmesh.new()
-        for k in range(11):
-            t = .14+k/11*.84; p = P(t); w = .17*L*1.6*sin(min(pi, (1-t)*2.3+.35))*(1-t*.25); q = P(min(1, t+.05))
+        for k in range(8):
+            t = .14+k/8*.84; p = P(t); w = .19*L*1.6*sin(min(pi, (1-t)*2.3+.35))*(1-t*.25); q = P(min(1, t+.05))
             for sg in (-1, 1):
-                e = p+s*sg*w+d*w*.4-V((0, 0, w*.3)); m = p.lerp(e, .5); v = [bm.verts.new(x) for x in (p, m-d*.018+V((0, 0, .006)), e, m+d*.022+V((0, 0, .006)))]; bm.faces.new(v if sg > 0 else v[::-1])
+                e = p+s*sg*w+d*w*.4-V((0, 0, w*.3)); m = p.lerp(e, .5); v = [bm.verts.new(x) for x in (p, m-d*.026+V((0, 0, .006)), e, m+d*.030+V((0, 0, .006)))]; bm.faces.new(v if sg > 0 else v[::-1])
         a.add(bm, mt)
 def bush(a, seed, blobs, leaves, size, cols, twigs=7, core='#141d15', bare=0.0):
     """куст: ветви из одного корня, на концах облака листьев, внутри тёмная гуща"""
@@ -181,19 +181,19 @@ def bush(a, seed, blobs, leaves, size, cols, twigs=7, core='#141d15', bare=0.0):
             if q.z < .02: q.z = rr.uniform(.02, .1)
             m = lm[0] if d.z < .1 else lm[min(len(lm)-1, 1+int(rr.random()*1.6))]; leaf(a, q, d+rnd_dir(rr)*.65, size*rr.uniform(.7, 1.25), m, rr)
 @asset('bush_a', ao=1.0)
-def _(a): bush(a, 6, [(0, 0, .55, .42), (.42, .12, .4, .33), (-.4, .2, .45, .34), (.05, -.42, .36, .31), (-.2, .45, .34, .28), (.3, -.2, .72, .26)], 78, .075, ['#24382a', '#31492f', '#405634'])
+def _(a): bush(a, 6, [(0, 0, .55, .42), (.42, .12, .4, .33), (-.4, .2, .45, .34), (.05, -.42, .36, .31), (-.2, .45, .34, .28), (.3, -.2, .72, .26)], 42, .102, ['#24382a', '#31492f', '#405634'])
 @asset('bush_b', ao=1.0)
 def _(a):
-    B = [(0, 0, .42, .34), (.34, .1, .3, .26), (-.3, .16, .34, .27), (.05, -.32, .28, .25)]; bush(a, 7, B, 92, .058, ['#2c3a26', '#465230', '#5d5a30']); rr = random.Random(77); b = a.m('berry', '#6e1f22')
+    B = [(0, 0, .42, .34), (.34, .1, .3, .26), (-.3, .16, .34, .27), (.05, -.32, .28, .25)]; bush(a, 7, B, 50, .080, ['#2c3a26', '#465230', '#5d5a30']); rr = random.Random(77); b = a.m('berry', '#6e1f22')
     for i in range(15):
         x, y, z, r = B[i % 4]; d = rnd_dir(rr, .4); c = V((x, y, z))+d*r*1.05
-        for k in range(3): a.add(sph(.017, at=c+rnd_dir(rr)*.024, seg=5, rings=3), b)
+        for k in range(2): a.add(sph(.019, at=c+rnd_dir(rr)*.024, seg=5, rings=3), b)
 @asset('bush_c', ao=1.0)
 def _(a):
     """полуоблетевший терновник"""
     rr = random.Random(71); bk = a.m('bark', '#4a3f35'); tw = a.m('bark2', '#3a3029'); lf = a.m('leaf', '#5b4c2a'); l2 = a.m('leaf2', '#6b3f26')
     for k in range(8):
-        g = k*.785+rr.uniform(-.3, .3); limbs(a, V((cos(g)*.05, sin(g)*.05, 0)), V((cos(g)*.8, sin(g)*.8, 1.1)), rr.uniform(.5, .8), .022, 2, (bk, tw), rr, .25, .7, 4, (2, 3))
+        g = k*.785+rr.uniform(-.3, .3); limbs(a, V((cos(g)*.05, sin(g)*.05, 0)), V((cos(g)*.8, sin(g)*.8, 1.1)), rr.uniform(.5, .8), .022, 2, (bk, tw), rr, .25, .7, 3, (2, 2))
     for i in range(70):
         g = rr.uniform(0, 6.28); r = .75*sqrt(rr.random()); leaf(a, V((cos(g)*r, sin(g)*r, rr.uniform(.35, 1.1)*(1.15-r*.6))), rnd_dir(rr), rr.uniform(.04, .065), lf if i % 3 else l2, rr, True)
 @asset('flower', ao=.4)
@@ -201,14 +201,14 @@ def _(a):
     rr = random.Random(8); tuft(a, 81, 8, .24, ['#4a6038'], .13, (.3, .9), .012, .1); st = a.m('stem', '#4c5a36'); pet = a.m('petal', '#aeb0a4'); p2 = a.m('petal2', '#8d92a8'); c = a.m('center', '#8a7330')
     for i in range(5):
         x, y = rr.uniform(-.14, .14), rr.uniform(-.14, .14); h = rr.uniform(.2, .42); t = V((x+rr.uniform(-.05, .05), y+rr.uniform(-.05, .05), h)); a.add(tube([(x, y, 0), (x, y, h*.55), t], [.005, .004, .003], 3), st); T = Tr(*t) @ Rx(rr.uniform(-.6, .6)) @ Ry(rr.uniform(-.6, .6))
-        for k in range(8): g = k/8*2*pi; a.add(tri_fan([V((cos(g)*.008, sin(g)*.008, 0)), V((cos(g-.2)*.036, sin(g-.2)*.036, .008)), V((cos(g)*.044, sin(g)*.044, .003)), V((cos(g+.2)*.036, sin(g+.2)*.036, .008))], T), pet if i % 2 else p2)
+        for k in range(6): g = k/6*2*pi; a.add(tri_fan([V((cos(g)*.008, sin(g)*.008, 0)), V((cos(g-.2)*.036, sin(g-.2)*.036, .008)), V((cos(g)*.044, sin(g)*.044, .003)), V((cos(g+.2)*.036, sin(g+.2)*.036, .008))], T), pet if i % 2 else p2)
         a.add(sph(.011, .011, .007, at=(0, 0, .004), seg=6, rings=3, T=T), c)
 @asset('heather', ao=.5)
 def _(a):
     rr = random.Random(18); tw = a.m('bark2', '#40362c'); g = a.m('leaf', '#3a452c'); f = a.m('petal', '#5e3f56'); f2 = a.m('petal2', '#74506a')
-    for i in range(22):
+    for i in range(15):
         t = rr.uniform(0, 6.28); r = rr.uniform(.05, .34); h = rr.uniform(.16, .34); p = V((cos(t)*r*.4, sin(t)*r*.4, 0)); q = V((cos(t)*r, sin(t)*r, h)); a.add(tube([p, p.lerp(q, .6)+V((0, 0, .02)), q], [.005, .004, .002], 3), tw)
-        for k in range(8): u = .35+k*.085; leaf(a, p.lerp(q, u)+rnd_dir(rr)*.012, rnd_dir(rr), .016, (f if i % 2 else f2) if k > 3 else g, rr)
+        for k in range(6): u = .35+k*.115; leaf(a, p.lerp(q, u)+rnd_dir(rr)*.012, rnd_dir(rr), .022, (f if i % 2 else f2) if k > 3 else g, rr)
 @asset('mushroom', ao=.8)
 def _(a):
     rr = random.Random(9); st = a.m('shroom_stalk', '#c4b998'); cap = a.m('shroom', '#6d4630'); cap2 = a.m('shroom2', '#8a7350'); gl = a.m('shroom_g', '#a08c68')

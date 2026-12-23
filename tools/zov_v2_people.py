@@ -633,7 +633,7 @@ def fing_f(curl=0.0):
     def f(p):
         d = None
         for y, L, r in FY:
-            ys = y*1.03; q = chain(p, [(-.001, y, .010), (.003, ys, -.42*L), (.011, ys*1.0, -.73*L), (.0205, ys*.98, -L+r*.6)], [r*1.08, r*1.02, r*.95, r*.80], .003); q = q-.0008*gs(p.z+.42*L, .006)-.0006*gs(p.z+.73*L, .005)+.0011*(gs(p.z+.42*L, .0011)+gs(p.z+.73*L, .0011))*sst(.0, -.006, p.x-.004); d = q if d is None else smin(d, q, .0022)
+            ys = y*1.03; q = chain(p, [(-.001, y, .010), (.003, ys, -.42*L), (.011, ys*1.0, -.73*L), (.0205, ys*.98, -L+r*.6)], [r*1.06, r*.95, r*.84, r*.66], .003); q = q-.0015*gs(p.z+.42*L, .0055)-.0011*gs(p.z+.73*L, .0045)+.0016*(gs(p.z+.42*L-.0016, .0010)+gs(p.z+.42*L+.0016, .0010)+gs(p.z+.73*L, .0011))*sst(.004, -.003, p.x-.004)+.0010*gs(np.hypot((p.y-ys*.98)/1.0, (p.z+L-r*1.15)/1.3)-r*.62, .0009)*sst(.016, .010, p.x); d = q if d is None else smin(d, q, .0009)
         return d
     return f
 FIST = lambda y, k: [(-.002, y, .012), (.002, y, -.022*k), (.024, y, -.036*k), (.041*k, y, -.020*k), (.033*k, y, .002)]
@@ -648,11 +648,11 @@ def handmesh(a, side, fn, lo, hi, tris, nails):
     def tint(p, m):
         x = -p[0] if mir else p[0]; k = 0; c = [1, 1, 1]
         for (nx, ny, nz_), r in nails: k = max(k, gs1(hypot((p[1]-ny)/1.0, (p[2]-nz_)/1.35), r)*max(0, min(1, (nx-x+.0015)/.002)))
-        j = max([0]+[gs1(p[2]-z_, .005)*gs1(p[1]-y_, .008) for y_, z_ in KN.get(fn, ())])*max(0, min(1, (.004-x)/.006)); c = [1+.10*k-.02*j, 1-.02*k-.13*j, 1-.03*k-.15*j]; return c
+        j = max([0]+[gs1(p[2]-z_, .005)*gs1(p[1]-y_, .008) for y_, z_ in KN.get(fn, ())])*max(0, min(1, (.004-x)/.006)); c = [1+.20*k+.03*j, 1+.02*k-.17*j, 1+.03*k-.20*j]; return c
     a.tint = tint
 for _s, _n in ((-1, 'R'), (1, 'L')):
     BUILDERS['hand_'+_n] = ((lambda a, s=_s: handmesh(a, s, hand_f, (-.036, -.080, -.116), (.045, .050, .042), 1700, [((.012, -.058, -.094), .0065)])), {'ao': .7, 'ground': False, 'aod': .04})
-    BUILDERS['fing_'+_n] = ((lambda a, s=_s: handmesh(a, s, FING, (-.018, -.050, -.092), (.040, .046, .024), 2400, [((.0135+.0*r, y*1.0, -L+r*1.1), r*.62) for y, L, r in FY])), {'ao': .7, 'ground': False, 'aod': .03})
+    BUILDERS['fing_'+_n] = ((lambda a, s=_s: handmesh(a, s, FING, (-.018, -.050, -.092), (.040, .046, .024), 3000, [((.0135+.0*r, y*1.0, -L+r*1.1), r*.62) for y, L, r in FY])), {'ao': .7, 'ground': False, 'aod': .03})
     BUILDERS['fist_'+_n] = ((lambda a, s=_s: handmesh(a, s, fist_f, (-.018, -.050, -.058), (.064, .046, .026), 1900, [])), {'ao': .7, 'ground': False, 'aod': .03})
 FING = fing_f(); KN = {hand_f: [(y, -.0905) for y, L, r in FY], FING: [(y, -.42*L) for y, L, r in FY]+[(y, -.73*L) for y, L, r in FY], fist_f: [(y, -.024) for y, L, r in FY]}
 def boot2(a, boot, sole, k, lady=False):

@@ -41,7 +41,7 @@ function ik2(s,t,l1,l2,pole){let d=vSub(t,s),L=vLen(d);const Lc=clamp(L,abs(l1-l
 // ---- materials: every triangle carries a material id. A row of MATS = [layer, tiles per metre, relief, tone], [roughness, gloss, metal, weathering],
 // [second tone r, g, b, amount (peeled paint, rust, moss, mortar…)], [per-piece variation, light wrap, 0, 0]
 const LY={plain:0,wood:1,peel:2,stone:3,plaster:4,metal:5,rust:6,weave:7,leather:8,skin:9,strand:10,bark:11,slate:12,brick:13,gravel:14,scale:15,ripple:16,soil:17,cobble:18},NLY=19;
-const MTL={plain:0,wood:1,paint:2,stone:3,plaster:4,iron:5,brass:6,rust:7,cloth:8,leather:9,skin:10,hair:11,glass:12,paper:13,bark:14,leaf:15,slate:16,brick:17,rope:18,bone:19,flesh:20,tile:21,floor:22,eye:23,moss:24,felt:25};
+const MTL={plain:0,wood:1,paint:2,stone:3,plaster:4,iron:5,brass:6,rust:7,cloth:8,leather:9,skin:10,hair:11,glass:12,paper:13,bark:14,leaf:15,slate:16,brick:17,rope:18,bone:19,flesh:20,tile:21,floor:22,eye:23,moss:24,felt:25,scaly:26};
 const MATS=[
  /*plain  */[LY.plain,.6,.25,.16,  .6,.22,0,.3,  .2,.2,.17,.12,  .02,.0],
  /*wood   */[LY.wood,.95,.42,.34,    .62,.24,0,.5,  .13,.1,.075,.2, .17,.0],
@@ -68,7 +68,8 @@ const MATS=[
  /*floor  */[LY.wood,.9,.36,.34,  .42,.5,0,.4, .12,.09,.065,.2, .17,.0],
  /*eye    */[LY.plain,1.,0,0,      .1,1.4,0,0,   0,0,0,0,         .0,.3],
  /*moss   */[LY.soil,1.7,1.,.5,   .96,.03,0,.2, .2,.19,.1,.35,   .0,.35],
- /*felt   */[LY.plaster,2.4,.3,.22,  .95,.04,0,.12, .2,.17,.13,.16,  .0,.3]];
+ /*felt   */[LY.plaster,2.4,.3,.22,  .95,.04,0,.12, .2,.17,.13,.16,  .0,.3],
+ /*scaly  */[LY.scale,3.6,.55,.42,  .36,.5,0,.1,  .07,.11,.09,.35,  .0,.25]];
 const MTAB=new Float32Array(MATS.length*16);MATS.forEach((m,i)=>{MTAB.set(m.slice(0,4),i*16);MTAB.set(m.slice(4,8),i*16+4);MTAB.set(m.slice(8,12),i*16+8);MTAB.set(m.slice(12),i*16+12);});
 // material of a named palette entry of a Blender model; order matters: the first match wins
 const MATRX=[[/^moss/,'moss'],[/^(glass_|glint|water_d)/,'glass'],[/^(jade|china)/,'bone'],[/^clay/,'plaster'],[/^(hat|hat2|cap_|labcoat|robe)\d*$/,'felt'],[/^engrave/,'plain'],[/^(pine|shroom|heath)/,'leaf'],[/^fd_(iris|pupil|eyewhite|glint|glow)|^eye|eyeball|^pupil/,'eye'],[/^fd_(brow|lash|stub|b[dlms]$|w[dlms]$|h[dlms]$)|^hair|^beard|^mustache/,'hair'],[/^fd_(frames|gold)/,'brass'],[/^fd_teeth|^teeth|^bone|^wax|^horn|^claw|^nail|^spike|^core$/,'bone'],[/^fd_|^skin|^face|^ear|^mound_skin/,'skin'],
@@ -78,7 +79,7 @@ const MATRX=[[/^moss/,'moss'],[/^(glass_|glint|water_d)/,'glass'],[/^(jade|china
  [/^(boot|shoe|sole|leather|belt|strap|glove|holster|cover|suspenders|tire|patch)/,'leather'],
  [/^(cloth|coat|vest|shirt|robe|skirt|shawl|apron|scarf|trousers|pants|stock|hat|cap_|hood|mantle|collar|cuff|whitecollar|labcoat|labseam|tie|bow|pockets|stripes|fabric|blanket|pillow|mattress|sail|flag|rug|rag|tarp|awn|curtain|kerchief|ribbon|body|trim_c|inner|ins|sash|lining|buttons)/,'cloth'],
  [/^(wood|woodd|board|plank|post|rail|crate|barrel|beam|mast|oar|shaft|club|stave|frame|door|cork|tray|picket)/,'wood'],[/^(wall|shutter|trim|hull|window|sash|picket|sign|box|panel)/,'paint'],[/^(slime|mem|fin|gill|sucker|tent|belly|vein|scale|fish|thing|tripo)/,'flesh']];
-const matNamed=(n,mdl)=>{if(/^(house|chapel|lighthouse|a5_ruin|a5_facade)/.test(mdl)&&/^wall/.test(n)&&/chapel|lighthouse/.test(mdl))return MTL.stone;if(/^(deep\d|imp|cth)/.test(mdl)&&!/eye|pupil|glint|teeth|claw|bone|cloth|coat|shirt|trousers|skirt|robe/.test(n))return MTL.flesh;for(const[r,m]of MATRX)if(r.test(n))return MTL[m];return MTL.plain;};
+const matNamed=(n,mdl)=>{if(/^(house|chapel|lighthouse|a5_ruin|a5_facade)/.test(mdl)&&/^wall/.test(n)&&/chapel|lighthouse/.test(mdl))return MTL.stone;if(/^(deep[34]|imp|cth)/.test(mdl)&&!/eye|pupil|glint|teeth|claw|bone|cloth|coat|shirt|trousers|skirt|robe|rag|rope|belt|brass/.test(n))return/^scalehide/.test(n)?MTL.scaly:MTL.flesh;for(const[r,m]of MATRX)if(r.test(n))return MTL[m];return MTL.plain;};
 // colours made in JS without a material: warm browns are wood, dull greys are stone, near-black and saturated ones stay plain
 function matGuess(c){if(c[4]!=null)return c[4];if(c[3]>.25)return 0;const mx=max(c[0],c[1],c[2]),mn=min(c[0],c[1],c[2]);if(mx<.1)return 0;const s=(mx-mn)/mx;return c[0]>c[1]&&c[1]>c[2]&&s>.24&&s<.62&&mx<.62?MTL.wood:s<.17&&mx<.62?MTL.stone:0;}
 const HM=(hex,m,e=0)=>{const c=H(hex,e);c[4]=MTL[m];return c;};   // a colour with a material: HM('#6b4f36','wood')
@@ -134,14 +135,23 @@ class Geo{
   // stamp a Blender model (see MODELS) with the current transform; opt.pal overrides colours by material name, opt.k tints, opt.sway marks vegetation sway weight
   model(name,opt){opt=opt||{};const M=getModel(name);if(!M)return false;const m=this.m||mT(0,0,0),tint=opt.k||1,pal=M.pal.map((p,i)=>{const o=opt.pal&&opt.pal[M.names[i]];const c=o||p;return[c[0]*tint,c[1]*tint,c[2]*tint,opt.em!=null?opt.em:(o?(o[3]||0):c[3]),M.mt[i]];});
     const P=M.pos,N=M.sn,ix=M.idx,ao=M.ao,vt=M.vt,tc=M.tc,nt=ix.length/3,sw=opt.sway||0,ht=M.h||1;const fdm=(M.names||[]).map(nm=>nm.startsWith('fd_'));this.grow(nt*VST*3);if(M.nn)this.keep=true;
-    const wp=new Float32Array(P.length),wn=new Float32Array(N.length);for(let i=0;i<P.length;i+=3){const p=mP(m,[P[i],P[i+1],P[i+2]]),n=vNorm(mD(m,[N[i],N[i+1],N[i+2]]));wp[i]=p[0];wp[i+1]=p[1];wp[i+2]=p[2];wn[i]=n[0];wn[i+1]=n[1];wn[i+2]=n[2];}
+    const wp=new Float32Array(P.length),wn=new Float32Array(N.length),np=P.length;
+    for(let i=0;i<np;i+=3){const x=P[i],y=P[i+1],z=P[i+2];wp[i]=m[0]*x+m[4]*y+m[8]*z+m[12];wp[i+1]=m[1]*x+m[5]*y+m[9]*z+m[13];wp[i+2]=m[2]*x+m[6]*y+m[10]*z+m[14];
+      const a=N[i],b=N[i+1],c=N[i+2],u=m[0]*a+m[4]*b+m[8]*c,v=m[1]*a+m[5]*b+m[9]*c,w=m[2]*a+m[6]*b+m[10]*c,l=Math.sqrt(u*u+v*v+w*w)||1;wn[i]=u/l;wn[i+1]=v/l;wn[i+2]=w/l;}
     const det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]),flip=det<0;
     const pt=M.pt,PT_=M.pieces.map(q=>vNorm(mD(m,q))),s0=rnd2(),sds=M.pieces.map((q,i)=>(s0+i*.6180339)%1);
-    for(let t=0;t<nt;t++){let a=ix[t*3],b=ix[t*3+1],c=ix[t*3+2];if(flip){const q=b;b=c;c=q;}const col=pal[tc[t]];
-      const A=[wp[a*3],wp[a*3+1],wp[a*3+2]],B=[wp[b*3],wp[b*3+1],wp[b*3+2]],C=[wp[c*3],wp[c*3+1],wp[c*3+2]];let n=vCross(vSub(B,A),vSub(C,A));const l=vLen(n);if(l<1e-12)continue;n=vSc(n,1/l);
-      this.tg=PT_[pt[t]];this.sd=sds[pt[t]];
-      const nf=fdm[tc[t]];   // 'fd_' face details: no outline shell, so eyes and lips are not ringed in black
-      for(const v of[a,b,c]){const o=nf?1:ao[v]/255*.62+.38,cc=[col[0]*o*(vt?vt[v*3]/128:1),col[1]*o*(vt?vt[v*3+1]/128:1),col[2]*o*(vt?vt[v*3+2]/128:1),sw?sw*clamp(P[v*3+1]/ht,0,1):col[3],col[4]];this.vert([wp[v*3],wp[v*3+1],wp[v*3+2]],M.nn?[wn[v*3],wn[v*3+1],wn[v*3+2]]:n,cc,nf?[0,0,0]:[wn[v*3],wn[v*3+1],wn[v*3+2]]);}}
+    // creased normals are worked out once per model and shared by all its copies; flat geometry (grass) keeps the face normal
+    const cn=!M.nn&&!this.flat?cornerN(M,this.cs||.67):null,V_=this.v,B_=this.b,U_=this.u,v0=this.n/VST;let o=this.n;
+    for(let t=0;t<nt;t++){const t3=t*3,a=ix[t3]*3,b=ix[t3+(flip?2:1)]*3,c=ix[t3+(flip?1:2)]*3;
+      const ux=wp[b]-wp[a],uy=wp[b+1]-wp[a+1],uz=wp[b+2]-wp[a+2],vx=wp[c]-wp[a],vy=wp[c+1]-wp[a+1],vz=wp[c+2]-wp[a+2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.sqrt(nx*nx+ny*ny+nz*nz);if(l<1e-12)continue;nx/=l;ny/=l;nz/=l;
+      const col=pal[tc[t]],nf=fdm[tc[t]],mt=col[4]==null?matGuess(col):col[4],tg=PT_[pt[t]],sd=sds[pt[t]];   // 'fd_' face details: no outline shell, so eyes and lips are not ringed in black
+      for(let q=0;q<3;q++){const w=q?(q===1?b:c):a,k=o*4,oc=nf?1:ao[w/3]/255*.62+.38;let ex=nx,ey=ny,ez=nz;
+        if(M.nn){ex=wn[w];ey=wn[w+1];ez=wn[w+2];}else if(cn){const h=(t3+(q&&flip?3-q:q))*3,p0=cn[h],p1=cn[h+1],p2=cn[h+2];ex=m[0]*p0+m[4]*p1+m[8]*p2;ey=m[1]*p0+m[5]*p1+m[9]*p2;ez=m[2]*p0+m[6]*p1+m[10]*p2;const g=Math.sqrt(ex*ex+ey*ey+ez*ez)||1;ex/=g;ey/=g;ez/=g;}
+        V_[o]=wp[w];V_[o+1]=wp[w+1];V_[o+2]=wp[w+2];B_[k+12]=ex*127;B_[k+13]=ey*127;B_[k+14]=ez*127;B_[k+15]=mt;
+        U_[k+16]=min(255,col[0]*oc*(vt?vt[w]/128:1)*255+.5);U_[k+17]=min(255,col[1]*oc*(vt?vt[w+1]/128:1)*255+.5);U_[k+18]=min(255,col[2]*oc*(vt?vt[w+2]/128:1)*255+.5);U_[k+19]=clamp(sw?sw*clamp(P[w+1]/ht,0,1):col[3]||0,0,1)*255+.5;
+        if(nf)B_[k+20]=B_[k+21]=B_[k+22]=0;else{B_[k+20]=wn[w]*127;B_[k+21]=wn[w+1]*127;B_[k+22]=wn[w+2]*127;}
+        B_[k+24]=tg[0]*127;B_[k+25]=tg[1]*127;B_[k+26]=tg[2]*127;B_[k+27]=sd*127;o+=VST;}}
+    this.n=o;(this.done=this.done||[]).push([v0,o/VST]);
     return true;}
 }
 const sign1=x=>x<0?-1:1;
@@ -162,9 +172,13 @@ function getModel(name){if(MODEL_CACHE[name]!==undefined)return MODEL_CACHE[name
   if(mn)for(let i=0;i<mn.length;i++)sn[i]=mn[i]/127;else for(let t=0;t<idx.length;t+=3){const a=idx[t],b=idx[t+1],c=idx[t+2];const A=[pos[a*3],pos[a*3+1],pos[a*3+2]],n=vCross(vSub([pos[b*3],pos[b*3+1],pos[b*3+2]],A),vSub([pos[c*3],pos[c*3+1],pos[c*3+2]],A));for(const v of[a,b,c]){sn[v*3]+=n[0];sn[v*3+1]+=n[1];sn[v*3+2]+=n[2];}}
   let hy=0;for(let i=1;i<pos.length;i+=3)hy=max(hy,pos[i]);const names=D.n||[];
   return MODEL_CACHE[name]=Object.assign({pos,idx,tc,ao,sn,vt,nn:!!mn,pal:D.pal,names,mt:D.pal.map((p,i)=>matNamed(names[i]||'',name)),h:hy},modelPieces(pos,idx));}
+function cornerN(M,cs){const C=M.cn||(M.cn={});if(C[cs])return C[cs];const nv=M.idx.length,P=M.pos,buf=new ArrayBuffer(nv*VST*4),g={cs,v:new Float32Array(buf),b:new Int8Array(buf),n:nv*VST};
+  for(let t=0;t<nv;t+=3){const a=M.idx[t]*3,b=M.idx[t+1]*3,c=M.idx[t+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,l=127/(Math.sqrt(x*x+y*y+z*z)||1);
+    for(let q=0;q<3;q++){const w=M.idx[t+q]*3,o=(t+q)*VST,k=o*4+12;g.v[o]=P[w];g.v[o+1]=P[w+1];g.v[o+2]=P[w+2];g.b[k]=x*l;g.b[k+1]=y*l;g.b[k+2]=z*l;}}
+  smoothNormals(g);const out=new Int8Array(nv*3);for(let i=0;i<nv;i++){const k=i*28+12;out[i*3]=g.b[k];out[i*3+1]=g.b[k+1];out[i*3+2]=g.b[k+2];}return C[cs]=out;}
 const hasModel=n=>!!getModel(n);
 // people and creatures are organic: normals blend across much sharper turns than on buildings, so no facets show
-const SOFT=/^(hero|vill|cult|wom|kid|doc|paul|matt|arm|leg|robe|hand|fing|fist|foot|shoe|stock|imp|cth)_?/;
+const SOFT=/^(hero|vill|cult|wom|kid|doc|paul|matt|arm|leg|robe|hand|fing|fist|foot|shoe|stock|imp|cth|deep\d)_?/;
 function modelMesh(name,opt){const g=new Geo(0);if(SOFT.test(name))g.cs=/_(head|jaw|lids)$|^(hand|fing|fist|foot|shoe)/.test(name)?-1.1:.2;if(!g.model(name,opt||{}))return null;return mesh(g);}
 // --- WebGL 2
 const cv=$('gl');const gl=cv.getContext('webgl2',{antialias:false,alpha:false,preserveDrawingBuffer:false,powerPreference:'high-performance'});
@@ -213,7 +227,7 @@ void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){fragColor=vec4(.012,.014,.016
  if(uOut>0.){col=vec3(.02,.045,.05);em=0.;}
  else{vec3 base=vC.rgb;float rough=.6,gloss=.22,metal=0.,wrap=0.,wetK=0.,ao=uDet>.5?texture(uAO,gl_FragCoord.xy/uRes).r:1.;float sky=.5+.5*n.y;
   if(uMat<.5||uMat>2.5&&uMat<3.5){bool veg=uMat>2.5;if(veg)em=0.;vec4 A,Bm,C2,D;int k=(veg?${MTL.leaf}:vMt)*4;A=uMT[k];Bm=uMT[k+1];C2=uMT[k+2];D=uMT[k+3];rough=Bm.x;gloss=Bm.y;metal=Bm.z;wrap=D.y;
-   if(em<.9&&!veg){if(vMt==${MTL.cloth}||vMt==${MTL.felt})base=mix(vec3(dot(base,vec3(.3,.5,.2))),base,.74);vec3 g;float sd=vT.w;vec4 r=relief(localPos*A.y,normalize(vNl),normalize(vT.xyz+vec3(1e-5)),A.x,sd,g);
+   if(em<.9&&!veg){if(vMt==${MTL.cloth}||vMt==${MTL.felt})base=mix(vec3(dot(base,vec3(.3,.5,.2))),base,.74);if(vMt==${MTL.skin})base*=vec3(.86,.80,.76);vec3 g;float sd=vT.w;vec4 r=relief(localPos*A.y,normalize(vNl),normalize(vT.xyz+vec3(1e-5)),A.x,sd,g);
     base*=1.+(r.b-.5)*2.*A.w;base*=1.+(sd-.5)*2.*D.x;float mask=r.a*C2.a;
     // weather: damp and dirt gather low on walls and under eaves
     float low=Bm.w*(1.-smoothstep(.05,1.1,vW.y+r.b*.5-.2))*(1.-abs(n.y))*.55;mask=clamp(mask+low*r.a*.6,0.,1.);base*=1.-low*.45;
@@ -425,14 +439,14 @@ function shadowTex(q,s){if(q.s===s)return;q.s=s;if(q.t){gl.deleteTexture(q.t);gl
 SH.forEach(q=>shadowTex(q,16));
 // smooth shading: corners that share a position average their face normals weighted by face area, unless the faces meet at a hard edge (> ~48°),
 // so rounded shapes read as smooth surfaces, flat walls stay flat and a narrow bevel carries the highlight between them
-function smoothNormals(g){const cs=g.cs||.67,v=g.v,B=g.b,nv=g.n/VST,qx=new Int32Array(nv),qy=new Int32Array(nv),qz=new Int32Array(nv),ar=new Float32Array(nv);let hs=1024;while(hs<nv)hs*=2;const head=new Int32Array(hs).fill(-1),next=new Int32Array(nv);
+function smoothNormals(g){const cs=g.cs||.67,v=g.v,B=g.b,nv=g.n/VST,qx=new Int32Array(nv),qy=new Int32Array(nv),qz=new Int32Array(nv),ar=new Float32Array(nv);const skip=g.done?new Uint8Array(nv):null;let left=nv;if(skip)for(const[a,b]of g.done){skip.fill(1,a,b);left-=b-a;}if(left<=0)return;let hs=1024;while(hs<left)hs*=2;const head=new Int32Array(hs).fill(-1),next=new Int32Array(nv);
   for(let t=0;t+2<nv;t+=3){const a=t*VST,b=a+VST,c=b+VST,ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2];ar[t]=ar[t+1]=ar[t+2]=hypot(uy*wz-uz*wy,uz*wx-ux*wz,ux*wy-uy*wx)+1e-9;}
-  for(let i=0;i<nv;i++){const o=i*VST;qx[i]=Math.round(v[o]*500);qy[i]=Math.round(v[o+1]*500);qz[i]=Math.round(v[o+2]*500);const h=((qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)>>>0)&(hs-1);next[i]=head[h];head[h]=i;}
+  for(let i=0;i<nv;i++){if(skip&&skip[i])continue;const o=i*VST;qx[i]=Math.round(v[o]*500);qy[i]=Math.round(v[o+1]*500);qz[i]=Math.round(v[o+2]*500);const h=((qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)>>>0)&(hs-1);next[i]=head[h];head[h]=i;}
   const out=new Int8Array(nv*3),c2=cs*127*127;
-  for(let i=0;i<nv;i++){const o=i*28+12,nx=B[o],ny=B[o+1],nz=B[o+2],h=((qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)>>>0)&(hs-1);let sx=0,sy=0,sz=0;
+  for(let i=0;i<nv;i++){if(skip&&skip[i])continue;const o=i*28+12,nx=B[o],ny=B[o+1],nz=B[o+2],h=((qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)>>>0)&(hs-1);let sx=0,sy=0,sz=0;
     for(let j=head[h];j>=0;j=next[j]){if(qx[j]!==qx[i]||qy[j]!==qy[i]||qz[j]!==qz[i])continue;const p=j*28+12;if(nx*B[p]+ny*B[p+1]+nz*B[p+2]<c2)continue;const w=ar[j];sx+=B[p]*w;sy+=B[p+1]*w;sz+=B[p+2]*w;}
     const l=hypot(sx,sy,sz)||1;out[i*3]=Math.round(sx/l*127);out[i*3+1]=Math.round(sy/l*127);out[i*3+2]=Math.round(sz/l*127);}
-  for(let i=0;i<nv;i++){const o=i*28+12;B[o]=out[i*3];B[o+1]=out[i*3+1];B[o+2]=out[i*3+2];}}
+  for(let i=0;i<nv;i++){if(skip&&skip[i])continue;const o=i*28+12;B[o]=out[i*3];B[o+1]=out[i*3+1];B[o+2]=out[i*3+2];}}
 function vao(m){m.va=gl.createVertexArray();gl.bindVertexArray(m.va);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(1,4,gl.BYTE,true,28,12);gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,28,16);gl.vertexAttribPointer(3,4,gl.BYTE,true,28,20);gl.vertexAttribPointer(4,4,gl.BYTE,true,28,24);
   if(m.sk){gl.bindBuffer(gl.ARRAY_BUFFER,m.sk);gl.enableVertexAttribArray(5);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(5,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(6,3,gl.FLOAT,false,24,12);}gl.bindVertexArray(null);return m;}
 // cell > 0: the triangles of a big static mesh are sorted into square cells, and only the cells in view are drawn

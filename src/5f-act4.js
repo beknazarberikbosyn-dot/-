@@ -5,7 +5,7 @@
 // changes shape continuously (hunch, longer arms, wider head, bent knees: moRig) while the two meshes are cross-dissolved (drawMorph).
 const DEEPS={};
 function deepPal(bn){const h=HUMS[bn];if(!h)return null;const sl=H(h.sl),cf=h.cf?H(h.cf):dk(sl,.78),tr=H(h.tr||h.st||'#33302c');
-  return{cloth:sl,cloth2:cf,trousers:tr,rag:dk(sl,.85),rag2:dk(tr,1.1),rag_in:dk(sl,.4),rag_dirt:dk(sl,.55)};}
+  return{cloth:sl,cloth2:cf,cuff:cf,trousers:tr,rag:dk(sl,.85),rag2:dk(tr,1.1),rag_in:dk(sl,.4),rag_dirt:dk(sl,.55)};}
 function deepSet(st,bn){const key=st+'|'+(bn||'');if(DEEPS[key])return DEEPS[key];const n=p=>'deep'+st+'_'+p,pal=bn?deepPal(bn):null,mm=nm=>modelMesh(nm,pal?{pal}:null),sd=p=>[mm(n(p+'_R')),mm(n(p+'_L'))];
   if(!getModel(n('body')))return null;
   return DEEPS[key]={seg:true,model:true,sd:SEGN++,bn:'deep'+st,body:mm(n('body')),head:mm(n('head')),jaw:mm(n('jaw')),lids:null,arm:{up:sd('au'),lo:sd('al')},hand:sd('hd'),fing:sd('fg'),fist:sd('fg'),

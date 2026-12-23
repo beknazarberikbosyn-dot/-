@@ -1,6 +1,6 @@
 // ================= WORLD =================
 const cols=[];const LAMPS=[];
-const W=new Geo(.06),GR=new Geo(0),SEA=new Geo(0),VEG=new Geo(0),FAR=new Geo(.06);
+const W=new Geo(.06),GR=new Geo(0),SEA=new Geo(0),VEG=new Geo(0),FAR=new Geo(.06);VEG.flat=true;
 const col=(x0,z0,x1,z1,h=3)=>{const c={x0,z0,x1,z1,h};cols.push(c);return c;};
 const PAL={wall:['#8a8271','#7d8a86','#93856a','#75807a'],roof:['#4b3a36','#3a4450','#54463a','#3f4a48'],wood:H('#6b4f36'),woodD:H('#4a3626'),stone:H('#6f7775'),dark:H('#131c1e'),
   lit:H('#e2a94a',.95),unlit:H('#1b2b30'),pine:['#24493c','#1f4034','#2b5244'],trunk:H('#4a3a2c')};

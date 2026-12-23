@@ -159,7 +159,7 @@ async function guardScene(){S.mode='talk';S.guardsMet=true;S.mark=null;S.cp=[-11
  ip('tray',271.6,0,-37.6,0,1,null,()=>IG.bx(0,0,0,.6,.85,.45,IRON));IG.cyl(271.78,.845,-37.55,.022,.022,.1,10,HM('#7fe0a0','glass',.6));iCol(271.3,-37.85,271.9,-37.35,1);
  for(const x of[267.2,268.9,270.6,272.3])ip('tank',x,0,-41.2,(x*7%1-.5)*.7,1,null,()=>IG.cyl(0,0,0,.5,.5,2.1,10,H('#3a6a5a',.22)));ip('pipes_run',269.7,2.6,-41.72,0,[1.4,1,1],null,null);iCol(266.6,-41.8,272.9,-40.6,2);
  ip('jarshelf',273.04,.1,-38.6,-PI/2,1,null,()=>{for(const y of[1,1.6])IG.bx(0,y,0,2.6,.05,.4,PAL.woodD);});iCol(272.8,-39.9,273.3,-37.3,2.3);
- ip('basin',268.4,0,-30.4,.6,1,null,()=>IG.bx(0,0,0,1.2,.85,.6,H('#c9c2b0')));ip('filecab',266.7,0,-37.4,PI/2,1,null,null);iCol(266.2,-37.9,267.1,-36.9,1.6);iCol(267.8,-30.7,269,-30.1,1);
+ ip('basin',268.4,0,-30.4,.6+PI,1,null,()=>IG.bx(0,0,0,1.2,.85,.6,H('#c9c2b0')));ip('filecab',266.7,0,-37.4,PI/2,1,null,null);iCol(266.2,-37.9,267.1,-36.9,1.6);iCol(267.8,-30.7,269,-30.1,1);
  // "the lab rats": the gurney under a sheet, a cage, buckets
  ip('gurney',276.6,0,-37.4,.03,1,null,()=>IG.bx(0,0,0,.75,.96,2,IRON));iCol(276.2,-38.4,277,-36.4,1);
  for(const[x,z,r]of[[276.6,-35.8,.3],[276.9,-35.5,.12],[276.3,-36.2,.09]])IG.cyl(x,.05,z,r,r,.008,16,HM('#240a08','glass'));
