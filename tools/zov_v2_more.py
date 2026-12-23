@@ -216,3 +216,59 @@ def _(a):
                 if rr.random() < .15: continue
                 p = P_[k]; d = (P_[k]-P_[k-1]).normalized(); g = V((-d.y, d.x, 0))*s; o = (d*.55+g).normalized(); a.add(sph(.022, .022, .018, at=p+o*.04, seg=7, rings=5), fl); q = V((-o.y, o.x, 0)); l = rr.uniform(.28, .62)*(1.15-k*.05); w = rr.uniform(.035, .06)
                 rows = [[p+o*(.05+l*u)+q*((v-1)*w*sin(pi*min(1, u*.9+.12))**.7+.05*sin(u*4+k)*u)+V((0, 0, .015+.022*sin(u*9+v*2.2+k)*(1 if v != 1 else .2)-.05*u*u)) for v in range(3)] for u in [j/6 for j in range(7)]]; a.add(dbl(grid(rows, False)), ks[(i+k) % 3])
+# ---------------- старая часовня: прежние стены и кровля, а поверх — всё, чего не хватало вблизи
+_chapel0 = BUILDERS['chapel'][0]; V2['v2_more.json'].append('chapel'); Z.SUBD.discard('chapel'); Z.SUBD2.discard('chapel')
+@asset('chapel', ao=.8)
+def _(a):
+    """сланец на шпиле, угловые камни, свинцовые переплёты и роза, дощатая дверь на жиковинах, отливы контрфорсов, жалюзи звонницы, водостоки, пояса, мох"""
+    _chapel0(a); rr = random.Random(141); st = a.m('stone', '#6c7472'); st2 = a.m('stone2', '#5c6462'); st3 = a.m('stone3', '#7a807c'); fr = a.m('frame_s', '#3a4240'); ld = a.m('iron_l', '#1c2122'); ir = a.m('iron', IRON); sl = [a.m('slate', '#2f3a3c'), a.m('slate2', '#263032'), a.m('slate3', '#3a4648')]; wd1, wd2, wd3 = a.m('wood_d', '#3a2a1e'), a.m('wood_e', '#2c1f16'), a.m('wood_f', '#4a3727'); ms = a.m('moss', '#3b4a2c'); tx, ty = -4, -5.5
+    R0 = 2.4*cos(pi/4); H0, H1 = 8.72, 12.9; n = 15; sl_a = atan2(H1-H0, R0)
+    for k in range(4):                         # шпиль: ряды сланца на каждой грани
+        for j in range(n):
+            u = j/n; w = 2*R0*(1-u)+.10; nz_ = max(1, int(round(w/.34))); x = -w/2+(0 if j % 2 else -.10)
+            for i in range(nz_+1):
+                x0 = max(-w/2, x+i*w/nz_); x1 = min(w/2, x+(i+1)*w/nz_)
+                if x1-x0 < .06 or rr.random() < .02: continue
+                c = V(((x0+x1)/2, -(R0*(1-u-.5/n)+.035), H0+(H1-H0)*(u+.5/n))); a.add(box(x1-x0-.012, .026, hypot(H1-H0, R0)/n*1.35+rr.uniform(-.02, .02), (0, 0, 0), T=Tr(tx, ty, 0) @ Rz(k*pi/2) @ Tr(*c) @ Rx(-(pi/2-sl_a)-.05)), sl[rr.choice((0, 0, 1, 2))])
+        e = [V((-(R0*(1-u)+.03), -(R0*(1-u)+.03), H0+(H1-H0)*u)) for u in (0, .5, 1)]; a.add(tube(e, .05, 6, T=Tr(tx, ty, 0) @ Rz(k*pi/2)), ld)
+    a.add(lathe([(.16, 12.62), (.10, 12.86), (.14, 12.95), (.05, 13.1)], 10, T=Tr(tx, ty, 0)), ld)
+    def quoin(x, y, h, sx, sy, z=.0):
+        i = 0
+        while z < h-.1: hh = rr.uniform(.34, .46); hh = min(hh, h-z); l, s = (.62, .36) if i % 2 else (.36, .62); a.add(rbox(l, s, hh-.02, (x-sx*(l/2-.07), y-sy*(s/2-.07), z+hh/2), .03), (st3, st, st2)[rr.randint(0, 2)]); z += hh; i += 1
+    for x, y in ((6, -7.5), (6, 7.5), (-6, 7.5)): quoin(x, y, 4.55, 1 if x > 0 else -1, 1 if y > 0 else -1)
+    for sx in (-1, 1):
+        for sy in (-1, 1): quoin(tx+sx*1.72, ty+sy*1.72, 8.45, sx, sy, 0 if sx < 0 or sy < 0 else 6.5)
+    for z, w in ((5.05, 3.62), (8.42, 3.74)): [a.add(rbox(w, .16, .15, (0, 0, 0), .03, T=Tr(tx, ty, z) @ Rz(k*pi/2) @ Tr(0, -w/2+.06, 0)), st3) for k in range(4)]
+    def tracery(T, w, h, nx, nz_, y=-.13):     # свинцовый переплёт: ромбы, средник, каменный валик по арке
+        L_ = arch(w, h, 8); P_ = [V((x, y, z)) for x, z in L_]; a.add(tube(P_+[P_[0]], .045, 7, False, False, T=T), fr); q = .5
+        for s in (-1, 1):
+            for i in range(-nz_, nz_+3):
+                pts = [(-w/2+w*k/24, i*h/nz_+s*(k/24-.5)*w*1.5) for k in range(25)]; run = [V((x, y+.045, z)) for x, z in pts if inarch(x, z, w-.02, h-.02) and z > .02]
+                if len(run) > 2: a.add(tube([run[0], run[-1]], .009, 4, T=T), ld)
+        a.add(rbox(.07, .07, h*.80, (0, y+.01, h*.40), .012, T), fr); a.add(rbox(w, .06, .06, (0, y+.01, h*.52), .012, T), fr); a.add(rbox(w+.5, .26, .12, (0, y+.03, -.10), .03, T), st3)
+    for sx in (-1, 1):
+        for y in (-2.25, 2.25, 6.3): tracery(Tr(sx*6.33, y, 1.3) @ Rz(sx*pi/2), 1.0, 2.4, 3, 5)
+        for y in (-4.5, 0, 4.5):               # отливы и цоколь контрфорсов
+            for (z, d, w) in ((3.24, .80, .92), (4.24, .60, .80)): a.add(rbox(w, d, .10, (0, 0, 0), .02, T=Tr(sx*6.32, y, z) @ Rz(pi/2) @ Rx(sx*-.42)), st3)
+            a.add(rbox(.95, 1.0, .34, (sx*6.34, y, .17), .04), st2)
+        a.add(tube([(sx*6.42, y, 4.42) for y in (-8.0, -4, 0, 4, 8.0)], .075, 8), ir)
+        for y in (-7.86, 7.86): a.add(tube([(sx*6.42, y, 4.42), (sx*6.30, y, 4.15), (sx*6.17, y, 3.95), (sx*6.17, y, .35), (sx*6.32, y-.0, .16)], .055, 8), ir); [a.add(rbox(.16, .15, .04, (sx*6.17, y, z), .006), ir) for z in (1.0, 2.4, 3.7)]
+    for i in range(12): t = i/12*2*pi; a.add(tube([(cos(t)*.10, -7.86, 5.6+sin(t)*.10), (cos(t)*.70, -7.86, 5.6+sin(t)*.70)], .028, 6), fr); a.add(tube([(cos(t+q)*r, -7.87, 5.6+sin(t+q)*r) for q, r in ((.0, .42), (.10, .55), (.26, .62), (.42, .55), (.5236, .42))], .022, 5), fr)
+    a.add(tube([(cos(i/24*6.283)*.80, -7.84, 5.6+sin(i/24*6.283)*.80) for i in range(25)], .085, 8, False, False), st3); a.add(tube([(cos(i/12*6.283)*.13, -7.89, 5.6+sin(i/12*6.283)*.13) for i in range(13)], .035, 6, False, False), fr)
+    for i in range(7):                         # дверь: доски, жиковины с завитками, гвозди, кольцо
+        x = -.86+i*.287; h = next((z for z in [3-.05*k for k in range(60)] if inarch(x, z, 1.96, 2.96)), 2.2); a.add(rbox(.272, .05, h-.04, (x, -7.875, h/2), .010), (wd1, wd2, wd3)[rr.randint(0, 2)])
+    for z in (.55, 1.55, 2.2):
+        for s in (-1, 1): a.add(tube([(s*.95, -7.915, z), (s*.5, -7.925, z), (s*.22, -7.92, z+.015), (s*.12, -7.92, z+.09), (s*.20, -7.92, z+.13)], [.034, .028, .018, .013, .006], 6), ir); [a.add(sph(.019, .012, .019, at=(s*(.35+k*.25), -7.945, z), seg=7, rings=5), ir) for k in range(3)]
+    a.add(tube([(.34+cos(t/14*6.283)*.09, -7.95, 1.32+sin(t/14*6.283)*.09) for t in range(15)], .014, 6, False, False), ir)
+    P_ = arch(2.2, 3.2, 10)[1:]+[(-1.1, 0)]; m = len(P_)
+    for i in range(0, 26):                     # клинчатые камни портала
+        u = i/26*(m-1); k = int(u); f = u-k; x = P_[k][0]*(1-f)+P_[k+1][0]*f; z = P_[k][1]*(1-f)+P_[k+1][1]*f; dx, dz = P_[k+1][0]-P_[k][0], P_[k+1][1]-P_[k][1]; a.add(rbox(.27, .26, .30, (0, 0, 0), .03, T=Tr(x*1.09, -7.86, z*1.04+.02) @ Ry(-atan2(dz, dx))), (st, st2, st3)[i % 3])
+    for dx_, dy_, rz in ((0, -1.72, 0), (0, 1.72, pi), (-1.72, 0, -pi/2), (1.72, 0, pi/2)):      # звонница: жалюзи и обвод
+        T = Tr(tx+dx_, ty+dy_, 6.3) @ Rz(rz); P2 = [V((x, -.13, z)) for x, z in arch(1.0, 1.6, 8)]; a.add(tube(P2+[P2[0]], .07, 7, False, False, T=T), st3); a.add(rbox(1.36, .24, .11, (0, -.10, -.07), .03, T), st3)
+        for k in range(7): z = .12+k*.19; w = next((2*x for x in [.48-.02*i for i in range(24)] if inarch(x, z+.05, 1, 1.6)), .2); a.add(box(w, .16, .022, (0, 0, 0), T=T @ Tr(0, -.12, z) @ Rx(.6)), wd2)
+    cy = -7.62; a.add(rbox(.13, .13, .95, (0, cy, H1-4.1), .02), st3); a.add(rbox(.56, .13, .13, (0, cy, H1-3.95), .02), st3)
+    for i in range(70):                        # мох у цоколя и на кровле
+        s = rr.choice((-1, 1)); 
+        if i < 40: y = rr.uniform(-7.4, 7.4); p = (s*6.02, y, rr.random()**2*.9)
+        else: u = rr.random()**1.6; p = (s*(6.2-u*5.5), rr.uniform(-7.4, 7.4), 4.52+u*5.5*.6+.10)
+        r = rr.uniform(.07, .2); a.add(sph(r*(.35 if i < 40 else 1), r*1.2, r*(1 if i < 40 else .22), at=p, seg=7, rings=5), ms)

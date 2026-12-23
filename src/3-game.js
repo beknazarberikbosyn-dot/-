@@ -103,7 +103,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
   const talk=p.talk||(TK.cur&&TK.cur.ch===ch&&abs(TK.cur.x-x)+abs(TK.cur.z-z)<1);
   const LF=lifePose(st,ch,p,A,talk,sd,x,z,rot),hx=spr(st,'lx',LF.hx,2.6,dt);lean+=spr(st,'ll',LF.ln,7,dt);dy-=abs(hx)*.25;
   const pel=mM(base,mT(hx,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.115*mv+.22*A.turn+spr(st,'lw',LF.tw,4,dt),br=sin(t*1.8+sd)*.005;
-  const Bl=mM(mT(0,hy,0),mRz(hx*-1.1),mRx(lean),mRy(tw),mT(0,-hy,0)),B=mM(pel,Bl),nI=R.items.length;draw(ch.body,B,o);const bIt=R.items.length>nI?R.items[nI]:null,LGs=[];
+  const Bl=mM(mT(0,hy,0),mRz(hx*-1.1),mRx(lean),mRy(tw),mT(0,-hy,0)),B=mM(pel,Bl),nI=R.items.length,farC=hypot(x-CAM.eye[0],z-CAM.eye[2])>27;draw(ch.body,B,o);const bIt=R.items.length>nI?R.items[nI]:null,LGs=[];
   // head: turns to the player when he is close, idles, nods while talking; lower lip, blinking
   const dC=hypot(x-CAM.eye[0],z-CAM.eye[2]);if(TK.on&&ch!==CH.hero&&!lying&&dC<9&&dC<TK.cd){TK.cd=dC;TK.cand={ch,x,z};}
   let yaw=p.look!=null?p.look:A.turn*.5,pit=-lean*.7+.033*mv*sin(ph*2+sd*.15);
@@ -148,6 +148,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
       draw(lg(ch.leg.foot),mM(pel,mT(af[0],af[1],af[2]),mRx(-toe),S_),o);}}
   if(bIt&&ch.body.lo[1]<hy*.8){const iv=mInv(Bl),g=new Float32Array(12);
     LGs.forEach((q,i)=>{if(legs){const k=mP(iv,q[0]),f=mP(iv,q[1]);g.set([k[2],k[1],f[2],f[1]],i*4);}else g.set(q,i*4);});g.set([hy+.03,.09,ch.skirt||!legs?.85:1,ch.skirt||!legs?0:.024],8);bIt.lg=g;}
+  if(farC)for(let i=nI;i<R.items.length;i++)R.items[i].ns=1;   // far people cast no shadow: two passes instead of five
   if(lk<.35&&!p.noBlob)draw(M_blob,mM(mT(x,.026,z),mRy(rot),mS(.83,1,1.04+.3*mv)),0,.52*(1-lk/.35),6);return grip;}
 const CH={hero:partSet('hero',gHero),
   v:[0,1,2,3].map(v=>partSet('vill',()=>gVillager(v),{sh:[[.29,1.47],[.27,1.47],[.25,1.52],[.31,1.47]][v],body:{},arm:'vill_arm',armW:'vill_armW',leg:'vill_leg',armO:{pal:{cloth:H(VCOL[v][0])}},legO:{pal:{trousers:H(VCOL[v][1])}},bodyName:'vill_body_'+v})),
