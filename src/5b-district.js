@@ -158,12 +158,12 @@ async function guardScene(){S.mode='talk';S.guardsMet=true;S.mark=null;S.cp=[-11
  ip('tray',271.6,0,-37.6,0,1);IG.cyl(271.78,.845,-37.55,.022,.022,.1,10,HM('#7fe0a0','glass',.6));iCol(271.3,-37.85,271.9,-37.35,1);
  for(const x of[267.2,268.9,270.6,272.3])ip('tank',x,0,-41.2,(x*7%1-.5)*.7,1);ip('pipes_run',269.7,2.6,-41.72,0,[1.4,1,1]);iCol(266.6,-41.8,272.9,-40.6,2);
  ip('jarshelf',273.04,.1,-38.6,-PI/2,1);iCol(272.8,-39.9,273.3,-37.3,2.3);
- ip('basin',268.4,0,-30.4,.6+PI,1);ip('filecab',266.7,0,-37.4,PI/2,1);iCol(266.2,-37.9,267.1,-36.9,1.6);iCol(267.8,-30.7,269,-30.1,1);
+ ip('basin',266.47,0,-38.7,PI/2,1);ip('filecab',266.7,0,-37.4,PI/2,1);iCol(266.2,-37.9,267.1,-36.9,1.6);iCol(266.15,-39.1,266.78,-38.3,1);
  // "the lab rats": the gurney under a sheet, a cage, buckets
  ip('gurney',276.6,0,-37.4,.03,1);iCol(276.2,-38.4,277,-36.4,1);
  for(const[x,z,r]of[[276.6,-35.8,.3],[276.9,-35.5,.12],[276.3,-36.2,.09]])IG.cyl(x,.05,z,r,r,.008,16,HM('#240a08','glass'));
  {const cx=278.6,cz=-40.6,b=(x,z,r,w)=>IG.at(mM(mT(x,0,z),mRy(r),mS(w/1.2,.73,1)),()=>IG.model('cage_bars'));b(cx-.45,cz+.7,0,.9);b(cx+.45,cz+.7,0,.9);b(cx-.9,cz,PI/2,1.4);b(cx+.9,cz,PI/2,1.4);IG.bx(cx,1.6,cz,1.85,.05,1.45,RUST);iCol(cx-.95,cz-.75,cx+.95,cz+.75,1.6);}
- for(const[x,z]of[[274.4,-41.2],[275,-41.4]])ip('bucket',x,0,z,x*5,1.1);iLampH(276.5,2.92,-37.2);iLampH(269.5,2.92,-37);iLampH(262,2.92,-35.8);ip('clock_tall',265.7,0,-41.5,0,1);iCol(265.3,-41.9,265.95,-41.2,2);ip('pic_man',258.17,1.8,-39.4,PI/2,1);ip('pic_ship',265.83,1.8,-39.6,-PI/2,1);for(const x of[261.5,264.6,274])ip('curtain_win',x,1.62,-28.16,PI,1);
+ for(const[x,z]of[[274.4,-41.2],[275,-41.4]])ip('bucket',x,0,z,x*5,1.1);iLampH(276.5,2.92,-37.2);iLampH(269.5,2.92,-37);iLampH(262,2.92,-35.8);ip('clock_tall',265.28,0,-41.55,0,1);iCol(264.98,-41.74,265.58,-41.36,2);ip('pic_man',258.17,1.8,-39.4,PI/2,1);ip('pic_ship',265.83,1.8,-39.6,-PI/2,1);for(const x of[261.5,264.6,274])ip('curtain_win',x,1.62,-28.16,PI,1);
  LAMPS.push([262,2.4,-37,8,[1,.74,.45]],[263,1.3,-38.9,4,[1,.8,.5]],[269.5,2.4,-38,8,[.55,.8,.62]],[269.7,1.2,-41,5,[.3,.85,.6]],[276.5,2.3,-37,6,[.8,.7,.55]]);}
 const DOCDEAD=[[275.2,-39.4,1.2,0],[278.6,-33.6,2.1,2]];
 // the board above the desk: photographs, red threads, formulas, coordinates — and an old photo of a father and his boy in a boat
