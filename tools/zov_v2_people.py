@@ -115,7 +115,8 @@ class Hd:
         # веки: оболочка вокруг глазного яблока с миндалевидным разрезом
         c = (s.ex, s.ey, s.ez); sp = np.sqrt((x-c[0])**2+(y-c[1])**2+(z-c[2])**2); d = smin(d, sp-s.R-.0021, .0055); op = s.eye(p); fr = sst(-.052, -.060, y)
         d = d+.0016*np.exp(-((z-s.ez-s.tilt*(x-s.ex)*.6-s.eh*(1.75 if s.lid < .3 else 1.45)-.0012)/.0016)**2)*gs(x-s.ex, s.ew*.95)*fr   # складка верхнего века
-        d = smax(d, -np.maximum(op, y+.056), .0009); d = np.maximum(d, -np.maximum(sp-s.R+.0006, y+.058))
+        d = np.minimum(d, sp-s.R-.0015)                                  # складка не прорезает веко насквозь
+        d = smax(d, -np.maximum(op, y+.056), .0009); d = np.maximum(d, -np.maximum(sp-s.R+.0020, y+.058))
         # возраст: мешки, носогубные складки, лоб, «гусиные лапки», межбровье
         w = max(0, age-.25)/.75
         if w:
@@ -125,6 +126,7 @@ class Hd:
             for k_, zz in enumerate((.058, .068, .078)): d = d+w*.0011*gs(z-zz-.002*np.cos(x*70), .0022)*sst(.046, .030, x)*ff
             for k_ in (-1, 0, 1): d = d+w*.0011*gs(sg(s.ex+s.ew+.004, s.ez+k_*.0025, s.ex+s.ew+.016, s.ez+k_*.0085), .0017)*ff
             d = d+w*.0014*gs(x-.0055, .0018)*gs(z-.034, .007)*ff+w*.0012*gs(sg(s.mw+.004, s.mz-.004, s.mw+.0065, s.mz-.022), .0024)*ff
+        d = np.minimum(d, np.maximum(np.maximum(sp-s.R-.0015, -np.maximum(op, y+.056)), -(sp-s.R+.0020)))   # и морщины не рвут веко
         if g('gills'): d = d+sum(.0030*gs(z+.092+k_*.0105+(y-.0)*.35, .0022) for k_ in range(3))*gs(y-.012, .022)*sst(.025, .04, x)
         if g('scar'): pass
         if ears and g('ears', True) and not g('hood') and g('hair_style') != 'kerchief':
@@ -402,7 +404,9 @@ def eyep(H_, s, u, k, out):
     """точка на оболочке века: u — вдоль разреза, k = 1 верхний край, −1 нижний"""
     q = max(0, 1-u*u); hu = H_.eh*(1-H_.lid)*q**.62*(1-.12*u); hl = H_.eh*.74*q**.8*(1+.15*u); dx = u*H_.ew; dz = (hu if k > 0 else hl)*k+H_.tilt*dx*.6; R = H_.R+out; return V((s*(H_.ex+dx), H_.ey-sqrt(max(1e-8, R*R-dx*dx-dz*dz)), H_.ez+dz))
 def mk_lid(H_, W_, C, s):
-    bm = bmesh.new(); G_ = [[bm.verts.new(W_(eyep(H_, s, u*1.0, 1.16-2.3*j/5, .0021+.0006*sin(j/5*3.14)))) for u in [-1.0+i/5 for i in range(11)]] for j in range(6)]
+    def lidp(u, t):                       # запас в долях миллиметра, а не в долях разреза: узкие глаза тоже закрываются
+        q = max(0, 1-u*u); hu = H_.eh*(1-H_.lid)*q**.62*(1-.12*u)+.0016; hl = H_.eh*.74*q**.8*(1+.15*u)+.0014; dx = u*H_.ew; dz = hu-(hu+hl)*t+H_.tilt*dx*.6; R = H_.R+.0023+.0007*sin(t*3.14); return V((s*(H_.ex+dx), H_.ey-sqrt(max(1e-8, R*R-dx*dx-dz*dz)), H_.ez+dz))
+    bm = bmesh.new(); G_ = [[bm.verts.new(W_(lidp(u, j/5))) for u in [-1.06+i*.212 for i in range(11)]] for j in range(6)]
     for p, q in zip(G_, G_[1:]):
         for i in range(10): bm.faces.new((p[i], p[i+1], q[i+1], q[i]))
     return face_away(bm, W_(V((s*H_.ex, H_.ey, H_.ez))))
