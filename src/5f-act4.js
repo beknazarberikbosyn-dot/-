@@ -5,11 +5,14 @@
 // changes shape continuously (hunch, longer arms, wider head, bent knees: moRig) while the two meshes are cross-dissolved (drawMorph).
 const DEEPS={};
 function deepPal(bn){const h=HUMS[bn];if(!h)return null;const sl=H(h.sl),cf=h.cf?H(h.cf):dk(sl,.78),tr=H(h.tr||h.st||'#33302c');
-  return{cloth:sl,cloth2:cf,cuff:cf,trousers:tr,rag:dk(sl,.85),rag2:dk(tr,1.1),rag_in:dk(sl,.4),rag_dirt:dk(sl,.55)};}
+  const o={cloth:sl,cloth2:cf,cuff:cf,trousers:tr,rag:dk(sl,.85),rag2:dk(tr,1.1),rag_in:dk(sl,.4),rag_dirt:dk(sl,.55)};
+  const hd=getModel(bn+'_head');if(hd)hd.names.forEach((n,i)=>{if(/hair|brow|lash/.test(n))o[n]=hd.pal[i];});return o;}   // the hair keeps its colour until it falls out
 function deepSet(st,bn){const key=st+'|'+(bn||'');if(DEEPS[key])return DEEPS[key];const n=p=>'deep'+st+'_'+p,pal=bn?deepPal(bn):null,mm=nm=>modelMesh(nm,pal?{pal}:null),sd=p=>[mm(n(p+'_R')),mm(n(p+'_L'))];
   if(!getModel(n('body')))return null;
-  return DEEPS[key]={seg:true,model:true,sd:SEGN++,bn:'deep'+st,body:mm(n('body')),head:mm(n('head')),jaw:mm(n('jaw')),lids:null,arm:{up:sd('au'),lo:sd('al')},hand:sd('hd'),fing:sd('fg'),fist:sd('fg'),
-    leg:{up:sd('lu'),lo:sd('ll'),foot:sd('ft')},wpn:null,sh:[.2,1.4],hip:[.095,.9],neck:RIG.headZ-.12,kz:1,w:1,f:false,skirt:false};}
+  const D=DEEPS[key]={seg:true,model:true,sd:SEGN++,bn:'deep'+st,body:mm(n('body')),head:mm(n('head')),jaw:mm(n('jaw')),lids:null,arm:{up:sd('au'),lo:sd('al')},hand:sd('hd'),fing:sd('fg'),fist:sd('fg'),
+    leg:{up:sd('lu'),lo:sd('ll'),foot:sd('ft')},wpn:null,sh:[.2,1.4],hip:[.095,.9],neck:RIG.headZ-.12,kz:1,w:1,f:false,skirt:false};
+  if(st===1&&bn==='matt_body')Object.assign(D,{body:CHF.matt.body,arm:CHF.matt.arm,leg:CHF.matt.leg,sh:CHF.matt.sh,hip:CHF.matt.hip,neck:CHF.matt.neck,skirt:CHF.matt.skirt,w:CHF.matt.w,kz:CHF.matt.kz});   // the cassock holds out through the first stage
+  return D;}
 // builds of the deep ones: sc = body scale, hu = hunch, al = arm length, hw = head width, kn = bent knees
 const MV={std:{sc:[1,1,1],hu:1,al:1,hw:1,kn:1},lanky:{sc:[.9,1.13,.9],hu:.8,al:1.3,hw:.88,kn:.8},mass:{sc:[1.2,.97,1.2],hu:1,al:.95,hw:1.18,kn:1.1},
   hunch:{sc:[1,.96,1],hu:1.7,al:1.12,hw:1,kn:1.3},long:{sc:[.98,1.04,.98],hu:1.2,al:1.65,hw:1.05,kn:1},stub:{sc:[1.1,.9,1.1],hu:1.3,al:1.05,hw:1.25,kn:1.4}};

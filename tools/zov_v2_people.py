@@ -411,8 +411,8 @@ def hood2(a, H_, W_, C):
     m = a.m('robe2', '#32131a'); inn = a.m('hood_in', '#0c0708'); fo = lambda p: .0035*np.sin(p.y*70+p.z*55)+.003*np.sin(p.z*48-p.y*30+p.x*60)
     def sh(p, g): d = ell(p, (0, .024, .040), (.112+g, .128+g, .135+g)); d = smin(d, cap(p, (0, .05, -.06), (0, .06, -.20), .115+g, .150+g), .05); d = smin(d, cap(p, (0, .09, .12), (0, .175, .125), .045+g, .012+g), .05); return d
     op = lambda p: np.maximum(ell(p, (0, -.13, .005), (.082, .16, .118)), p.y+.012)
-    def f(p): o = sh(p, 0)-fo(p)*sst(-.10, .0, p.y); return np.maximum(smax(o, -op(p), .012), -(sh(p, -.011)))
-    bm = mesh_sdf(f, (0, -.16, -.235), (.20, .235, .205), .0065, True, 3000); [setattr(v, 'co', W_(v.co)) for v in bm.verts]; cc = W_(V((0, .03, .02))); a.add(bm, lambda f: inn if f.normal.dot(f.calc_center_median()-cc) < 0 and f.calc_center_median().z > C[2]-.2 else m)
+    def f(p): o = sh(p, .006)-fo(p)*sst(-.10, .0, p.y); return np.maximum(smax(o, -op(p), .012), -(sh(p, -.0165)))
+    bm = mesh_sdf(f, (0, -.16, -.235), (.21, .245, .215), .0055, True, 5200); [setattr(v, 'co', W_(v.co)) for v in bm.verts]; cc = W_(V((0, .03, .02))); a.add(bm, lambda f: inn if f.normal.dot(f.calc_center_median()-cc) < 0 and f.calc_center_median().z > C[2]-.2 else m)
 HEADN = [n for n in HEADS]
 def _reg_heads():
     for n in HEADN:
@@ -714,3 +714,22 @@ for _n in BODYN: Z.SUBD.discard(_n); Z.SUBD2.discard(_n)
 Z._cband0 = Z.cband
 for _f in ('beltv', 'tlevels', 'cband', 'coat', 'patch_pocket', 'lapels', 'prof_', 'tring_at', 'tring', 'torso', 'garment', 'skirtl', 'collar', 'buttons', 'apron_trim', 'person'): setattr(Z, _f, globals()[_f])
 Z._person0 = _person0
+@asset('wpn_torch', ao=.6)
+def _(a):
+    """смоляной факел: сучковатая палка со снятой местами корой, железный обод с шипами, промасленная ветошь в несколько витков, лохмотья"""
+    rr = random.Random(8); w = a.m('shaft', '#4a3524'); bk = a.m('bark', '#2c2219'); ir = a.m('iron', '#2f2c2a'); c = a.m('wrap_cloth', '#3a2d20'); c2 = a.m('char_cloth', '#17120e'); e = a.m('ember', '#ff7a22', .8)
+    P = lambda t: V((.006*sin(t*9), .09-t*.91, -.066*t**1.5+.005*sin(t*7+1)))
+    a.add(tube([P(i/10) for i in range(11)], [.0185+.002*sin(i*2.1)+.0008*i for i in range(11)], 9), w)
+    for t, s in ((.42, .02), (.58, .017), (.7, .021)): a.add(ico(s, 1, P(t)+V((.012*cos(t*40), 0, .012*sin(t*40)))), bk)
+    for k in range(5):
+        t0 = .28+k*.09; an = rr.uniform(0, 6.28); a.add(tube([P(t0+j*.03)+V((cos(an)*.018, 0, sin(an)*.018)) for j in range(4)], [.004, .009, .008, .003], 5), bk)
+    ax = (P(1)-P(.8)).normalized(); u = ax.orthogonal().normalized(); v = ax.cross(u); top = P(.8)
+    ring = lambda t, r, an: top+ax*t+u*(cos(an)*r)+v*(sin(an)*r)
+    for z, r in ((-.012, .03), (.018, .036)): a.add(tube([ring(z, r, i*pi/8) for i in range(17)], .0055, 5), ir)
+    for i in range(4): an = i*pi/2+.3; a.add(tube([ring(-.012, .031, an), ring(.05, .05, an), ring(.15, .063, an+.1)], [.005, .0045, .002], 5), ir)
+    for q, (m, r0, h0) in enumerate(((c, .034, .02), (c, .043, .045), (c2, .046, .075), (c2, .047, .105), (c2, .041, .135), (c2, .03, .158))):
+        ph = q*1.7; a.add(tube([ring(h0+.012*sin(i*pi/10+ph)+.004*sin(i*1.9), r0+.005*sin(i*1.3+ph), i*pi/10+ph) for i in range(22)], [.017+.003*sin(i*.9+q) for i in range(22)], 6), m)
+    for i in range(5):
+        an = rr.uniform(0, 6.28); p0 = ring(rr.uniform(.0, .06), .05, an); d = V((rr.uniform(-.01, .01), rr.uniform(-.01, .02), -rr.uniform(.05, .11)))
+        a.add(tube([p0, p0+d*.5+V((rr.uniform(-.008, .008), 0, 0)), p0+d], [.007, .005, .001], 4), c)
+    for i in range(9): an = i*2.4; a.add(ico(.0085, 0, ring(.09+.009*i, .056-.002*i, an)), e)
