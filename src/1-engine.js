@@ -627,7 +627,7 @@ function proj(x,y,z){const m=R.vp,w=m[3]*x+m[7]*y+m[11]*z+m[15];return{x:(m[0]*x
 
 // --- particles: pool of points / streaks plus rain and lightning ribbons
 const PT=(()=>{const MAX=9000,F=8;const pts={x:new Float32Array(MAX*3),v:new Float32Array(MAX*3),c:new Float32Array(MAX*4),s:new Float32Array(MAX),life:new Float32Array(MAX),max:new Float32Array(MAX),g:new Float32Array(MAX),k:new Uint8Array(MAX),n:0};
-  const buf=gl.createBuffer(),va=gl.createVertexArray(),data=new Float32Array(MAX*2*F),bolts=[];let rainN=0;const RAIN=new Float32Array(2600*3);let rainInit=false;
+  const buf=gl.createBuffer(),va=gl.createVertexArray(),data=new Float32Array(MAX*2*F),bolts=[],ribs=[];let rainN=0;const RAIN=new Float32Array(2600*3);let rainInit=false;
   function add(kind,x,y,z,vx,vy,vz,size,life,col,grav=0){let i=pts.n<MAX?pts.n++:floor(Math.random()*MAX);pts.x[i*3]=x;pts.x[i*3+1]=y;pts.x[i*3+2]=z;pts.v[i*3]=vx;pts.v[i*3+1]=vy;pts.v[i*3+2]=vz;
     pts.c.set(col,i*4);pts.s[i]=size;pts.life[i]=life;pts.max[i]=life;pts.g[i]=grav;pts.k[i]=kind;}
   function update(dt,cam){let j=0;for(let i=0;i<pts.n;i++){pts.life[i]-=dt;if(pts.life[i]<=0)continue;
@@ -656,13 +656,17 @@ const PT=(()=>{const MAX=9000,F=8;const pts={x:new Float32Array(MAX*3),v:new Flo
     // soft points (spray, embers, bubbles)
     n=0;gl.uniform1f(U.uPt,1);for(let i=0;i<pts.n;i++){if(pts.k[i]===3)continue;const a=pts.life[i]/pts.max[i],c=pts.c.subarray(i*4,i*4+4);const fade=pts.k[i]===1?a:min(1,a*2.5)*min(1,(1-a)*6+.2);put(pts.x[i*3],pts.x[i*3+1],pts.x[i*3+2],c[0],c[1],c[2],c[3]*fade,pts.s[i]*(pts.k[i]===4?(1.4-a*.6):1));}
     if(n){gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,n*F),gl.DYNAMIC_DRAW);bind();gl.drawArrays(gl.POINTS,0,n);}
+    // beams of light: soft across (bright axis, dark edges) and fading along; hidden by solid things
+    n=0;gl.uniform1f(U.uPt,0);for(const b of ribs){const d=vNorm(vSub(b.b,b.a)),s=vNorm(vCross(d,vNorm(vSub(cam,vLerp(b.a,b.b,.3)))));const N=10,row=i=>{const u=i/N,p=vLerp(b.a,b.b,u*u),w=lerp(b.wa,b.wb,u*u),k=b.k*Math.pow(1-u*u,1.7)/(1+u*2.2);return[p,w,k];};
+      for(let i=0;i<N;i++){const[p,w,k]=row(i),[q,v,m]=row(i+1);for(const e of[-1,1])for(let j=0;j<4;j++){const x0=j/4,x1=(j+1)/4,f=x=>(1-x*x)*(1-x*x),V=(P,W,K,x)=>{const o=vAdd(P,vSc(s,W*x*e));put(o[0],o[1],o[2],b.c[0],b.c[1],b.c[2],K*f(x),1);};V(p,w,k,x0);V(p,w,k,x1);V(q,v,m,x0);V(p,w,k,x1);V(q,v,m,x1);V(q,v,m,x0);}}}
+    ribs.length=0;if(n){gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE);gl.disable(gl.CULL_FACE);gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,n*F),gl.DYNAMIC_DRAW);bind();gl.drawArrays(gl.TRIANGLES,0,n);gl.enable(gl.CULL_FACE);}
     // lightning ribbons (additive)
     n=0;gl.uniform1f(U.uPt,0);for(const b of bolts){const fl=(b.t>b.max*.6||Math.random()<.7)?1:.25;for(const[a,c,w]of b.segs){const d=vNorm(vSub(c,a)),toC=vNorm(vSub(cam,a)),s=vSc(vNorm(vCross(d,toC)),w);
       const p0=vAdd(a,s),p1=vSub(a,s),p2=vAdd(c,s),p3=vSub(c,s),al=fl*min(1,b.t*6);for(const p of[p0,p1,p2,p1,p3,p2])put(p[0],p[1],p[2],.85,.92,1,al,1);
       const s2=vSc(s,4);const q0=vAdd(a,s2),q1=vSub(a,s2),q2=vAdd(c,s2),q3=vSub(c,s2);for(const p of[q0,q1,q2,q1,q3,q2])put(p[0],p[1],p[2],.35,.45,.9,al*.18,1);if(n>MAX*2-24)break;}}
     if(n){gl.blendFuncSeparate(gl.ONE,gl.ONE,gl.ZERO,gl.ONE);gl.disable(gl.DEPTH_TEST);gl.bufferData(gl.ARRAY_BUFFER,data.subarray(0,n*F),gl.DYNAMIC_DRAW);bind();gl.drawArrays(gl.TRIANGLES,0,n);gl.enable(gl.DEPTH_TEST);}
     ;}
-  return{add,update,draw,bolt,get n(){return pts.n;},bolts};})();
+  return{add,update,draw,bolt,ribs,clear(){pts.n=0;},get n(){return pts.n;},bolts};})();
 // kinds: 1 splash point (gravity), 2 bubble (rises, dies at surface), 3 falling-water streak, 4 spray/mist puff, 5 ember
 R.surf=-.3;
 
