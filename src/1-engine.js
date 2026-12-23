@@ -11,6 +11,10 @@ const mS=(x,y,z)=>[x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1];
 const mRy=a=>{const c=cos(a),s=sin(a);return[c,0,-s,0,0,1,0,0,s,0,c,0,0,0,0,1];};
 const mRx=a=>{const c=cos(a),s=sin(a);return[1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1];};
 const mRz=a=>{const c=cos(a),s=sin(a);return[c,s,0,0,-s,c,0,0,0,0,1,0,0,0,0,1];};
+
+
+
+
 function mMul(a,b){const o=new Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++)o[c*4+r]=a[r]*b[c*4]+a[4+r]*b[c*4+1]+a[8+r]*b[c*4+2]+a[12+r]*b[c*4+3];return o;}
 const mM=(...m)=>m.reduce(mMul);
 const mP=(m,p)=>[m[0]*p[0]+m[4]*p[1]+m[8]*p[2]+m[12],m[1]*p[0]+m[5]*p[1]+m[9]*p[2]+m[13],m[2]*p[0]+m[6]*p[1]+m[10]*p[2]+m[14]];
@@ -89,9 +93,9 @@ const HM=(hex,m,e=0)=>{const c=H(hex,e);c[4]=MTL[m];return c;};   // a colour wi
 const VST=7;let sd2=5;const rnd2=()=>{sd2=(sd2*16807)%2147483647;return(sd2-1)/2147483646;};   // a second stream: detail never shifts the layout made with rnd()
 const rndSkip=n=>{for(let i=0;i<n;i++)rnd();};
 class Geo{
-  constructor(j=.08){this.alloc(1<<13);this.n=0;this.m=null;this.j=j;this.tg=[0,1,0];this.sd=0;}
+  constructor(j=.08){this.alloc(1<<11);this.n=0;this.parts=[];this.m=null;this.j=j;this.tg=[0,1,0];this.sd=0;}
   alloc(L){const o=this.b;this.buf=new ArrayBuffer(L*4);this.v=new Float32Array(this.buf);this.b=new Int8Array(this.buf);this.u=new Uint8Array(this.buf);if(o)this.b.set(o.length>L*4?o.subarray(0,L*4):o);}
-  free(){this.buf=this.v=this.b=this.u=null;}
+  free(){this.buf=this.v=this.b=this.u=this.parts=null;}
   X(p){return this.m?mP(this.m,p):p;}
   grow(k){if(this.n+k>this.v.length){let L=this.v.length*2;while(L<this.n+k)L*=2;this.alloc(L);}}
   piece(d){this.tg=vNorm(this.m?mD(this.m,d):d);this.sd=rnd2();}   // a new physical part: its own grain direction and tone
@@ -133,28 +137,27 @@ class Geo{
     else{const xm=(x0+x1)/2,a=X([x0,y,z0]),b=X([x0,y,z1]),d=X([x1,y,z0]),e=X([x1,y,z1]),r0=X([xm,y+rh,z0+.3]),r1=X([xm,y+rh,z1-.3]);
       this.quad(a,b,r1,r0,col,c);this.quad(d,e,r1,r0,col,c);this.tri(a,d,r0,col,c);this.tri(b,e,r1,col,c);this.quad(a,b,e,d,col,c);}}
   at(m,fn){const o=this.m;this.m=o?mMul(o,m):m;const r=fn();this.m=o;return r;}
-  // stamp a Blender model (see MODELS) with the current transform; opt.pal overrides colours by material name, opt.k tints, opt.sway marks vegetation sway weight
-  model(name,opt){opt=opt||{};const M=getModel(name);if(!M)return false;const m=this.m||mT(0,0,0),tint=opt.k||1,pal=M.pal.map((p,i)=>{const o=opt.pal&&opt.pal[M.names[i]];const c=o||p;return[c[0]*tint,c[1]*tint,c[2]*tint,opt.em!=null?opt.em:(o?(o[3]||0):c[3]),M.mt[i]];});
-    const P=M.pos,N=M.sn,ix=M.idx,ao=M.ao,vt=M.vt,tc=M.tc,nt=ix.length/3,sw=opt.sway||0,ht=M.h||1;const fdm=(M.names||[]).map(nm=>nm.startsWith('fd_'));this.grow(nt*VST*3);if(M.nn)this.keep=true;
-    const wp=new Float32Array(P.length),wn=new Float32Array(N.length),np=P.length;
-    for(let i=0;i<np;i+=3){const x=P[i],y=P[i+1],z=P[i+2];wp[i]=m[0]*x+m[4]*y+m[8]*z+m[12];wp[i+1]=m[1]*x+m[5]*y+m[9]*z+m[13];wp[i+2]=m[2]*x+m[6]*y+m[10]*z+m[14];
-      const a=N[i],b=N[i+1],c=N[i+2],u=m[0]*a+m[4]*b+m[8]*c,v=m[1]*a+m[5]*b+m[9]*c,w=m[2]*a+m[6]*b+m[10]*c,l=Math.sqrt(u*u+v*v+w*w)||1;wn[i]=u/l;wn[i+1]=v/l;wn[i+2]=w/l;}
-    const det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]),flip=det<0;
-    const pt=M.pt,PT_=M.pieces.map(q=>vNorm(mD(m,q))),s0=rnd2(),sds=M.pieces.map((q,i)=>(s0+i*.6180339)%1);
-    // creased normals are worked out once per model and shared by all its copies; flat geometry (grass) keeps the face normal
-    const cn=!M.nn&&!this.flat?cornerN(M,this.cs||.67):null,V_=this.v,B_=this.b,U_=this.u,v0=this.n/VST;let o=this.n;
-    for(let t=0;t<nt;t++){const t3=t*3,a=ix[t3]*3,b=ix[t3+(flip?2:1)]*3,c=ix[t3+(flip?1:2)]*3;
-      const ux=wp[b]-wp[a],uy=wp[b+1]-wp[a+1],uz=wp[b+2]-wp[a+2],vx=wp[c]-wp[a],vy=wp[c+1]-wp[a+1],vz=wp[c+2]-wp[a+2];let nx=uy*vz-uz*vy,ny=uz*vx-ux*vz,nz=ux*vy-uy*vx;const l=Math.sqrt(nx*nx+ny*ny+nz*nz);if(l<1e-12)continue;nx/=l;ny/=l;nz/=l;
-      const col=pal[tc[t]],nf=fdm[tc[t]],mt=col[4]==null?matGuess(col):col[4],tg=PT_[pt[t]],sd=sds[pt[t]];   // 'fd_' face details: no outline shell, so eyes and lips are not ringed in black
-      for(let q=0;q<3;q++){const w=q?(q===1?b:c):a,k=o*4,oc=nf?1:ao[w/3]/255*.62+.38;let ex=nx,ey=ny,ez=nz;
-        if(M.nn){ex=wn[w];ey=wn[w+1];ez=wn[w+2];}else if(cn){const h=(t3+(q&&flip?3-q:q))*3,p0=cn[h],p1=cn[h+1],p2=cn[h+2];ex=m[0]*p0+m[4]*p1+m[8]*p2;ey=m[1]*p0+m[5]*p1+m[9]*p2;ez=m[2]*p0+m[6]*p1+m[10]*p2;const g=Math.sqrt(ex*ex+ey*ey+ez*ez)||1;ex/=g;ey/=g;ez/=g;}
-        V_[o]=wp[w];V_[o+1]=wp[w+1];V_[o+2]=wp[w+2];B_[k+12]=ex*127;B_[k+13]=ey*127;B_[k+14]=ez*127;B_[k+15]=mt;
-        U_[k+16]=min(255,col[0]*oc*(vt?vt[w]/128:1)*255+.5);U_[k+17]=min(255,col[1]*oc*(vt?vt[w+1]/128:1)*255+.5);U_[k+18]=min(255,col[2]*oc*(vt?vt[w+2]/128:1)*255+.5);U_[k+19]=clamp(sw?sw*clamp(P[w+1]/ht,0,1):col[3]||0,0,1)*255+.5;
-        if(nf)B_[k+20]=B_[k+21]=B_[k+22]=0;else{B_[k+20]=wn[w]*127;B_[k+21]=wn[w+1]*127;B_[k+22]=wn[w+2]*127;}
-        B_[k+24]=tg[0]*127;B_[k+25]=tg[1]*127;B_[k+26]=tg[2]*127;B_[k+27]=sd*127;o+=VST;}}
-    this.n=o;(this.done=this.done||[]).push([v0,o/VST]);
-    return true;}
+  // stamp a Blender model (tools/addmodel.py) with the current transform; opt.pal overrides colours by material name, opt.k tints, opt.sway marks vegetation sway weight
+  // the copy is only written down here; mesh() turns it into vertices or, when a model repeats many times, into one sample with a list of matrices
+  model(name,opt){const M=getModel(name);if(!M)return false;if(M.nn)this.keep=true;this.parts.push({at:this.n/VST,M,name,opt:opt||{},m:this.m||mT(0,0,0),s0:rnd2(),key:M.nn?'n':this.flat?'f':this.cs||.67});return true;}
 }
+const mDet=m=>m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]);
+// vertices of one copy of a model
+function stamp({M,opt,m,s0,key}){const tint=opt.k||1,pal=M.pal.map((p,i)=>{const o=opt.pal&&opt.pal[M.names[i]];const c=o||p;return[c[0]*tint,c[1]*tint,c[2]*tint,opt.em!=null?opt.em:(o?(o[3]||0):c[3]),M.mt[i]];});
+    const P=M.pos,N=M.sn,ao=M.ao,vt=M.vt,sw=opt.sway||0,ht=M.h||1,fdm=M.names.map(nm=>nm.startsWith('fd_'));
+    const C=corners(M,key),nu=C.vi.length,buf=new ArrayBuffer(nu*28),V_=new Float32Array(buf),B_=new Int8Array(buf),U_=new Uint8Array(buf);
+    const det=mDet(m),PT_=M.pieces.map(q=>vNorm(mD(m,q))),sds=M.pieces.map((q,i)=>(s0+i*.6180339)%1);
+    for(let i=0,o=0,k=0;i<nu;i++,o+=VST,k+=28){const w=C.vi[i]*3,x=P[w],y=P[w+1],z=P[w+2],tci=C.tc[i],col=pal[tci],nf=fdm[tci],tg=PT_[C.pt[i]];
+      V_[o]=m[0]*x+m[4]*y+m[8]*z+m[12];V_[o+1]=m[1]*x+m[5]*y+m[9]*z+m[13];V_[o+2]=m[2]*x+m[6]*y+m[10]*z+m[14];
+      const a=N[w],b=N[w+1],c=N[w+2];let nx=m[0]*a+m[4]*b+m[8]*c,ny=m[1]*a+m[5]*b+m[9]*c,nz=m[2]*a+m[6]*b+m[10]*c,l=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;nx/=l;ny/=l;nz/=l;
+      let ex=nx,ey=ny,ez=nz;
+      if(C.nr){const a=C.nr[i*3],b=C.nr[i*3+1],c=C.nr[i*3+2];ex=m[0]*a+m[4]*b+m[8]*c;ey=m[1]*a+m[5]*b+m[9]*c;ez=m[2]*a+m[6]*b+m[10]*c;l=Math.sqrt(ex*ex+ey*ey+ez*ez)||1;ex/=l;ey/=l;ez/=l;}
+      else if(C.ft){const t=C.ft[i]*3,a=M.idx[t]*3,b=M.idx[t+1]*3,c=M.idx[t+2]*3,q=vCross(mD(m,[P[b]-P[a],P[b+1]-P[a+1],P[b+2]-P[a+2]]),mD(m,[P[c]-P[a],P[c+1]-P[a+1],P[c+2]-P[a+2]]));l=(hypot(q[0],q[1],q[2])||1)*(det<0?-1:1);ex=q[0]/l;ey=q[1]/l;ez=q[2]/l;}
+      B_[k+12]=ex*127;B_[k+13]=ey*127;B_[k+14]=ez*127;B_[k+15]=col[4]==null?matGuess(col):col[4];
+      const oc=nf?1:ao[w/3]/255*.62+.38;U_[k+16]=min(255,col[0]*oc*(vt?vt[w]/128:1)*255+.5);U_[k+17]=min(255,col[1]*oc*(vt?vt[w+1]/128:1)*255+.5);U_[k+18]=min(255,col[2]*oc*(vt?vt[w+2]/128:1)*255+.5);U_[k+19]=clamp(sw?sw*clamp(y/ht,0,1):col[3]||0,0,1)*255+.5;
+      if(!nf){B_[k+20]=nx*127;B_[k+21]=ny*127;B_[k+22]=nz*127;}   // 'fd_' face details: no outline shell, so eyes and lips are not ringed in black
+      B_[k+24]=tg[0]*127;B_[k+25]=tg[1]*127;B_[k+26]=tg[2]*127;B_[k+27]=sds[C.pt[i]]*127;}
+  return V_;}
 const sign1=x=>x<0?-1:1;
 // --- model decoding (data generated from Blender by tools/glb2js.py)
 const MODEL_CACHE={};
@@ -166,9 +169,18 @@ function modelPieces(pos,idx){const nv=pos.length/3,nt=idx.length/3,par=new Int3
   const pieces=S.map(q=>{const n=q[0],mx=q[1]/n,my=q[2]/n,mz=q[3]/n,xx=q[4]/n-mx*mx,yy=q[5]/n-my*my,zz=q[6]/n-mz*mz,xy=q[7]/n-mx*my,xz=q[8]/n-mx*mz,yz=q[9]/n-my*mz;let v=xx>=yy&&xx>=zz?[1,.01,.02]:yy>=zz?[.01,1,.02]:[.02,.01,1];
     for(let i=0;i<10;i++){const w=[xx*v[0]+xy*v[1]+xz*v[2],xy*v[0]+yy*v[1]+yz*v[2],xz*v[0]+yz*v[1]+zz*v[2]];if(vLen(w)<1e-12)break;v=vNorm(w);}return v;});
   const pt=new Uint16Array(nt);for(let t=0;t<nt;t++)pt[t]=min(65535,of[idx[t*3]]);return{pt,pieces};}
-function getModel(name){if(MODEL_CACHE[name]!==undefined)return MODEL_CACHE[name];const D=(typeof MODELS!=='undefined')&&MODELS[name];if(!D){MODEL_CACHE[name]=null;return null;}
-  const q=b64(D.p,Int16Array),nv=q.length/3,pos=new Float32Array(q.length),[s,ox,oy,oz]=D.s;for(let i=0;i<nv;i++){pos[i*3]=q[i*3]/32767*s+ox;pos[i*3+1]=q[i*3+1]/32767*s+oy;pos[i*3+2]=q[i*3+2]/32767*s+oz;}
-  const idx=nv>65535?b64(D.i,Uint32Array):b64(D.i,Uint16Array),tc=b64(D.c,Uint8Array),ao=D.a?b64(D.a,Uint8Array):new Uint8Array(nv).fill(255),vt=D.t?b64(D.t,Uint8Array):null;   // vt: a tint per vertex, 128 = none (lips, cheeks, stubble)
+// packed numbers (tools/addmodel.py): differences of neighbours as variable-length integers; runs of equal bytes
+function undelta(s,T,plane){const u=b64(s,Uint8Array);let n=0;for(let i=0;i<u.length;i++)if(u[i]<128)n++;const o=new T(n),nv=n/3;let l=0;
+  for(let i=0,k=0;k<n;k++){let x=0,h=1,c;do{c=u[i++];x+=(c&127)*h;h*=128;}while(c>127);l+=x&1?-(x+1)/2:x/2;o[plane?(k%nv)*3+floor(k/nv):k]=l;}return o;}
+function unrun(s,plane){const u=b64(s,Uint8Array);let i=0;const vi=()=>{let x=0,h=1,c;do{c=u[i++];x+=(c&127)*h;h*=128;}while(c>127);return x;},m=vi(),L=new Uint32Array(m);let n=0;for(let k=0;k<m;k++)n+=L[k]=vi();
+  const o=new Uint8Array(n),nv=n/3;for(let k=0,q=0;k<m;k++)for(let e=0;e<L[k];e++,q++)o[plane?(q%nv)*3+floor(q/nv):q]=u[i+k];return o;}
+// a model lies in the page as an inert <script type="m"> and is unpacked when it is needed; the unpacked copy is dropped by modelTrim()
+const modelData=name=>{const e=document.getElementById('m-'+name);return e?JSON.parse(e.textContent):null;};
+
+const modelTrim=()=>{for(const k in MODEL_CACHE)delete MODEL_CACHE[k];};
+function getModel(name){if(MODEL_CACHE[name]!==undefined)return MODEL_CACHE[name];const D=modelData(name);if(!D){console.error('нет модели '+name);return MODEL_CACHE[name]=null;}
+  const pos=undelta(D.p,Float32Array,true),nv=pos.length/3,[s,ox,oy,oz]=D.s;for(let i=0;i<nv;i++){pos[i*3]=pos[i*3]/32767*s+ox;pos[i*3+1]=pos[i*3+1]/32767*s+oy;pos[i*3+2]=pos[i*3+2]/32767*s+oz;}
+  const idx=undelta(D.i,nv>65535?Uint32Array:Uint16Array),tc=unrun(D.c),ao=D.a?b64(D.a,Uint8Array):new Uint8Array(nv).fill(255),vt=D.t?unrun(D.t,true):null;   // vt: a tint per vertex, 128 = none (lips, cheeks, stubble)
   const sn=new Float32Array(nv*3),mn=D.m?b64(D.m,Int8Array):null;   // mn: normals made in Blender (heads, hands), used as they are
   if(mn)for(let i=0;i<mn.length;i++)sn[i]=mn[i]/127;
   if(mn)for(let t=0;t<idx.length;t++){const v=idx[t]*3;if(sn[v]||sn[v+1]||sn[v+2])continue;const q=t-t%3,a=idx[q]*3,b=idx[q+1]*3,c=idx[q+2]*3,n=vNorm(vCross([pos[b]-pos[a],pos[b+1]-pos[a+1],pos[b+2]-pos[a+2]],[pos[c]-pos[a],pos[c+1]-pos[a+1],pos[c+2]-pos[a+2]]));sn[v]=n[0];sn[v+1]=n[1];sn[v+2]=n[2];}   // a normal that cancelled out on the symmetry plane
@@ -179,7 +191,15 @@ function cornerN(M,cs){const C=M.cn||(M.cn={});if(C[cs])return C[cs];const nv=M.
   for(let t=0;t<nv;t+=3){const a=M.idx[t]*3,b=M.idx[t+1]*3,c=M.idx[t+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],vx=P[c]-P[a],vy=P[c+1]-P[a+1],vz=P[c+2]-P[a+2],x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,l=127/(Math.sqrt(x*x+y*y+z*z)||1);
     for(let q=0;q<3;q++){const w=M.idx[t+q]*3,o=(t+q)*VST,k=o*4+12;g.v[o]=P[w];g.v[o+1]=P[w+1];g.v[o+2]=P[w+2];g.b[k]=x*l;g.b[k+1]=y*l;g.b[k+2]=z*l;}}
   smoothNormals(g);const out=new Int8Array(nv*3);for(let i=0;i<nv;i++){const k=i*28+12;out[i*3]=g.b[k];out[i*3+1]=g.b[k+1];out[i*3+2]=g.b[k+2];}return C[cs]=out;}
-const hasModel=n=>!!getModel(n);
+// distinct corners of a model: the same vertex, colour, piece and normal are kept once. key: 'n' normals from Blender, 'f' flat faces, a number — the crease limit of cornerN
+function corners(M,key){const K=M.co||(M.co={});if(K[key])return K[key];const ix=M.idx,nt=ix.length/3,P=M.pos,cn=typeof key==='number'?cornerN(M,key):null,flat=key==='f';
+  const vi=new Int32Array(nt*3),ci=new Uint8Array(nt*3),pt=new Uint16Array(nt*3),kn=new Int32Array(nt*3),ft=flat?new Int32Array(nt*3):null,next=new Int32Array(nt*3),head=new Int32Array(P.length/3).fill(-1),out=new Uint32Array(nt*3);let nu=0,o=0;
+  for(let t=0;t<nt;t++){const a=ix[t*3]*3,b=ix[t*3+1]*3,c=ix[t*3+2]*3,ux=P[b]-P[a],uy=P[b+1]-P[a+1],uz=P[b+2]-P[a+2],wx=P[c]-P[a],wy=P[c+1]-P[a+1],wz=P[c+2]-P[a+2],x=uy*wz-uz*wy,y=uz*wx-ux*wz,z=ux*wy-uy*wx,l=Math.sqrt(x*x+y*y+z*z);if(l<1e-12)continue;
+    const fk=flat?(Math.round(x/l*127)&255)|(Math.round(y/l*127)&255)<<8|(Math.round(z/l*127)&255)<<16:0;
+    for(let q=0;q<3;q++){const h=t*3+q,v=ix[h],k=cn?(cn[h*3]&255)|(cn[h*3+1]&255)<<8|(cn[h*3+2]&255)<<16:fk;let j=head[v];while(j>=0&&(kn[j]!==k||ci[j]!==M.tc[t]||pt[j]!==M.pt[t]))j=next[j];
+      if(j<0){j=nu++;vi[j]=v;ci[j]=M.tc[t];pt[j]=M.pt[t];kn[j]=k;if(ft)ft[j]=t;next[j]=head[v];head[v]=j;}out[o++]=j;}}
+  let nr=null;if(cn){nr=new Int8Array(nu*3);for(let i=0;i<nu;i++){const k=kn[i];nr[i*3]=k<<24>>24;nr[i*3+1]=k<<16>>24;nr[i*3+2]=k<<8>>24;}}
+  M.cn=null;return K[key]={vi:vi.slice(0,nu),tc:ci.slice(0,nu),pt:pt.slice(0,nu),ft:ft&&ft.slice(0,nu),nr,ix:nu<65536?new Uint16Array(out.subarray(0,o)):out.slice(0,o)};}
 // people and creatures are organic: normals blend across much sharper turns than on buildings, so no facets show
 const SOFT=/^(hero|vill|cult|wom|kid|doc|paul|matt|arm|leg|robe|hand|fing|fist|foot|shoe|stock|imp|cth|deep\d)_?/;
 function modelMesh(name,opt){const g=new Geo(0);if(SOFT.test(name))g.cs=/_(head|jaw|lids)$|^(hand|fing|fist|foot|shoe)/.test(name)?-1.1:.2;if(!g.model(name,opt||{}))return null;return mesh(g);}
@@ -196,6 +216,10 @@ const SKG=`#ifdef SKIN
 layout(location=5) in vec3 aBi;layout(location=6) in vec3 aBw;uniform vec4 uB[72];
 vec4 skr(float r){return uB[int(aBi.x*3.+r+.5)]*aBw.x+uB[int(aBi.y*3.+r+.5)]*aBw.y+uB[int(aBi.z*3.+r+.5)]*aBw.z;}
 #endif`;
+// one model drawn many times (trees, grass, crates): each copy brings its own matrix (3 rows), tint and seed. Meshes without copies use the constant values set after the programs
+const ING=`layout(location=7) in vec4 aI0;layout(location=8) in vec4 aI1;layout(location=9) in vec4 aI2;layout(location=10) in vec3 aIk;
+vec3 ip(vec3 p){vec4 h=vec4(p,1.);return aIk.z<.5?vec3(dot(aI0,h),dot(aI1,h),dot(aI2,h)):p;}
+vec3 id(vec3 d){vec3 r=vec3(dot(aI0.xyz,d),dot(aI1.xyz,d),dot(aI2.xyz,d));return aIk.z<.5?r/max(length(r),1e-5):d;}`;
 // cloth over the legs: coat tails, skirts and robes are pushed by the thigh and the shin under them. uLg[0] right, [1] left leg: (knee z, knee y, foot z, foot y)
 // in the space of the body, uLg[2] = (hip y, half the hip width, strength, -)
 const COAT=`uniform vec4 uLg[3];float lgz(vec4 k,float y){return y>k.y?k.x*clamp((uLg[2].x-y)/max(uLg[2].x-k.y,.05),0.,1.):mix(k.x,k.z,clamp((k.y-y)/max(k.y-k.w,.05),0.,1.));}
@@ -208,19 +232,20 @@ ${WAVE}
 ${SKG}
 #ifndef SKIN
 ${COAT}
+${ING}
 #endif
-void main(){vec3 p=aP,nl=aN.xyz,ol=aO.xyz;
+void main(){vec3 p=aP,nl=aN.xyz,ol=aO.xyz;vec4 tg=aT;localPos=aP;vNl=nl;vec4 c=aC;
 #ifdef SKIN
  vec4 r0=skr(0.),r1=skr(1.),r2=skr(2.),h=vec4(aP,1.);p=vec3(dot(r0,h),dot(r1,h),dot(r2,h));
  nl=vec3(dot(r0.xyz,aN.xyz),dot(r1.xyz,aN.xyz),dot(r2.xyz,aN.xyz));ol=vec3(dot(r0.xyz,aO.xyz),dot(r1.xyz,aO.xyz),dot(r2.xyz,aO.xyz));
 #else
- p=coat(p);
+ p=ip(aP);localPos=p;nl=id(nl);vNl=nl;ol=id(ol);tg.xyz=id(tg.xyz);tg.w+=aIk.y;if(tg.w>1.)tg.w-=1.;c.rgb=min(c.rgb*aIk.x,1.);p=coat(p);
 #endif
- vec4 w=uM*vec4(p,1.);vec3 n=mat3(uM)*nl;vec4 c=aC;
+ vec4 w=uM*vec4(p,1.);vec3 n=mat3(uM)*nl;
  if(uMat>1.5&&uMat<2.5){float h=wh(w.xz);w.y+=h;n=normalize(vec3(h-wh(w.xz+vec2(.6,0.)),.6,h-wh(w.xz+vec2(0.,.6))));c.a=h;}
  if(uMat>6.5&&uMat<7.5)w.y+=(sin(w.x*.47+uTime*1.15)*.5+sin(w.z*.61-uTime*.93+w.x*.2)*.5)*uFl.z*.16;
  if(uMat>2.5&&uMat<3.5){float k=c.a;float ph=dot(w.xz,vec2(.31,.23));w.xz+=uWind*(sin(uTime*2.1+ph)*.45+.55+sin(uTime*5.3+ph*2.)*.15)*k*.35;}
- vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;localPos=aP;vNl=aN.xyz;vT=aT;vMt=int(aN.w*127.+.5);vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
+ vec3 o=mat3(uM)*ol;w.xyz+=normalize(o+vec3(1e-5))*uOut;vT=tg;vMt=int(aN.w*127.+.5);vW=w.xyz;vN=n;vC=c;gl_Position=uVP*w;}`;
 const FS=`precision highp float;precision highp sampler2DArray;precision highp sampler2DShadow;
 in vec3 vW,vN,vNl;in vec4 vC;in vec3 localPos;flat in vec4 vT;flat in int vMt;uniform sampler2D uNz,uAO;uniform sampler2DArray uMx;uniform sampler2DShadow uS0,uS1,uS2;out vec4 fragColor;
 uniform mat4 uM,uSM0,uSM1,uSM2;uniform vec4 uSk,uMT[${MATS.length*4}];uniform ivec2 uLs;uniform vec2 uRes;
@@ -312,12 +337,13 @@ ${WAVE}
 ${SKG}
 #ifndef SKIN
 ${COAT}
+${ING}
 #endif
 void main(){vec3 p=aP;
 #ifdef SKIN
  vec4 h=vec4(aP,1.);p=vec3(dot(skr(0.),h),dot(skr(1.),h),dot(skr(2.),h));
 #else
- p=coat(p);
+ p=coat(ip(p));
 #endif
  vec4 w=uM*vec4(p,1.);if(uMat>1.5&&uMat<2.5)w.y+=wh(w.xz);vW=w.xyz;gl_Position=uVP*w;}`;
 const DFS=`precision highp float;in vec3 vW;uniform vec3 uCam;out vec4 fragColor;void main(){float d=clamp(distance(vW,uCam)/320.,0.,1.)*65535.;float hi=floor(d/256.);fragColor=vec4(hi/255.,(d-hi*256.)/255.,0.,1.);}`;
@@ -460,29 +486,54 @@ function sceneFB(w,h,sm){if(SF.w===w&&SF.h===h&&SF.s===sm)return;SF.w=w;SF.h=h;S
   SF.ms={f,rb,r2};SF.ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;SF.bl=[];for(let i=1;i<=3;i++)SF.bl.push(tgt(max(1,w>>(i+1)),max(1,h>>(i+1)),fmt,1));gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
 // shadow maps: 0 the moon, 1–2 the nearest strong lamps
 const SH=[{},{},{}];
+gl.vertexAttrib4f(10,1,0,1,1);   // no copies: z marks a mesh drawn once
 function shadowTex(q,s){if(q.s===s)return;q.s=s;if(q.t){gl.deleteTexture(q.t);gl.deleteFramebuffer(q.f);}q.t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,q.t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,s,s);texP(gl.TEXTURE_2D,gl.LINEAR,gl.LINEAR,gl.CLAMP_TO_EDGE);
   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL);q.f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,q.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,q.t,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
 SH.forEach(q=>shadowTex(q,16));
 // smooth shading: corners that share a position average their face normals weighted by face area, unless the faces meet at a hard edge (> ~48°),
 // so rounded shapes read as smooth surfaces, flat walls stay flat and a narrow bevel carries the highlight between them
-function smoothNormals(g){const cs=g.cs||.67,v=g.v,B=g.b,nv=g.n/VST,qx=new Int32Array(nv),qy=new Int32Array(nv),qz=new Int32Array(nv),ar=new Float32Array(nv);const skip=g.done?new Uint8Array(nv):null;let left=nv;if(skip)for(const[a,b]of g.done){skip.fill(1,a,b);left-=b-a;}if(left<=0)return;let hs=1024;while(hs<left)hs*=2;const head=new Int32Array(hs).fill(-1),next=new Int32Array(nv);
+function smoothNormals(g){const cs=g.cs||.67,v=g.v,B=g.b,nv=g.n/VST,qx=new Int32Array(nv),qy=new Int32Array(nv),qz=new Int32Array(nv),ar=new Float32Array(nv);if(!nv)return;let hs=1024;while(hs<nv)hs*=2;const head=new Int32Array(hs).fill(-1),next=new Int32Array(nv);
   for(let t=0;t+2<nv;t+=3){const a=t*VST,b=a+VST,c=b+VST,ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2];ar[t]=ar[t+1]=ar[t+2]=hypot(uy*wz-uz*wy,uz*wx-ux*wz,ux*wy-uy*wx)+1e-9;}
-  for(let i=0;i<nv;i++){if(skip&&skip[i])continue;const o=i*VST;qx[i]=Math.round(v[o]*500);qy[i]=Math.round(v[o+1]*500);qz[i]=Math.round(v[o+2]*500);const h=((qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)>>>0)&(hs-1);next[i]=head[h];head[h]=i;}
+  for(let i=0;i<nv;i++){const o=i*VST;qx[i]=Math.round(v[o]*500);qy[i]=Math.round(v[o+1]*500);qz[i]=Math.round(v[o+2]*500);const h=((qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)>>>0)&(hs-1);next[i]=head[h];head[h]=i;}
   const out=new Int8Array(nv*3),c2=cs*127*127;
-  for(let i=0;i<nv;i++){if(skip&&skip[i])continue;const o=i*28+12,nx=B[o],ny=B[o+1],nz=B[o+2],h=((qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)>>>0)&(hs-1);let sx=0,sy=0,sz=0;
+  for(let i=0;i<nv;i++){const o=i*28+12,nx=B[o],ny=B[o+1],nz=B[o+2],h=((qx[i]*73856093^qy[i]*19349663^qz[i]*83492791)>>>0)&(hs-1);let sx=0,sy=0,sz=0;
     for(let j=head[h];j>=0;j=next[j]){if(qx[j]!==qx[i]||qy[j]!==qy[i]||qz[j]!==qz[i])continue;const p=j*28+12;if(nx*B[p]+ny*B[p+1]+nz*B[p+2]<c2)continue;const w=ar[j];sx+=B[p]*w;sy+=B[p+1]*w;sz+=B[p+2]*w;}
     const l=hypot(sx,sy,sz)||1;out[i*3]=Math.round(sx/l*127);out[i*3+1]=Math.round(sy/l*127);out[i*3+2]=Math.round(sz/l*127);}
-  for(let i=0;i<nv;i++){if(skip&&skip[i])continue;const o=i*28+12;B[o]=out[i*3];B[o+1]=out[i*3+1];B[o+2]=out[i*3+2];}}
+  for(let i=0;i<nv;i++){const o=i*28+12;B[o]=out[i*3];B[o+1]=out[i*3+1];B[o+2]=out[i*3+2];}}
 function vao(m){m.va=gl.createVertexArray();gl.bindVertexArray(m.va);gl.bindBuffer(gl.ARRAY_BUFFER,m.b);for(let i=0;i<5;i++)gl.enableVertexAttribArray(i);gl.vertexAttribPointer(0,3,gl.FLOAT,false,28,0);gl.vertexAttribPointer(1,4,gl.BYTE,true,28,12);gl.vertexAttribPointer(2,4,gl.UNSIGNED_BYTE,true,28,16);gl.vertexAttribPointer(3,4,gl.BYTE,true,28,20);gl.vertexAttribPointer(4,4,gl.BYTE,true,28,24);
-  if(m.sk){gl.bindBuffer(gl.ARRAY_BUFFER,m.sk);gl.enableVertexAttribArray(5);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(5,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(6,3,gl.FLOAT,false,24,12);}gl.bindVertexArray(null);return m;}
+  if(m.sk){gl.bindBuffer(gl.ARRAY_BUFFER,m.sk);gl.enableVertexAttribArray(5);gl.enableVertexAttribArray(6);gl.vertexAttribPointer(5,3,gl.FLOAT,false,24,0);gl.vertexAttribPointer(6,3,gl.FLOAT,false,24,12);}gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);gl.bindVertexArray(null);return m;}
+// loose triangles → distinct vertices + indices. sd: 6 more floats per corner (bones and weights), they must match too
+function weld(g,sd){const n=g.n/VST,W=new Int32Array(g.buf,0,g.n),S6=sd&&new Int32Array(sd.buffer),ix=new Uint32Array(n);let hs=1024;while(hs<n*1.4)hs*=2;const T=new Int32Array(hs).fill(-1);let nu=0;
+  for(let i=0;i<n;i++){const o=i*VST;let h=Math.imul(W[o],73856093)^Math.imul(W[o+1],19349663)^Math.imul(W[o+2],83492791)^Math.imul(W[o+3],1540483477)^Math.imul(W[o+4],668265263);h^=h>>>15;h&=hs-1;let j;
+    while((j=T[h])>=0){const p=j*VST;let same=W[p]===W[o]&&W[p+1]===W[o+1]&&W[p+2]===W[o+2]&&W[p+3]===W[o+3]&&W[p+4]===W[o+4]&&W[p+5]===W[o+5]&&W[p+6]===W[o+6];if(same&&S6)for(let k=0;k<6;k++)if(S6[j*6+k]!==S6[i*6+k])same=false;if(same)break;h=h+1&hs-1;}
+    if(j<0){j=nu++;T[h]=j;if(j!==i){W.copyWithin(j*VST,o,o+VST);if(S6)S6.copyWithin(j*6,i*6,i*6+6);}}ix[i]=j;}
+  return{ix,nu};}
+// Geo → GPU: one vertex buffer and one index buffer. The parts go up one by one, so the whole mesh is never copied in memory.
 // cell > 0: the triangles of a big static mesh are sorted into square cells, and only the cells in view are drawn
-function chunked(g,cell){const v=g.v,nt=g.n/VST/3,C=new Map(),of=new Int32Array(nt);for(let t=0;t<nt;t++){const a=t*VST*3,x=(v[a]+v[a+VST]+v[a+2*VST])/3,z=(v[a+2]+v[a+VST+2]+v[a+2*VST+2])/3,k=floor(x/cell)*4096+floor(z/cell);let c=C.get(k);if(!c)C.set(k,c={n:0,o:0,lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9]});c.n++;of[t]=k;}
-  let o=0;const L=[...C.values()];for(const c of L){c.o=o;c.w=o;o+=c.n;}const src=new Int32Array(g.buf,0,g.n),dst=new Int32Array(g.n);
-  for(let t=0;t<nt;t++){const c=C.get(of[t]),a=t*VST*3;dst.set(src.subarray(a,a+VST*3),c.w++*VST*3);for(let k=0;k<3;k++)for(let i=0;i<3;i++){const q=v[a+k*VST+i];if(q<c.lo[i])c.lo[i]=q;if(q>c.hi[i])c.hi[i]=q;}}
-  src.set(dst);return L.map(c=>({o:c.o*3,n:c.n*3,lo:c.lo,hi:c.hi}));}
-function mesh(g,flat,cell,sd){if(!flat&&g.n&&!g.keep)smoothNormals(g);const ch=cell&&g.n?chunked(g,cell):null,v=g.v;let lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];for(let i=0;i<g.n;i+=VST)for(let k=0;k<3;k++){const q=v[i+k];if(q<lo[k])lo[k]=q;if(q>hi[k])hi[k]=q;}
-  const b=gl.createBuffer();gl.bindVertexArray(null);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,v.subarray(0,g.n),gl.STATIC_DRAW);const m={b,n:g.n/VST,ch,lo,hi,c:[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2],r:hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2};
-  if(sd){m.sk=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,m.sk);gl.bufferData(gl.ARRAY_BUFFER,sd,gl.STATIC_DRAW);}return vao(m);}
+function mesh(g,flat,cell,sd){if(!flat&&g.n&&!g.keep)smoothNormals(g);const w=weld(g,sd),inst=cell?copies(g,cell):null,PS=g.parts;let nu=w.nu,n=w.ix.length;for(const p of PS){p.C=corners(p.M,p.key);p.o=nu;nu+=p.C.vi.length;n+=p.C.ix.length;}
+  const ix=nu<65536?new Uint16Array(n):new Uint32Array(n),lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9],grow=(v,m)=>{for(let i=0;i<m*VST;i+=VST)for(let k=0;k<3;k++){const q=v[i+k];if(q<lo[k])lo[k]=q;if(q>hi[k])hi[k]=q;}};
+  const C=cell&&n?new Map():null,of=C&&new Int32Array(n/3);let o=0,ro=0;
+  const put=(v,s,off,a,b,flip)=>{for(let i=a;i<b;i+=3){const A=s[i],B=s[i+(flip?2:1)],D=s[i+(flip?1:2)];
+    if(C){const p=A*VST,q=B*VST,r=D*VST,k=floor((v[p]+v[q]+v[r])/3/cell)*4096+floor((v[p+2]+v[q+2]+v[r+2])/3/cell);let c=C.get(k);if(!c)C.set(k,c={n:0,lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9]});c.n+=3;of[o/3]=k;for(const e of[p,q,r])for(let j=0;j<3;j++){const x=v[e+j];if(x<c.lo[j])c.lo[j]=x;if(x>c.hi[j])c.hi[j]=x;}}
+    ix[o++]=A+off;ix[o++]=B+off;ix[o++]=D+off;}};
+  const buf=(d,t)=>{const b=gl.createBuffer();gl.bindBuffer(t,b);gl.bufferData(t,d,gl.STATIC_DRAW);return b;};gl.bindVertexArray(null);
+  const b=buf(nu*28,gl.ARRAY_BUFFER);if(w.nu)gl.bufferSubData(gl.ARRAY_BUFFER,0,g.v.subarray(0,w.nu*VST));grow(g.v,w.nu);
+  for(const p of PS){const v=stamp(p);gl.bufferSubData(gl.ARRAY_BUFFER,p.o*28,v);put(g.v,w.ix,0,ro,p.at);ro=p.at;put(v,p.C.ix,p.o,0,p.C.ix.length,mDet(p.m)<0);grow(v,p.C.vi.length);}put(g.v,w.ix,0,ro,w.ix.length);
+  let ch=null,ib=ix;if(C){let k=0;ch=[...C.values()];for(const c of ch){c.o=c.w=k;k+=c.n;}ib=new ix.constructor(n);for(let t=0;t<n;t+=3){const c=C.get(of[t/3]);ib[c.w]=ix[t];ib[c.w+1]=ix[t+1];ib[c.w+2]=ix[t+2];c.w+=3;}}
+  const m={b,n,nu,ty:ix.BYTES_PER_ELEMENT===2?gl.UNSIGNED_SHORT:gl.UNSIGNED_INT,by:ix.BYTES_PER_ELEMENT,ch,inst};
+  if(sd)m.sk=buf(sd.subarray(0,w.nu*6),gl.ARRAY_BUFFER);m.ib=buf(ib,gl.ELEMENT_ARRAY_BUFFER);g.free();vao(m);
+  if(inst)for(const q of inst){m.n+=q.m.n;for(const c of q.ch)for(let k=0;k<3;k++){lo[k]=min(lo[k],c.lo[k]);hi[k]=max(hi[k],c.hi[k]);}}m.n0=n;
+  m.lo=lo;m.hi=hi;m.c=[(lo[0]+hi[0])/2,(lo[1]+hi[1])/2,(lo[2]+hi[2])/2];m.r=hypot(hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2])/2;return m;}
+// models of a static mesh that repeat so often that a sample with a list of copies is much smaller; they are taken out of g.parts
+const INS=14;   // floats per copy: 3 matrix rows, tint, seed
+function copies(g,cell){const by=new Map();for(const p of g.parts){if(mDet(p.m)<=0)continue;const k=p.name+'|'+p.key+'|'+(p.opt.sway||0)+'|'+(p.opt.em??'')+'|'+(p.opt.pal?JSON.stringify(p.opt.pal):'');let L=by.get(k);if(!L)by.set(k,L=[]);L.push(p);}
+  const out=[],cs=max(cell,24);for(const L of by.values()){const C=corners(L[0].M,L[0].key);if((L.length-1)*(C.vi.length*28+C.ix.length*4)<9e5)continue;
+    const q=new Geo(0);q.parts.push(Object.assign({},L[0],{at:0,m:mT(0,0,0),s0:0,opt:Object.assign({},L[0].opt,{k:1})}));const m=mesh(q,true),K=p=>floor(p.m[12]/cs)*4096+floor(p.m[14]/cs);
+    for(const p of L)p.out=true;L.sort((a,b)=>K(a)-K(b));const d=new Float32Array(L.length*INS),ch=[];let c=null;
+    L.forEach((p,i)=>{const a=p.m,k=K(p);d.set([a[0],a[4],a[8],a[12],a[1],a[5],a[9],a[13],a[2],a[6],a[10],a[14],p.opt.k||1,p.s0],i*INS);if(!c||c.k!==k)ch.push(c={k,o:i,n:0,lo:[1e9,1e9,1e9],hi:[-1e9,-1e9,-1e9]});c.n++;
+      for(let j=0;j<8;j++){const x=mP(a,[j&1?m.hi[0]:m.lo[0],j&2?m.hi[1]:m.lo[1],j&4?m.hi[2]:m.lo[2]]);for(let e=0;e<3;e++){c.lo[e]=min(c.lo[e],x[e]);c.hi[e]=max(c.hi[e],x[e]);}}});
+    const b=gl.createBuffer();gl.bindVertexArray(m.va);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,d,gl.STATIC_DRAW);for(let i=7;i<11;i++){gl.enableVertexAttribArray(i);gl.vertexAttribDivisor(i,1);}gl.bindVertexArray(null);out.push({m,b,ch});}
+  if(out.length)g.parts=g.parts.filter(p=>!p.out);return out.length?out:null;}
 const R={items:[],lights:[],fog:[.075,.15,.165],fogD:1/30,fogMin:0,fogH:.15,focus:[0,0,0],amb:[.36,.47,.5],sunC:[.34,.42,.46],scale:1,outline:false,hatch:false,vp:null,w:1,h:1,
   t:0,wind:[1,.35],wave:0,flash:0,wet:0,rip:[0,0,0,0],rg:new Float32Array(32),fl:[0,0,0,1],mist:{on:true,den:1,top:3.4,col:[.32,.44,.45],steps:10,maxD:90},eye:[0,0,0],uw:0,
   // picture quality: sm MSAA samples, sh moon shadow map, ls lamp shadows, ao, bl bloom, det relief of materials; sky, grade [saturation, contrast, vignette, exposure]
@@ -501,13 +552,16 @@ function planes(m){const o=[];for(const[i,s]of[[0,1],[0,-1],[1,1],[1,-1],[2,1],[
 const seeS=(P,x,y,z,r)=>{for(let i=0;i<6;i++){const p=P[i];if(p[0]*x+p[1]*y+p[2]*z+p[3]<-r)return false;}return true;};
 const seeB=(P,lo,hi)=>{for(let i=0;i<6;i++){const p=P[i];if(p[0]*(p[0]>0?hi[0]:lo[0])+p[1]*(p[1]>0?hi[1]:lo[1])+p[2]*(p[2]>0?hi[2]:lo[2])+p[3]<0)return false;}return true;};
 function itemBall(it){const m=it.m,t=it.mat,c=m.c;if(!c)return;it.x=t[0]*c[0]+t[4]*c[1]+t[8]*c[2]+t[12];it.y=t[1]*c[0]+t[5]*c[1]+t[9]*c[2]+t[13];it.z=t[2]*c[0]+t[6]*c[1]+t[10]*c[2]+t[14];it.r=m.r*sqrt(max(t[0]*t[0]+t[1]*t[1]+t[2]*t[2],t[4]*t[4]+t[5]*t[5]+t[6]*t[6],t[8]*t[8]+t[9]*t[9]+t[10]*t[10]))+(it.mode===2||it.mode===7?4:.1);}
-function drawItem(it,P,far){const m=it.m;gl.bindVertexArray(m.va);const D=R.stat;
-  if(!m.ch){gl.drawArrays(gl.TRIANGLES,0,m.n);D.draws++;D.tris+=m.n/3;return;}
-  const stat=it.mat===I4;let s=-1,e=0;const f=R.focus,put=()=>{if(s>=0){gl.drawArrays(gl.TRIANGLES,s,e-s);D.draws++;D.tris+=(e-s)/3;}};   // neighbours in the buffer are merged into one call
-  for(const c of m.ch){let ok=!stat||seeB(P,c.lo,c.hi);if(ok&&far&&stat){const dx=max(c.lo[0]-f[0],0,f[0]-c.hi[0]),dz=max(c.lo[2]-f[2],0,f[2]-c.hi[2]);if(dx*dx+dz*dz>far*far)ok=false;}
-    if(ok){if(e===c.o&&s>=0)e+=c.n;else{put();s=c.o;e=c.o+c.n;}}}put();}
+function drawItem(it,P,far){const m=it.m,D=R.stat,f=R.focus,stat=it.mat===I4;
+  if(!m.ch&&!m.inst){gl.bindVertexArray(m.va);gl.drawElements(gl.TRIANGLES,m.n,m.ty,0);D.draws++;D.tris+=m.n/3;return;}
+  // neighbours in the buffer are merged into one call
+  const runs=(ch,put)=>{let s=-1,e=0;for(const c of ch){let ok=!stat||seeB(P,c.lo,c.hi);if(ok&&far&&stat){const dx=max(c.lo[0]-f[0],0,f[0]-c.hi[0]),dz=max(c.lo[2]-f[2],0,f[2]-c.hi[2]);if(dx*dx+dz*dz>far*far)ok=false;}
+    if(ok){if(e===c.o&&s>=0)e+=c.n;else{if(s>=0)put(s,e-s);s=c.o;e=c.o+c.n;}}}if(s>=0)put(s,e-s);};
+  if(m.ch){gl.bindVertexArray(m.va);runs(m.ch,(s,n)=>{gl.drawElements(gl.TRIANGLES,n,m.ty,s*m.by);D.draws++;D.tris+=n/3;});}
+  if(m.inst)for(const q of m.inst){let on=false;runs(q.ch,(s,n)=>{if(!on){on=true;gl.bindVertexArray(q.m.va);gl.bindBuffer(gl.ARRAY_BUFFER,q.b);}const o=s*INS*4,z=INS*4;gl.vertexAttribPointer(7,4,gl.FLOAT,false,z,o);gl.vertexAttribPointer(8,4,gl.FLOAT,false,z,o+16);gl.vertexAttribPointer(9,4,gl.FLOAT,false,z,o+32);gl.vertexAttribPointer(10,2,gl.FLOAT,false,z,o+48);
+    gl.drawElementsInstanced(gl.TRIANGLES,q.m.n,q.m.ty,0,n);D.draws++;D.tris+=q.m.n/3*n;});}}
 const seen=(it,P)=>it.m.sk||it.mode===2||it.r===undefined||seeS(P,it.x,it.y,it.z,it.r);
-const L4=new Float32Array(NL*4),LC3=new Float32Array(NL*3),BIAS=[.5,0,0,0,0,.5,0,0,0,0,.5,0,.5,.5,.5,1];
+const L4=new Float32Array(NL*4),LC3=new Float32Array(NL*3);
 const LSH=[{k:0},{k:0}];let lastT=0;
 const mOrtho=(r,n,f)=>[1/r,0,0,0,0,1/r,0,0,0,0,-2/(f-n),0,0,0,-(f+n)/(f-n),1];
 // which lamps cast shadows: the strongest near the hero; a lamp keeps its map until another is clearly stronger, and changes fade in
@@ -588,7 +642,7 @@ const PT=(()=>{const MAX=9000,F=8;const pts={x:new Float32Array(MAX*3),v:new Flo
   function bolt(x0,y0,z0,x1,y1,z1,width=1.4){const segs=[];const sub=(a,b,d,w)=>{if(d===0){segs.push([a,b,w]);return;}const m=vLerp(a,b,.5),L=vLen(vSub(b,a));m[0]+=(Math.random()-.5)*L*.35;m[1]+=(Math.random()-.5)*L*.12;m[2]+=(Math.random()-.5)*L*.25;sub(a,m,d-1,w);sub(m,b,d-1,w);
       if(d>2&&Math.random()<.35){const e=vAdd(m,[(Math.random()-.5)*L*.7,-L*(.25+Math.random()*.3),(Math.random()-.5)*L*.5]);sub(m,e,d-2,w*.5);}};
     sub([x0,y0,z0],[x1,y1,z1],6,width);bolts.push({segs,t:.32+Math.random()*.2,max:.5});}
-  function draw(){let n=0,pn=0;const cam=R.eye,px=R.h*.9;
+  function draw(){let n=0;const cam=R.eye,px=R.h*.9;
     gl.useProgram(PP.p);gl.bindVertexArray(va);for(let i=0;i<3;i++)gl.enableVertexAttribArray(i);const U=PP.U;gl.uniformMatrix4fv(U.uVP,false,R.vp);gl.uniform3fv(U.uCam,cam);gl.uniform3fv(U.uFog,R.fog);gl.uniform1f(U.uFogD,R.fogD*.6);gl.uniform1f(U.uPx,px);
     gl.bindBuffer(gl.ARRAY_BUFFER,buf);const bind=()=>{gl.vertexAttribPointer(0,3,gl.FLOAT,false,32,0);gl.vertexAttribPointer(1,4,gl.FLOAT,false,32,12);gl.vertexAttribPointer(2,1,gl.FLOAT,false,32,28);};
     const put=(x,y,z,r,g,b,a,s)=>{const o=n*F;data[o]=x;data[o+1]=y;data[o+2]=z;data[o+3]=r;data[o+4]=g;data[o+5]=b;data[o+6]=a;data[o+7]=s;n++;};

@@ -95,13 +95,12 @@ A5.fix['прощание']=()=>{};
 a5Inter('a5lab',433.2,6,1.7,'Запереть дверь снаружи',()=>a5Scene('дверь',async()=>{const L=LAB;P.x=432.7;P.z=6;a4shot([431.4,3.15,5.2],[433.9,2.6,6.1],{d:5,fov:.9});say(BD,'*за дверью* Заприте. Плотнее. Вода не должна выйти отсюда раньше меня.',VO.doc);SFX.creak();for(let i=0;i<=24;i++){L.shut=eas(i/24);await wait(.045);}SFX.door();SFX.thud();if(sub)await wait(2.2);
    await fade(1,900);A5.mix={flow:.02,low:.1,drone:.05};await B_('*за дверью, ровно, как на уроке* Генри Ламберт. Рут Ламберт. Джон Оукс. Лидия Прайс…');await Eps('По памяти. Без номеров.');HBERN.show=false;},()=>a5BoatGo()),()=>LAB.st===4);
 // ---------------------------------------------------------------- EPISODE 5 — «Служба»: the belfry of the old chapel, the climb over the rising water, Father Paul and his rope
-const BC=[460,0],BDK=9.2,BL5={a:0,v:0,out:6.6,lvl:0,st:0,knife:0,pull:0,cut:0};
-const bellFloor=(x,z)=>0;
+const BDK=9.2,BL5={a:0,v:0,out:6.6,lvl:0,st:0,knife:0,pull:0,cut:0};
 function bellPlats(){const pl=(x0,z0,x1,z1,h)=>a5Plat('a5bell',x0,z0,x1,z1,h),st=(v)=>Math.round(v/.2)*.2;
   pl(456,2,459,4,1.3);pl(459,2.7,462.7,4,(x)=>1.3+st((x-459)/3.7*1.6));pl(462.7,2.7,464,4,2.9);pl(462.7,-2.7,464,2.7,(x,z)=>2.9+st((2.7-z)/5.4*2.2));pl(462.7,-4,464,-2.7,5.1);
   pl(460.9,-4,462.7,-2.7,x=>5.1+st((462.7-x)/1.8*.9));pl(457.3,-4,458.6,-2.7,x=>6.6+st((458.6-x)/1.3*.5));pl(456,-4,457.3,-2.7,7.1);pl(456,-2.7,457.3,2.4,(x,z)=>7.1+st((z+2.7)/5.1*2.1));
   pl(457.3,-4,464,4,BDK);pl(456,2.4,457.3,4,BDK);}
-A5R.a5bell={pool:[456,-4,464,4],build(){const g=new Geo(.02),S1=H('#5d6462'),S2=H('#4b5251'),S3=H('#6b726e'),wd=H('#4a3626'),wd2=H('#3a2a1e'),dk=H('#15191a'),mo=H('#4c6a54');bellPlats();
+A5R.a5bell={pool:[456,-4,464,4],build(){const g=new Geo(.02),S1=H('#5d6462'),S2=H('#4b5251'),S3=H('#6b726e'),wd=H('#4a3626'),wd2=H('#3a2a1e');bellPlats();
    // the shaft: courses of stone, slits, moss where the water has been
    for(let k=0;k<16;k++){const y=k*.575,c=k%2?S1:S2,c2=k%3?S1:S3;for(const s of[-1,1]){g.bx(460,y,s*4.28,9.1,.56,.56,k<3?H('#3f4a46'):c);g.bx(460+s*4.28,y,0,.56,.56,8,k<3?H('#3c4643'):c2);}}
    for(const[y,a]of[[2.6,0],[5.6,1],[7.4,2],[4.2,3]]){const sx=[0,-1,0,1][a],sz=[-1,0,1,0][a];g.at(mM(mT(460+sx*3.96,y,sz*3.96),mRy(atan2(-sx,-sz))),()=>{g.bx(0,0,0,.34,1.1,.05,H('#8fb0ac',.5));g.bx(0,-.1,.02,.62,.1,.1,S3);g.bx(0,1.1,.02,.62,.12,.1,S3);});}
@@ -195,7 +194,7 @@ A5R.a5sea={base:seaY,build(){const g=new Geo(0),st=2,X0=SX-76,X1=SX+76,Z0=-30,Z1
    // the architecture: each stone obeys an angle of its own
    const M=[['a5_arch',SX,176,0,1.25,0],['a5_mono_a',985,184,.4,1.1,.1],['a5_mono_a',1016,196,2,1.25,-.14],['a5_mono_c',990.4,204,.2,1.1,.05],['a5_mono_c',1010.4,214,1.9,1.15,-.06],['a5_arch',SX,226,.12,1.6,0],['a5_mono_b',988,168,1,1,.12],['a5_mono_b',1012.4,176,2.2,1.1,-.1],['a5_mono_a',988.5,240,.7,1.35,.12],['a5_mono_a',1011.8,248,2.4,1.45,-.1],['a5_mono_a',987.6,276,.1,1.6,.08],['a5_mono_a',1012.6,288,1.7,1.6,-.09],['a5_mono_c',960,110,.3,1.9,.1],['a5_mono_c',1042,132,1.1,2.1,-.12],['a5_mono_a',955,70,.5,1.5,.2],['a5_mono_a',1046,92,2,1.7,-.18]];
    for(const[n,x,z,r,s,rz]of M)pm(n,x,seaY(x,z)-1.1,z,r,s,0,rz);this.m=[ground,mesh(q)];
-   {const w=new Geo(0),R5=H('#29433c');this.gm=a5m('a5_mono_b');for(const[x,z]of GMON)col(x-1.05,z-.75,x+1.05,z+.75,6);}
+   {const w=new Geo(0);this.gm=a5m('a5_mono_b');for(const[x,z]of GMON)col(x-1.05,z-.75,x+1.05,z+.75,6);}
    for(const[x,z,a,b]of[[1006.6,70,1,1],[991.2,90,1,1],[1013,64,2.4,2.4],[1008,30,1.2,1.6],[991,24,1.2,1.6]])col(x-a,z-b,x+a,z+b,2);for(const[x,z]of lampPos5)col(x-.2,z-.2,x+.2,z+.2,3);col(1001.9,133.7,1003.3,134.4,3);
    // the standing walls of the sea
    const wl=new Geo(0);for(const s of[-1,1]){const nz2=96,ny=9,zz=j=>-60+j*4.4,V=(j,k)=>{const z=zz(j),x=SX+s*(wallW(z)+(k/ny)*2.2+.7*sin(z*.21+k)),y=lerp(seaY(SX,z)-6,30+3*sin(z*.07+s),k/ny);return[x,y,z];};for(let j=0;j<nz2;j++)for(let k=0;k<ny;k++){const p=[V(j,k),V(j+1,k),V(j+1,k+1),V(j,k+1)],n=[-s,.1,0],c=h=>[.5,.5,.12+sstep(.72,1,h/ny)*.9+(h<1?.4:0),0],hs=[k,k,k+1,k+1];for(const t of s<0?[0,2,1,0,3,2]:[0,1,2,0,2,3])wl.vert(p[t],n,c(hs[t]),n);}}
@@ -207,9 +206,8 @@ A5R.a5sea={base:seaY,build(){const g=new Geo(0),st=2,X0=SX-76,X1=SX+76,Z0=-30,Z1
    if(P.z>96)for(let i=0;i<4;i++){const s=i%2?1:-1,z=P.z+((t*(3+i)+i*34)%92)-34,x=SX+s*(wallW(z)+4.5+i),y=seaY(SX,z)+6+i*3+sin(t*.5+i)*2;draw(this.fish,mM(mT(x,y,z),mRy(0),mRz(sin(t*1.2+i)*.12),mS(1+i*.3,1+i*.3,1+i*.35)),0);}
    if(CT.on)a5DrawCth();draw(this.wall,null,0,.94,7);if(CT.on||P.z>200)draw(M_a5pool,mM(mT(SX,CTW,480),mS(560,1,292)),0,.985,7);
    if(P.z>150)for(let i=0;i<4;i++){const z=P.z+10+i*16;light(SX+(i%2?-7:7),seaY(SX,z)+2.4,z,15,[.1,.42+.12*sin(t*1.1+i),.32]);}
-   if(P.z<150){const f=[sin(P.rot),cos(P.rot)];draw(M_blob,mM(mT(P.x+0,seaY(P.x,P.z+2.6)+.05,P.z+2.9),mRx(P.z>33&&P.z<62?.2:.03),mS(.9,1,5.2)),0,.5,6);}   // his shadow lies ahead of him whatever he turns the lantern to
+   if(P.z<150){draw(M_blob,mM(mT(P.x+0,seaY(P.x,P.z+2.6)+.05,P.z+2.9),mRx(P.z>33&&P.z<62?.2:.03),mS(.9,1,5.2)),0,.5,6);}   // his shadow lies ahead of him whatever he turns the lantern to
    if(SBED.wv>-900)a5DrawWave(t);if(G5.on)a5DrawGive(t);}};
-const LANT5=[6,40];
 const ROADL=[[11,()=>qE('Пирс кончился, а дорога нет. Ступени. Вниз. И не под мой шаг.')],[40,()=>Sh_('…несёшь…')],[60,()=>qE('Суда лежат на боку, якоря при них. Никто никуда не уплыл.')],[84,()=>qE('Фонарь светит вперёд. И тень моя — впереди.')],[100,()=>Sh_('…моё… несёшь… не урони…')],[113,()=>qE('Дома вросли в камень. Холмовая. Она же осталась у меня за спиной.')],[127,()=>qE('Дверь посреди дна. Номер три. Ключ в замке, и бирка на месте.')],[139,()=>qE('Не заглядываю. Я там уже ночевал.')],[152,()=>Sh_('…двое… было… один…')],[168,()=>qE('Идут рядом, с обеих сторон. Не трогают. Так провожают почтальона.')],[186,()=>qE('Слева Хью. Нашёл сына. Держит его за плечо.')],[202,()=>Sh_('…сколько… вас… в тебе…')],[217,()=>qE('Вода стоит стеной. Высокая, до неба. И в ней кто-то ходит.')],[234,()=>Sh_('…близко… близко… близко…')],[246,()=>qE('Хотел пошутить для записи. Не вышло.')]];
 function a5RoadGo(){a5Scene('дно',async()=>{$('fade').style.opacity=1;HPAUL.show=HMATT.show=false;a5StandSet();a5Phase('road',{play:roadPlay,town:a5TownDraw,respawn:()=>{SBED.wv=-999;}});Object.assign(SBED,{k:0,wv:-999,run:0,proc:0});Object.assign(CT,{on:false});G5.on=false;R.surf=-100;
   await a5Room('a5sea',1000.4,-6,0,{black:1,air:'road',y:.2,stay:1,bound:[994.8,-12,1005.2,331],set:()=>{A5.rw=A5.rt=-60;A5.lant=0;A5.flow=.5;A5.mix={flow:.03,low:.22,drone:.05};}});
@@ -233,10 +231,10 @@ function ctSet(o,now){if(now||!CT.cur){CT.cur=Object.assign({},CT0,o);CT.tgt=Obj
 function ctTick(dt){if(!CT.on)return;const c=CT.cur,g=CT.tgt,v=CT.vel;CT.t+=dt;for(const k in c){const w=k==='eyes'?1.6:k==='track'?.9:k==='hr'||k==='hl'?.8:.55;v[k]+=((g[k]-c[k])*w*w-2*w*v[k])*dt;c[k]+=v[k]*dt;}
   const up=v.y;if(up>1){CT.sp=(CT.sp||0)-dt;if(CT.sp<=0){CT.sp=.12;seaSpray(up);}}CT.br=(CT.br||4)-dt;if(CT.br<=0){CT.br=9;if(A5.quiet!==1)SFX5.breath(clamp(.35+(c.y+108)/90,.3,1));}}
 function seaSpray(k){for(let i=0;i<7;i++){const a=Math.random()*6.28,r=14+Math.random()*22;PT.add(4,SX+cos(a)*r*1.3,CTW+.5,CT.cur.z+sin(a)*r*.8,cos(a)*4,3+Math.random()*k*.8,sin(a)*4,6+Math.random()*9,3,[.5,.62,.58,.24],.4);}}
-function a5CthPose(){const c=CT.cur,p=cthPose(-1),t=S.t,ht=SKN?SKN.ht:{rest:[24,-6,-6],reach:[20,8,-30]},hand=s=>{const k=s<0?c.hr:c.hl,a=[s*ht.rest[0],ht.rest[1],ht.rest[2]],b=[s*(ht.reach[0]-(s<0?9:3)),ht.reach[1]-(s<0?2:4),ht.reach[2]-3];const q=vLerp(a,b,eas(k));q[1]+=sin(t*.45+s)*.8;q[0]+=sin(t*.31+s*2)*.6;return q;};
+function a5CthPose(){const c=CT.cur,p=cthPose(-1),t=S.t,ht=SKN.ht,hand=s=>{const k=s<0?c.hr:c.hl,a=[s*ht.rest[0],ht.rest[1],ht.rest[2]],b=[s*(ht.reach[0]-(s<0?9:3)),ht.reach[1]-(s<0?2:4),ht.reach[2]-3];const q=vLerp(a,b,eas(k));q[1]+=sin(t*.45+s)*.8;q[0]+=sin(t*.31+s*2)*.6;return q;};
   return Object.assign(p,{x:SX,y:c.y+sin(t*.36)*1.1,z:c.z,sc:1.72,lean:c.lean+sin(t*.36)*.012,yaw:c.yaw,br:sin(t*.36),hyaw:c.hy+sin(t*.19)*.06,hpitch:c.hp+sin(t*.27)*.03,track:clamp(c.track,0,1),wing:clamp(c.wing,0,1),flap:sin(t*.6)*.04*c.wing,eyes:max(0,c.eyes),hand:[hand(-1),hand(1)],curl:[lerp(.4,-.15,c.hr)+sin(t*.8)*.05,lerp(.4,.1,c.hl)+sin(t*.7+1)*.05]});}
 function a5DrawCth(){const sp=FIN.pose,sm=FIN.M,hl=FIN.headLook,u=FIN.u;const pose=a5CthPose();FIN.headLook=[P.x,seaY(SX,P.z)+1.2,P.z];FIN.pose=pose;FIN.u=-1;FIN.M=cthMats(pose);CT.M=FIN.M;drawCthulhu();
-  if(!S.pause&&Math.random()<.8&&CT.cur.y>-100){const su=R.surf;R.surf=CTW;FIN.u=CT.vel.y>1.2?12:27;const ox=pose.z;cthWater(R.fxDt||.016);R.surf=su;}FIN.pose=sp;FIN.M=sm;FIN.headLook=hl;FIN.u=u;
+  if(!S.pause&&Math.random()<.8&&CT.cur.y>-100){const su=R.surf;R.surf=CTW;FIN.u=CT.vel.y>1.2?12:27;cthWater(R.fxDt||.016);R.surf=su;}FIN.pose=sp;FIN.M=sm;FIN.headLook=hl;FIN.u=u;
   const hd=mP(CT.M.head,[0,8,-14]);light(hd[0],hd[1],hd[2]-20,120,[.1,.24,.2]);light(SX,8,CT.cur.z-70,90,[.16,.24,.21]);}
 const LST={st:0,t:0,gz:0,gt:3,first:0,q:0};
 function lastStart(){a5Phase('last',{play:lastPlay,tick:dt=>{ctTick(dt);procStep(dt);},town:a5TownDraw,respawn:()=>{SBED.wv=-999;},bound:[994.8,150,1005.2,331]});a5Air('last');Object.assign(LST,{st:0,t:0,gz:0,gt:6,first:0,n:0});CT.on=true;ctSet({},true);a5Card('Отдать');A5.mix={flow:.03,low:.42,drone:.4};a5Cp(1000,252);
@@ -270,14 +268,14 @@ function giveStart(){return a5Scene('край',async()=>{rowSet();G5.on=true;G5.
   a4shot(()=>[P.x,seaY(SX,P.z)+1.6,P.z],()=>CT.M?vLerp(CT.M.arms[0].W,mP(CT.M.head,[0,2,-6]),.45):[SX,10,430],{d:6,fov:.95,fv:1.05,sh:.3});await Eps('Отдать. Только чужое. Не перепутать.');},()=>{giveBegin();});}
 A5.fix['край']=()=>giveBegin();
 function giveBegin(){cv.style.filter='';G5.on=true;G5.row=0;ctSet({hr:1,lean:.3,y:-36,eyes:.9,track:1});P.x=SX;P.z=326.6;P.rot=0;A5.fy=seaY(SX,P.z);LST.st=2;S.frozen=true;A5.hold=true;S.fpPose='palm';camSnap();CAM.pitch=.22;G5.st='foreign';G5.p=0;G5.t=0;G5.said=0;}
-let g5rs=null;const g5say=t=>{g5rs=t;Eps(t);};
+const g5say=t=>Eps(t);
 function giveTick(dt){const g=G5,q=GIVE[g.r];g.t+=dt;if(g.st==='foreign'||g.st==='own'||g.st==='give'||g.st==='pull'){S.frozen=true;A5.hold=true;S.fpPose='palm';P.eyeOffset=A5.fy=seaY(SX,P.z);}
   if(g.st==='foreign'){if(!g.said){g.said=1;g5say(q.mem);SFX5.give();}if(g.t>1.2){const h=holdE();g.p=clamp(g.p+(h?dt/2.6:-dt/5),0,1);if(h){S.shake=max(S.shake,.05+.1*g.p);g.nt=(g.nt||0)-dt;if(g.nt<=0){g.nt=.5;tone(98+90*g.p,.8,{type:'sine',vol:.06,att:.2});}}}
     if(g.t>16&&!sub&&g.p<.05){g.t=2;Sh_('…открой…');}if(g.p>=1){g.st='give';g.t=0;g.fly=0;if(sub)sub.res();SFX5.give();(async()=>{await E_(q.say);if(q.sh)await Sh_(q.sh);g.st='own';g.t=0;g.p=0;g.said=0;g.un=0;})().catch(()=>{g.st='own';g.t=0;g.p=0;g.said=0;g.un=0;});}}
   else if(g.st==='give'){g.fly=min(1,(g.fly||0)+dt/3.2);if(g.t>14){g.st='own';g.t=0;g.p=0;g.said=0;g.un=0;}}
   else if(g.st==='own'){g.fly=null;if(!g.said){g.said=1;(async()=>{if(q.own.sh)await Sh_(q.own.sh);if(G5.st==='own')await Eps(q.own.mem);})().catch(()=>{});}ctSet({hr:1.12,lean:.36});
     const h=holdE();g.p=clamp(g.p+(h?dt/3.4:dt/16-(h?0:dt/6)),0,.92);if(!h)g.un+=dt;else{g.un=0;S.shake=max(S.shake,.1+.3*g.p);}
-    if((g.un>3.4&&g.t>5&&!sub)||g.p>=.9||g.t>26){const forced=g.p>=.9;g.st='pull';g.t=0;if(sub)sub.res();SFX.hurt();S.shake=.6;ctSet({hr:.85,lean:.26});(async()=>{await E_(q.own.say);if(q.own.sh2)await Sh_(q.own.sh2);giveNext();})().catch(()=>giveNext());}}
+    if((g.un>3.4&&g.t>5&&!sub)||g.p>=.9||g.t>26){g.st='pull';g.t=0;if(sub)sub.res();SFX.hurt();S.shake=.6;ctSet({hr:.85,lean:.26});(async()=>{await E_(q.own.say);if(q.own.sh2)await Sh_(q.own.sh2);giveNext();})().catch(()=>giveNext());}}
   else if(g.st==='pull'){g.p=max(0,g.p-dt*2);if(g.t>16)giveNext();}}
 function giveNext(){const g=G5;if(g.st!=='pull')return;g.r++;g.t=0;g.p=0;g.said=0;g.nt=0;if(g.r<3){g.st='foreign';ctSet({hr:1,lean:.3-.04*g.r,eyes:.9-.25*g.r});}else{g.st='end';g.r=2;silence5();}}
 function a5DrawGive(t){const g=G5,y=seaY(SX,326);if(g.row){for(const n of ROW5)drawChar(n.ch,SX+n.x,y,326.6,0,{who:n.w||(n.w={}),aRz:-.42,aLz:.42,aR:-.12,aL:-.12,eR:.1,eL:.1,look:n.x===-2.25?.8:0});const u=(t*.16)%1,x=SX+lerp(-4.2,4.2,u);drawChar(CHF.paul,x,y,328,PI,{who:g.w1||(g.w1={}),ph:t*3,mv:.6,aR:-1.1,eR:.4,cR:.3});light(x,y+1.2,327.4,5,[.5,.9,.7]);draw(A5R.a5sea.bead,mM(mT(x-.2,y+1.18,327.5),mS(.05,.05,.05)),0);for(const n of ROW5)if(SX+n.x<x)draw(A5R.a5sea.bead,mM(mT(SX+n.x-.32,y+.84,326.75),mS(.035,.035,.035)),0);}
@@ -308,7 +306,7 @@ function grab5(caught){if(LST.st===4)return;LST.st=4;return a5Scene('ворот'
 A5.fix['ворот']=()=>a5HillGo();
 // ---------------------------------------------------------------- EPISODE 8 — «Сообщаю»: the hill, the morning, the names
 const HX=1400;const hillY=(x,z)=>{const r=hypot((x-HX)*.75,z+4);return 1.6*(1-sstep(9,26,r))-9.5*sstep(20,52,r+max(0,z)*.35)+(fbm(x*.12+3,z*.12)-.5)*.5*sstep(5,14,r)*(1-sstep(40,52,r));};
-const CAMP=[1400,0],TRI=[1403.4,4.6],HIL={st:0,talk:{},rec:0,k:0};
+const TRI=[1403.4,4.6],HIL={st:0,talk:{},rec:0,k:0};
 A5R.a5hill={base:hillY,build(){const st=1.5,X0=HX-66,X1=HX+66,Z0=-62,Z1=58,nx=(X1-X0)/st,nz=(Z1-Z0)/st,P_=[],C=[],g=new Geo(0),ga=H('#5f6f48'),gb=H('#77794c'),gc=H('#8a7a58'),mud=H('#5b5344');
    for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=X0+i*st,z=Z0+j*st,y=hillY(x,z),q=fbm(x*.2,z*.2),rd=1-sstep(1.6,3.2,abs(x-HX-14-z*.12));P_.push([x,y,z]);let c=vLerp(vLerp(ga,gb,q),gc,sstep(.55,.8,q)*.5);c=vLerp(c,mud,max(rd*.85,sstep(-3.4,-5.4,y)));c=vLerp(c,H('#6a5a48'),1-sstep(1.6,3.4,hypot(x-HX,z)));C.push([c[0],c[1],c[2],max(rd,sstep(-3.4,-5.4,y),1-sstep(1.4,3,hypot(x-HX,z)))]);}
    for(let j=0;j<nz;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1,A=P_[a],B=P_[b],D=P_[b+1],E=P_[a+1];const n=vNorm([(A[1]-E[1]+B[1]-D[1])/2/st,1,(A[1]-B[1]+E[1]-D[1])/2/st]);for(const v of[a,b,b+1,a,b+1,a+1])g.vert(P_[v],n,C[v],n);}
@@ -347,7 +345,7 @@ function a5HillGo(){a5Scene('утро',async()=>{$('fade').style.opacity=1;a5Pha
   await W_('*суёт кружку* Четыре часа спал. Храпел на весь холм. Что тебе снилось?');W.pose=o=>{o.sit=1;o.aR=-.75;o.aL=-.7;o.eR=.8;o.cR=1.2;};await E_('Ничего.');hs(.7,.62);await W_('*не сразу* Совсем?');await E_('Как в шкафу. Расскажи свой.');W.look=[1430,60];await W_('Про собаку. *смотрит в сторону* Плыла, плыла. Доплыла.');W.look=null;
   A5.wire=1;HIL.hero=2;a4shot([P.x+sin(P.rot)*.62-cos(P.rot)*.5,A5.fy+1.5,P.z+cos(P.rot)*.62+sin(P.rot)*.5],()=>vAdd(a5Wire(),[0,.03,0]),{d:6,fov:.62,fv:.5});await E_('*разжимает кулак: проволочная дужка* Фонарь твой. Частично.');A5.wire=2;HIL.hero=0;W.pose=o=>{o.sit=1;o.aR=-1.3;o.eR=1.0;o.cR=.6;o.aL=-.7;};hs(.74);await W_('*вешает дужку себе на палец* Плёнку я прослушал. Шесть часов моря. Ни тебя, ни их. Одно море.');W.pose=o=>{o.sit=1;o.aR=-.75;o.aL=-.7;o.eR=.8;};
   await E_('*достаёт мокрые листы* Тут имена. Я их, кажется, знал. Хорошо, что он записал.');W.pose=o=>{o.sit=1;o.aR=-.7;o.aL=-.7;o.hunch=.22;};HIL.hero=3;a5Two(heroN,W,{side:1,dist:2.3,fov:.86,y:1.35,ty:.95,base:hillY(P.x,P.z)});await W_('*читает через плечо* А самого доктора нет.');await E_('Он себя не вписал.');await W_('Впишешь?');await E_('Не сюда.');
-  HIL.hero=0;const m=RFG.may,gi=RFG.girl;a4shot([1398.6,hillY(1398,0)+1.35,.5],[1397.2,hillY(1397,-1.5)+.85,-1.5],{d:10,fov:.72,fv:.58});HIL.cr=1;gi.look=null;await say('Девочка','*протягивает верёвочку на пальцах* Теперь вы снимайте. Мизинцем, мизинцем!',{pitch:236,vol:.14});for(let i=0;i<=20;i++){HIL.cr=1-i/20;await wait(.05);}await say(MAY,'*узловатые пальцы проходят насквозь; между ними только верёвка* Вот тебе колыбелька. Держи.',vmay);},
+  HIL.hero=0;const gi=RFG.girl;a4shot([1398.6,hillY(1398,0)+1.35,.5],[1397.2,hillY(1397,-1.5)+.85,-1.5],{d:10,fov:.72,fv:.58});HIL.cr=1;gi.look=null;await say('Девочка','*протягивает верёвочку на пальцах* Теперь вы снимайте. Мизинцем, мизинцем!',{pitch:236,vol:.14});for(let i=0;i<=20;i++){HIL.cr=1-i/20;await wait(.05);}await say(MAY,'*узловатые пальцы проходят насквозь; между ними только верёвка* Вот тебе колыбелька. Держи.',vmay);},
   ()=>{HIL.st=1;HIL.hero=0;S.seated=false;P.x=1401;P.z=3.4;P.rot=.3;camSnap();setObj('Включить камеру.');S.mark=[TRI[0],TRI[1],'a5hill'];HWALT.pose=o=>{o.sit=1;o.aR=-.75;o.aL=-.7;o.eR=.8;};HWALT.face='P';});}
 A5.fix['утро']=()=>{HIL.st=max(1,HIL.st);setObj('Включить камеру.');S.mark=[TRI[0],TRI[1],'a5hill'];};
 const a5Wire=()=>A5.wire===2?a5Hand(HWALT,.96,.42,-.26):HIL.hw&&HIL.hw[0]?vAdd(mP(HIL.hw[0],[0,-.11,.03]),[0,.03,0]):[P.x+sin(P.rot)*.42,A5.fy+1.0,P.z+cos(P.rot)*.42];
@@ -368,6 +366,7 @@ function hillEnd(){if(HIL.st===4)return;HIL.st=4;return a5Scene('конец',asy
 A5.fix['конец']=()=>act5End();
 function act5End(){if(A5.end)return;A5.end=true;$('fade').style.opacity=1;S.act5end=1;a5AudioStop();A5.on=false;S.inside=null;S.frozen=false;S.seated=false;A5.hold=false;credits();}
 const A5_CREDITS={cut:'Когда колокол смолк, к мосту вышли шестеро. Их узнали по одежде.<br>Они постояли у края воды и ушли обратно. Никто их не окликнул.<br>Грейхейвена нет на картах. Имена — есть.',leave:'Колокол бил до рассвета. К мосту из воды не вышел никто.<br>Потом он замолчал, и на холме долго не смотрели друг на друга.<br>Грейхейвена нет на картах. Имена — есть.'};
+
 // ---------------------------------------------------------------- dev stages: any part of the act from a clean state
 function act5Skip(st){act4Skip('act4_finale_off');a5Begin();const o=st.slice(5);A5.ev={};a5Folk();
   if(o==='quay')return a5Quay();if(o==='church'){a5Quay(1);P.x=-92;P.z=2;P.rot=PI;camSnap();a5Cp();SHIP.st=2;HBERN.x=-93;HBERN.z=3;HBERN.follow=true;S.mark=[-87,-8.6,null];setObj('Дойти до церкви.');return;}

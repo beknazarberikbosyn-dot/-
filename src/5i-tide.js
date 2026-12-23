@@ -28,7 +28,7 @@ function a5TownSet(){if(TWN.set)return;TWN.set=true;const tc=(x0,z0,x1,z1,h=8,o)
   const bag=(x,z,r,c)=>g.at(mM(mT(x,0,z),mRy(r)),()=>{g.bx(0,0,0,.62,.4,.2,H(c));g.bx(0,.4,0,.2,.05,.05,H('#2a2018'));for(const s of[-.2,.2])g.bx(s,-.005,0,.05,.41,.215,H('#2e2218'));});
   bag(-90.6,-7.2,.4,'#6a4a30');bag(-83.2,-7,1.4,'#4a5648');bag(-56.4,-9.8,.9,'#7a5a38');bag(-43,-7.4,2,'#5a3a30');bag(-98.4,3,.2,'#5a5040');
   // a hat, a shoe trail, a lamp left on a step: they are small, the water has not taken them yet
-  for(let i=0;i<9;i++)g.model&&pm('shoe',-88+i*1.7+sin(i*2)*.5,0,-8+cos(i*3)*1.6,i*1.3,.9);
+  for(let i=0;i<9;i++)pm('shoe',-88+i*1.7+sin(i*2)*.5,0,-8+cos(i*3)*1.6,i*1.3,.9);
   M_a5t=mesh(g);
   {const b=new Geo(.008),k=H('#23282a'),h=H('#38424a'),ch=H('#8a9090'),in_=H('#b9ac90'),bl=H('#7a8f86');b.cs=.3;   // the pram: a hull of ribs, a folding hood, four spoked wheels
    for(let i=0;i<10;i++){const z=-.42+i*.093,w=.21+.05*sin(i/9*PI),y=.52-.06*sin(i/9*PI);b.at(mT(0,y,z),()=>{b.prism?b.bx(0,0,0,w*2,.02,.1,h):0;b.bx(-w,0,0,.025,.26+.03*sin(i),.1,h);b.bx(w,0,0,.025,.26+.03*sin(i),.1,h);});}
@@ -81,7 +81,6 @@ function a5Quay(mute){a5Phase('quay',{town:a5TownDraw,play:ep1Play,bound:[-138,-
     await E_('Вы говорили, до прилива четыре часа.');HBERN.pose=o=>{o.look=.9;};await B_('Я говорил о луне. Это не луна.');HBERN.pose=null;},()=>{HBERN.follow=true;HBERN.face=null;P.rot=atan2(HBERN.x-P.x,HBERN.z-P.z);camSnap();
     setObj('Дойти до церкви: там остались люди. Улицей к рынку, дальше на север.');S.mark=[-87,-8.6,null];toast('Город под водой. Глубже — медленнее; где дна нет, Эдвард поплывёт сам.',5);
     qSay([[HERO,'В церкви люди. Куда их вести?',VO.hero],[BD,'На север, мимо мотеля, ко второму мосту. Тому самому, где нашли четверых. Там высоко.',VO.doc],[HERO,'(про себя) Тёплая. Как ванна, из которой только что кто-то вышел.',VO.hero]]);});}
-const LIGHTN={t:4};
 function ep1Play(dt){const ev=a5Once;a5ShipStep(dt);
   if(P.z<49.5&&ev('crane',1,()=>{const c=HF.crane;GONE.crane.off=true;GONE.crane.cols.forEach(q=>q.off=true);c.hide=false;a5Drop(c);qSay([[BD,'Кран! В сторону!',VO.doc]]);wait(4.2).then(()=>{qE('Лёг в воду без плеска. Будто его там приняли.');A5.wt=.5;});}))0;
   ev('ship',SHIP.st===1&&P.z<44&&P.x<-94,()=>{SFX.creak();qE('Шхуна идёт вверх по улице. Сама. Держится правой стороны.');});
@@ -115,7 +114,7 @@ const WCAR={x:-30.6,z:-9.4,rot:-PI/2};
 function a5CarDraw(t){draw(M_car,mM(mT(WCAR.x,-.04,WCAR.z),mRy(WCAR.rot),mRx(.02)),.04);const f=[sin(WCAR.rot),cos(WCAR.rot)],s=[cos(WCAR.rot),-sin(WCAR.rot)];
   for(const q of[-.62,.62]){const x=WCAR.x+f[0]*2.2+s[0]*q,z=WCAR.z+f[1]*2.2+s[1]*q;light(x+f[0]*1.4,.5,z+f[1]*1.4,8,[1,.92,.62]);}light(WCAR.x+f[0]*6.5,.7,WCAR.z+f[1]*6.5,12,[.9,.84,.56]);light(WCAR.x-f[0]*2.6,.7,WCAR.z-f[1]*2.6,4,[.7,.08,.04]);
   if(Math.random()<.25)PT.add(4,WCAR.x-f[0]*2.7,.7,WCAR.z-f[1]*2.7,rr(-.2,.2),.5,rr(-.2,.2),.25,2,[.6,.62,.6,.2],-.1);}
-let M_thermos=null,M_beam=null;
+let M_thermos=null;
 function a5WalterProps(n){if(!M_thermos){const g=new Geo(.004);g.cyl(0,-.15,0,.045,.045,.24,14,H('#3d5a48'));g.cyl(0,.09,0,.045,.038,.03,14,H('#a8aca8',.1));g.cyl(0,.12,0,.04,.042,.07,14,H('#b8bcb8',.1));g.cyl(0,-.16,0,.047,.047,.02,14,H('#2a2e2c'));M_thermos=mesh(g);}
   if(n.lant)a5Lantern(a5Hand(n,n.lh||.86,n.lf||.36,-.3),1,sin(S.t*1.6+n.ph)*.07);if(n.th)draw(M_thermos,mM(mT(...a5Hand(n,n.th==='out'?1.24:1.02,n.th==='out'?.56:.3,.24)),mRy(n.rot),mRx(.15)),.004);}
 HWALT.after=a5WalterProps;HBERN.after=n=>{if(n.lant)a5Lantern(a5Hand(n,.9,.38,-.3),1,sin(S.t*1.5)*.06);};
@@ -227,7 +226,7 @@ a5Inter(null,-110,-33.7,1.9,'Войти в дом доктора',()=>a5LabEnter
 const BT={x:0,z:0,rot:0,v:0,lat:0,vl:0,i:0,done:false},BPATH=[[-109.6,-26.6],[-109.8,-13.4],[-105,-8.4],[-94,-7.6],[-60,-7.6],[-30,-8.4],[0,-8],[16,-7.4],[21.6,-8.4]];
 const BOB=[[-97,-8.6,1.1,'a5_trunk'],[-84,-5.6,1.7,'a5_roofraft'],[-74,-10.4,1,'wardrobe'],[-66,-6.4,1.1,'a5_trunk'],[-52,-9.8,1.7,'a5_roofraft'],[-43,-6,.9,'barrel'],[-34,-9.6,1.1,'a5_trunk'],[-21,-6.4,1.2,'boat_b'],[-9,-10.2,1.6,'a5_roofraft'],[4,-6.2,1.1,'a5_trunk']];
 function a5BoatDraw(t){const b=BT,y=A5.wl-.16+a5WaveY(b.x,b.z);const M=mM(mT(b.x,y,b.z),mRy(b.rot),mRz(-b.vl*.05+sin(t*1.3)*.02),mRx(sin(t*1.1)*.02));draw(a5m('boat_a'),M,.02);
-  const st=sin((b.st||0));for(const s of[-1,1]){const p=mP(M,[s*.7,.6,-.12]),h=a5Hand(HWALT,.95,.5,-s*.3);draw(M_oar,mM(mT(...p),mAlignY(vNorm(vSub(h,p))),mT(0,-.12,0)),.006);}
+  for(const s of[-1,1]){const p=mP(M,[s*.7,.6,-.12]),h=a5Hand(HWALT,.95,.5,-s*.3);draw(M_oar,mM(mT(...p),mAlignY(vNorm(vSub(h,p))),mT(0,-.12,0)),.006);}
   const L=mP(M,[.1,.3,1.62]);if(A5.boatL)a5Lantern([L[0],L[1]+.44,L[2]],1,sin(t*1.2)*.05);}
 function a5BoatSeat(){const f=[sin(BT.rot),cos(BT.rot)];HWALT.x=BT.x-f[0]*.55;HWALT.z=BT.z-f[1]*.55;HWALT.y=A5.wl-.12;HWALT.rot=BT.rot;HWALT.dy=-.05;P.x=BT.x+f[0]*1.05;P.z=BT.z+f[1]*1.05;A5.fy=A5.wl-.02+a5WaveY(BT.x,BT.z);P.eyeOffset=A5.fy;}
 const rowPose=o=>{const s=sin(BT.st||0),c=cos(BT.st||0);o.sit=1;o.aR=-1.12-.2*c;o.aL=-1.12-.2*c;o.eR=.5+.4*s;o.eL=.5+.4*s;o.cR=1.4;o.cL=1.4;o.hunch=.12+.16*s;o.look=0;};

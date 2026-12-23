@@ -9,12 +9,11 @@
 Object.assign(VO,{doc:{pitch:92},wom:{pitch:168},kid:{pitch:232},sk:{pitch:96}});
 
 // --- people: women (long skirts, no separate legs), children (own small limbs), the doctor
-function gWoman(c){const g=gVillager(0);return g;}
 const CHF={
   // wom: 0-2 the old three, 3 merchant, 4 young, 5 teacher, 6 granny, 7 mother, 8 widow; kid: 2 curly boy, 3 pale girl
-  wom:[['wom_body_0','#5a4a5a'],['wom_body_1','#6a5a44'],['wom_body_2','#3a3a3e'],['wom_merch','#4a6a44'],['wom_young','#7a2630'],['wom_teacher','#24304c'],['wom_granny','#6a4a30'],['wom_mother','#3c6a8a'],['wom_widow','#18141a']].map(([b,c])=>partSet('wom',()=>gWoman(c),{bodyName:b,arm:'vill_arm',armW:'vill_arm',noLeg:true,armO:{pal:{cloth:H(c)}},sh:[.25,1.47]})),
-  kid:[['kid_body_0','#4a5a6a'],['kid_body_1','#7a4a44'],['kid_curly','#c0a468'],['kid_pale','#787c80']].map(([b,c])=>partSet('kid',()=>gVillager(0),{bodyName:b,arm:'kid_arm',armW:'kid_arm',leg:'kid_leg',armO:{pal:{cloth:H(c)}},sh:[.17,.98],hip:[.075,.6]})),
-  doc:partSet('doc',()=>gVillager(3),{bodyName:'doc_body',arm:'doc_arm',armW:'doc_arm',leg:'vill_leg',legO:{pal:{trousers:H('#2a2a2e')}},sh:[.27,1.47]})};
+  wom:[['wom_body_0','#5a4a5a'],['wom_body_1','#6a5a44'],['wom_body_2','#3a3a3e'],['wom_merch','#4a6a44'],['wom_young','#7a2630'],['wom_teacher','#24304c'],['wom_granny','#6a4a30'],['wom_mother','#3c6a8a'],['wom_widow','#18141a']].map(([b,c])=>partSet(b,{arm:{cloth:H(c)}})),
+  kid:[['kid_body_0','#4a5a6a'],['kid_body_1','#7a4a44'],['kid_curly','#c0a468'],['kid_pale','#787c80']].map(([b,c])=>partSet(b,{arm:{cloth:H(c)}})),
+  doc:partSet('doc_body',{leg:{trousers:H('#2a2a2e')}})};
 const FM=[NP.cook,NP.suit,NP.passer];        // men shared by the church and the vision
 const SKV=[vVar(2,'#2f3632','#262624'),vVar(0,'#36302c','#262420'),vVar(2,'#3a3530','#262624'),vVar(1,'#2e3238','#262420')];   // the cult in ordinary clothes
 
@@ -146,25 +145,25 @@ async function guardScene(){S.mode='talk';S.guardsMet=true;S.mark=null;S.cp=[-11
 {const r=ROOMS.doc,DW=H('#5c5a52'),DW2=H('#4e4c46');iPlanks(258,-42,280,-28,['#3e3024','#372a20','#45362a']);iShell(r,3,DW,DW2);
  iWall(266,-42,266,-36.5,3,DW2);iWall(273.4,-42,273.4,-37,3,DW2);
  // study: desk, the board, bookshelves, the armchair with the personal diary
- ip('desk',262,0,-38.6,0,[1.14,1,1.08],null,()=>IG.bx(0,0,0,2.3,.83,1.05,PAL.wood));iPapers(262.05,.815,-38.6);ip('inkset',262.55,.815,-39,0,1,null,null);ip('bookpile',261.2,.815,-38.8,.4,1,null,null);
- ip('table_lamp',263,.815,-38.9,0,1,null,null);ip('chair',262,0,-37.4,PI,1,null,null);iCol(260.8,-39.2,263.2,-38,1);
+ ip('desk',262,0,-38.6,0,[1.14,1,1.08]);iPapers(262.05,.815,-38.6);ip('inkset',262.55,.815,-39,0,1);ip('bookpile',261.2,.815,-38.8,.4,1);
+ ip('table_lamp',263,.815,-38.9,0,1);ip('chair',262,0,-37.4,PI,1);iCol(260.8,-39.2,263.2,-38,1);
  IG.bx(262,1.05,-41.78,3.4,1.7,.06,H('#8a6a48'));IG.bx(262,1.02,-41.8,3.6,1.76,.04,PAL.woodD);
  for(let i=0;i<12;i++)IG.bx(260.6+(i%6)*.55+rr(-.1,.1),1.35+floor(i/6)*.65+rr(-.08,.08),-41.74,.36,.42,.02,i%4?PAPER2:H('#c9c0a0'));
  for(let i=0;i<6;i++)IG.at(mM(mT(262+rr(-1.3,1.3),1.9,-41.72),mRz(rr(-1.2,1.2))),()=>IG.bx(0,0,0,1.1,.015,.01,H('#a02a20',.3)));
- for(const z of[-35.35,-33.05])ip('bookcase',258.36,0,z,PI/2,1,null,()=>IG.bx(0,0,0,2.3,2.5,.36,PAL.woodD));iCol(258,-36.6,258.7,-31.9,2.5);
- ip('armchair',260.2,0,-30.4,2.4,1,null,()=>IG.bx(0,0,0,.9,.9,.9,H('#4a2b2b')));iCol(259.6,-31,260.8,-29.8,1);ip('nightstand',261.4,0,-30.3,PI,1,null,()=>IG.bx(0,0,0,.6,.62,.6,PAL.wood));ip('book',261.4,.62,-30.3,.5,.75,null,()=>IG.bx(0,0,0,.3,.06,.22,H('#3a1f1f')));iCol(261.1,-30.6,261.7,-30,.7);
- ip('rug',261.8,.06,-33.6,0,1,{pal:{rug:H('#3a2a2e')}},null);
+ for(const z of[-35.35,-33.05])ip('bookcase',258.36,0,z,PI/2,1);iCol(258,-36.6,258.7,-31.9,2.5);
+ ip('armchair',260.2,0,-30.4,2.4,1);iCol(259.6,-31,260.8,-29.8,1);ip('nightstand',261.4,0,-30.3,PI,1);ip('book',261.4,.62,-30.3,.5,.75);iCol(261.1,-30.6,261.7,-30,.7);
+ ip('rug',261.8,.06,-33.6,0,1,{pal:{rug:H('#3a2a2e')}});
  // laboratory: the restraint chair, instruments, glass tanks, the shelf of jars
- ip('labchair',269.6,0,-39.0,0,1,null,()=>IG.bx(0,0,0,.8,.6,1.9,IRON));iCol(269.1,-40,270.1,-37.9,1);
- ip('tray',271.6,0,-37.6,0,1,null,()=>IG.bx(0,0,0,.6,.85,.45,IRON));IG.cyl(271.78,.845,-37.55,.022,.022,.1,10,HM('#7fe0a0','glass',.6));iCol(271.3,-37.85,271.9,-37.35,1);
- for(const x of[267.2,268.9,270.6,272.3])ip('tank',x,0,-41.2,(x*7%1-.5)*.7,1,null,()=>IG.cyl(0,0,0,.5,.5,2.1,10,H('#3a6a5a',.22)));ip('pipes_run',269.7,2.6,-41.72,0,[1.4,1,1],null,null);iCol(266.6,-41.8,272.9,-40.6,2);
- ip('jarshelf',273.04,.1,-38.6,-PI/2,1,null,()=>{for(const y of[1,1.6])IG.bx(0,y,0,2.6,.05,.4,PAL.woodD);});iCol(272.8,-39.9,273.3,-37.3,2.3);
- ip('basin',268.4,0,-30.4,.6+PI,1,null,()=>IG.bx(0,0,0,1.2,.85,.6,H('#c9c2b0')));ip('filecab',266.7,0,-37.4,PI/2,1,null,null);iCol(266.2,-37.9,267.1,-36.9,1.6);iCol(267.8,-30.7,269,-30.1,1);
+ ip('labchair',269.6,0,-39.0,0,1);iCol(269.1,-40,270.1,-37.9,1);
+ ip('tray',271.6,0,-37.6,0,1);IG.cyl(271.78,.845,-37.55,.022,.022,.1,10,HM('#7fe0a0','glass',.6));iCol(271.3,-37.85,271.9,-37.35,1);
+ for(const x of[267.2,268.9,270.6,272.3])ip('tank',x,0,-41.2,(x*7%1-.5)*.7,1);ip('pipes_run',269.7,2.6,-41.72,0,[1.4,1,1]);iCol(266.6,-41.8,272.9,-40.6,2);
+ ip('jarshelf',273.04,.1,-38.6,-PI/2,1);iCol(272.8,-39.9,273.3,-37.3,2.3);
+ ip('basin',268.4,0,-30.4,.6+PI,1);ip('filecab',266.7,0,-37.4,PI/2,1);iCol(266.2,-37.9,267.1,-36.9,1.6);iCol(267.8,-30.7,269,-30.1,1);
  // "the lab rats": the gurney under a sheet, a cage, buckets
- ip('gurney',276.6,0,-37.4,.03,1,null,()=>IG.bx(0,0,0,.75,.96,2,IRON));iCol(276.2,-38.4,277,-36.4,1);
+ ip('gurney',276.6,0,-37.4,.03,1);iCol(276.2,-38.4,277,-36.4,1);
  for(const[x,z,r]of[[276.6,-35.8,.3],[276.9,-35.5,.12],[276.3,-36.2,.09]])IG.cyl(x,.05,z,r,r,.008,16,HM('#240a08','glass'));
  {const cx=278.6,cz=-40.6,b=(x,z,r,w)=>IG.at(mM(mT(x,0,z),mRy(r),mS(w/1.2,.73,1)),()=>IG.model('cage_bars'));b(cx-.45,cz+.7,0,.9);b(cx+.45,cz+.7,0,.9);b(cx-.9,cz,PI/2,1.4);b(cx+.9,cz,PI/2,1.4);IG.bx(cx,1.6,cz,1.85,.05,1.45,RUST);iCol(cx-.95,cz-.75,cx+.95,cz+.75,1.6);}
- for(const[x,z]of[[274.4,-41.2],[275,-41.4]])ip('bucket',x,0,z,x*5,1.1,null,()=>IG.cyl(0,0,0,.22,.18,.4,7,H('#4a4e50')));iLampH(276.5,2.92,-37.2);iLampH(269.5,2.92,-37);iLampH(262,2.92,-35.8);ip('clock_tall',265.7,0,-41.5,0,1,null,null);iCol(265.3,-41.9,265.95,-41.2,2);ip('pic_man',258.17,1.8,-39.4,PI/2,1,null,null);ip('pic_ship',265.83,1.8,-39.6,-PI/2,1,null,null);for(const x of[261.5,264.6,274])ip('curtain_win',x,1.62,-28.16,PI,1,null,null);
+ for(const[x,z]of[[274.4,-41.2],[275,-41.4]])ip('bucket',x,0,z,x*5,1.1);iLampH(276.5,2.92,-37.2);iLampH(269.5,2.92,-37);iLampH(262,2.92,-35.8);ip('clock_tall',265.7,0,-41.5,0,1);iCol(265.3,-41.9,265.95,-41.2,2);ip('pic_man',258.17,1.8,-39.4,PI/2,1);ip('pic_ship',265.83,1.8,-39.6,-PI/2,1);for(const x of[261.5,264.6,274])ip('curtain_win',x,1.62,-28.16,PI,1);
  LAMPS.push([262,2.4,-37,8,[1,.74,.45]],[263,1.3,-38.9,4,[1,.8,.5]],[269.5,2.4,-38,8,[.55,.8,.62]],[269.7,1.2,-41,5,[.3,.85,.6]],[276.5,2.3,-37,6,[.8,.7,.55]]);}
 const DOCDEAD=[[275.2,-39.4,1.2,0],[278.6,-33.6,2.1,2]];
 // the board above the desk: photographs, red threads, formulas, coordinates — and an old photo of a father and his boy in a boat

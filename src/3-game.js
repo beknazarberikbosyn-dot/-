@@ -9,29 +9,6 @@ const wait=t=>S.fast?Promise.resolve():new Promise(r=>waits.push({t,r}));
 function tickWaits(dt){for(const w of waits)w.t-=dt;const d=waits.filter(w=>w.t<=0);waits=waits.filter(w=>w.t>0);d.forEach(w=>w.r());}
 
 // --- character meshes
-const SKIN=H('#c9a183');
-function gHero(){const b=new Geo(.05),a=new Geo(.05),aw=new Geo(.05),l=new Geo(.05),coat=H('#8a7450'),coatD=H('#6f5c3e'),hat=H('#4a3a2a');
-  b.bx(0,.78,0,.62,.82,.36,coat);b.bx(0,.46,0,.68,.38,.42,coatD);b.bx(0,1.5,.12,.3,.12,.16,H('#a33a30'));b.sph(0,1.8,0,.19,.21,.19,SKIN,6,4);b.cyl(0,1.9,0,.36,.36,.04,8,hat);b.cyl(0,1.94,0,.21,.18,.18,8,hat);b.bx(0,1.78,.17,.06,.06,.06,H('#b08a6e'));
-  for(const g of[a,aw]){g.bx(0,-.7,0,.17,.7,.19,coat);g.sph(0,-.76,0,.09,.09,.09,SKIN,5,3);}aw.bx(0,-.76,.42,.07,.07,.95,H('#7d8388'));
-  l.bx(0,-.8,0,.22,.8,.24,H('#3a3530'));l.bx(0,-.82,.06,.23,.12,.34,H('#1c1a18'));
-  return{body:mesh(b),arm:mesh(a),armW:mesh(aw),leg:mesh(l)};}
-function gVillager(v){const b=new Geo(.06),a=new Geo(.06),aw=new Geo(.06),l=new Geo(.06),sh=H(['#5a6b4a','#6b5346','#4f5d6b','#77705f'][v]),pn=H('#33302c');
-  b.bx(0,.8,0,.66,.8,.38,sh);b.sph(0,1.78,0,.2,.22,.2,H('#b89478'),6,4);
-  if(v==3){b.bx(0,.75,.2,.5,.75,.05,H('#b9b4a4'));b.bx(0,1.66,.16,.26,.14,.1,H('#55504a'));}
-  else{b.cyl(0,1.9,0,.23,.2,.1,7,H('#2f3a3c'));b.bx(0,1.9,.2,.3,.04,.16,H('#2f3a3c'));if(v==1)b.bx(0,1.64,.15,.28,.2,.12,H('#6a6258'));}
-  for(const g of[a,aw]){g.bx(0,-.7,0,.18,.7,.2,sh);g.sph(0,-.76,0,.09,.09,.09,SKIN,5,3);}aw.bx(0,-.76,.45,.09,.09,1,PAL.wood);
-  l.bx(0,-.8,0,.24,.8,.26,pn);l.bx(0,-.82,.06,.25,.12,.34,H('#1c1a18'));
-  return{body:mesh(b),arm:mesh(a),armW:mesh(aw),leg:mesh(l)};}
-function gCultist(){const b=new Geo(.07),a=new Geo(.07),aw=new Geo(.07),robe=H('#4d1d22'),robeD=H('#32131a');
-  b.cyl(0,0,0,.52,.3,1.55,7,robe);b.sph(0,1.72,0,.27,.3,.29,robeD,7,4);b.cyl(0,1.9,-.08,.2,0,.4,5,robeD);b.bx(0,1.7,.2,.24,.26,.14,H('#060808'));b.cyl(0,.95,0,.42,.4,.07,7,H('#b9a36a'));
-  b.bx(-.045,1.72,.275,.035,.03,.01,H('#ffd27a',1));b.bx(.045,1.72,.275,.035,.03,.01,H('#ffd27a',1));
-  for(const g of[a,aw]){g.bx(0,-.68,0,.22,.72,.24,robe);g.sph(0,-.76,0,.09,.09,.09,H('#8f8f7a'),5,3);}
-  aw.bx(0,-.76,.4,.07,.07,.9,PAL.woodD);aw.sph(0,-.74,.9,.13,.13,.2,H('#ff8a2a',1),5,3);aw.sph(0,-.72,.98,.07,.07,.14,H('#ffe08a',1),4,3);
-  return{body:mesh(b),arm:mesh(a),armW:mesh(aw),leg:null};}
-// Blender part models (origin conventions: body at the feet facing +Z, arms hang from the shoulder along -Y, legs hang from the hip)
-const VCOL=[['#5a6b4a','#33302c'],['#6b5346','#3a342e'],['#4f5d6b','#2e2c2a'],['#77705f','#33302c']];
-function oldPartSet(prefix,fb,opt={}){const b=modelMesh(opt.bodyName||prefix+'_body',opt.body),a=modelMesh(opt.arm||prefix+'_arm',opt.armO),aw=modelMesh(opt.armW||prefix+'_armW',opt.armO),l=opt.noLeg?null:modelMesh(opt.leg||prefix+'_leg',opt.legO);
-  if(!b||!a)return fb();return{body:b,arm:a,armW:aw||a,leg:l,sh:opt.sh||[.27,1.47],hip:opt.hip||[.11,.9],model:true};}
 // --- jointed people (Blender): <body> + <body>_head / _jaw / _lids and shared limb segments (shoulder→elbow→wrist→knuckles, hip→knee→ankle),
 // recoloured per character by palette. Lengths must match ARM_L / HAND_L / LEG_L / ANKLE / HEAD_Z in tools/zov_lib.py.
 const RIG={ua:.29,fa:.27,hand:.095,th:.42,sh:.40,ank:.085,headZ:1.725};
@@ -69,13 +46,13 @@ const HUMS={hero_body:{skin:'#c9a183',sl:'#8a7450',cf:'#6f5c3e',tr:'#3a3530',w:'
   kid_curly:{skin:'#d6ac90',sl:'#c0a468',k:.72,kz:.64,tr:'#4a3a5a'},
   kid_pale:{skin:'#d8c0b4',sl:'#787c80',k:.7,kz:.62,f:1,st:'#2a2422'}};
 let SEGN=0;
-function partSet(prefix,fb,opt={}){const bn=opt.bodyName||prefix+'_body',h=HUMS[bn];
-  if(!h||!getModel(bn)||!getModel(bn+'_head')||!getModel('arm_up'))return oldPartSet(prefix,fb,opt);
-  const k=h.k||1,kz=h.kz||1,bp=Object.assign({},opt.body&&opt.body.pal||{}),ap=opt.armO&&opt.armO.pal||{},lp=opt.legO&&opt.legO.pal||{};
+// opt: palettes of the body, the sleeves and the trousers
+function partSet(bn,opt={}){const h=HUMS[bn];
+  const k=h.k||1,kz=h.kz||1,bp=Object.assign({},opt.body),ap=opt.arm||{},lp=opt.leg||{};
   const skin=bp.skin||ap.skin||H(h.skin),sl=ap.cloth||H(h.sl),cf=h.cf&&!ap.cloth?H(h.cf):dk(sl,.78),tr=lp.trousers||H(h.tr||'#33302c');
   const sp=(bp.skin||ap.skin)?skinPal(skin):null;if(sp)Object.assign(bp,sp);if(!h.f&&!h.robe)bp.trousers=bp.trousers||tr;
   const hp=sp?{pal:sp}:null,ar={cloth:sl,cuff:cf,skin},hs={skin};
-  return{seg:true,model:true,sd:SEGN++,bn,body:modelMesh(bn,{pal:bp}),head:modelMesh(bn+'_head',hp),jaw:modelMesh(bn+'_jaw',hp),lids:modelMesh(bn+'_lids',hp),
+  return{sd:SEGN++,bn,body:modelMesh(bn,{pal:bp}),head:modelMesh(bn+'_head',hp),jaw:modelMesh(bn+'_jaw',hp),lids:modelMesh(bn+'_lids',hp),
     arm:{up:segM(h.robe?'robe_up':'arm_up',ar),lo:segM(h.robe?'robe_lo':'arm_lo',ar)},hand:[segM('hand_R',hs),segM('hand_L',hs)],fing:[segM('fing_R',hs),segM('fing_L',hs)],fist:[segM('fist_R',hs),segM('fist_L',hs)],
     leg:h.noLeg?null:h.f||h.cass?{up:null,lo:segM('stock_lo',{stock:H(h.st)}),foot:segM(h.cass?'foot':'shoe')}:{up:segM('leg_up',{trousers:tr}),lo:segM('leg_lo',{trousers:tr}),foot:segM('foot')},
     wpn:h.w?segM(h.w):null,sh:[.185*k*(h.shw||1),1.4*kz],hip:[.092*k,.9*kz],neck:(RIG.headZ-.12)*kz,kz,w:clamp(k,.75,1.12),f:!!h.f,skirt:!!(h.f||h.cass)};}
@@ -93,7 +70,7 @@ function drawArm(ch,U,s,e,curl,o,ws=1,kz=1){const S_=mS(ws,kz,ws),hi=s<0?0:1,pk=
 function drawFingers(ch,K,hi,s,curl,S_,o){if(curl>.85&&ch.fist[hi])draw(ch.fist[hi],S_?mM(K,S_):K,o);else draw(ch.fing[hi],S_?mM(K,mRz(-s*curl),S_):mM(K,mRz(-s*curl)),o);}
 function drawLegStraight(ch,U,kn,o){if(!ch.leg)return;if(ch.leg.up)draw(ch.leg.up,U,o);const K=mM(U,mT(0,-RIG.th,0),mRx(kn));draw(ch.leg.lo,K,o);draw(ch.leg.foot,mM(K,mT(0,-RIG.sh,0)),o);}
 // every joint eases toward the requested pose and lying down / getting up are played as falls (poseAnim, src/3b-anim.js)
-function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,p);
+function drawChar(ch,x,y,z,rot,p={}){
   const A=poseAnim(ch,x,y,z,rot,p),st=A.st,dt=A.dt,o=p.out==null?.03:p.out,mv=A.mv,ph=A.ph,kz=ch.kz,sd=ch.sd*1.37+(p.seed||0),t=S.t,sw=sin(ph)*mv,legs=!!ch.leg;
   const lk=A.lk,lying=lk>.5,cr=A.cr,si=legs?A.si:0;x=A.x;y=A.y;z=A.z;rot=A.rot;
   let base=mM(mT(x,y+A.dy,z),mRy(rot));if(A.sl)base=mM(base,mT(0,0,-A.sl));if(A.th)base=mM(base,mT(0,A.lift,0),mRx(-A.th));
@@ -150,22 +127,11 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
     LGs.forEach((q,i)=>{if(legs){const k=mP(iv,q[0]),f=mP(iv,q[1]);g.set([k[2],k[1],f[2],f[1]],i*4);}else g.set(q,i*4);});g.set([hy+.03,.09,ch.skirt||!legs?.85:1,ch.skirt||!legs?0:.024],8);bIt.lg=g;}
   if(farC)for(let i=nI;i<R.items.length;i++)R.items[i].ns=1;   // far people cast no shadow: two passes instead of five
   if(lk<.35&&!p.noBlob)draw(M_blob,mM(mT(x,.026,z),mRy(rot),mS(.83,1,1.04+.3*mv)),0,.52*(1-lk/.35),6);return grip;}
-const CH={hero:partSet('hero',gHero),
-  v:[0,1,2,3].map(v=>partSet('vill',()=>gVillager(v),{sh:[[.29,1.47],[.27,1.47],[.25,1.52],[.31,1.47]][v],body:{},arm:'vill_arm',armW:'vill_armW',leg:'vill_leg',armO:{pal:{cloth:H(VCOL[v][0])}},legO:{pal:{trousers:H(VCOL[v][1])}},bodyName:'vill_body_'+v})),
-  c:partSet('cult',gCultist,{armW:'cult_armT',noLeg:true,sh:[.3,1.45]})};
+const CH={hero:partSet('hero_body'),v:[0,1,2,3].map(v=>partSet('vill_body_'+v)),c:partSet('cult_body')};
 const M_flame=(()=>{const g=new Geo(0),c=H('#ff9a3a',1);g.quad([-.23,0,0],[.23,0,0],[.23,.56,0],[-.23,.56,0],c);const m=mesh(g,true);m.fire=1;return m;})();   // the picture is made in the shader (mode 8)
 const TORCH_TIP=[0,-.08,.9];   // in the torch's own space (held in the fist)
 const M_blob=(()=>{const g=new Geo(0);g.cyl(0,0,0,.55,.55,.01,10,[0,0,0,0]);return mesh(g);})();
-const mkRing=c=>{const g=new Geo(0),p=(a,r)=>[cos(a)*r,0,sin(a)*r];for(let i=0;i<48;i+=2){const a0=i/48*2*PI,a1=(i+1.2)/48*2*PI;g.quad(p(a0,.98),p(a1,.98),p(a1,1),p(a0,1),c);g.quad(p(a0,.98),p(a0,1),p(a1,1),p(a1,.98),c);}return mesh(g);};
-const M_ringR=mkRing(H('#ff5a48',1)),M_ringY=mkRing(H('#f0c060',1));
-const M_beacon=(()=>{const g=new Geo(.02);g.cyl(0,0,0,.28,0,.45,4,H('#7fffe0',1));g.cyl(0,-.45,0,0,.28,.45,4,H('#5fd6c0',1));return mesh(g);})();
 const M_egg=(()=>{const g=new Geo(.02);g.bx(0,-.15,0,.26,.32,.03,H('#f1e3b0',.85));return mesh(g);})();
-function drawCharOld(ch,x,y,z,rot,p={}){let base=mM(mT(x,y,z),mRy(rot));if(p.lie)base=mM(base,mT(0,.22,0),mRx(-PI/2));else if(p.crouch)base=mMul(base,mS(1,.68,1));
-  const o=p.out==null?.03:p.out,sh=ch.sh||[.42,1.55],hp=ch.hip||[.16,.8];draw(ch.body,base,o);const sw=sin(p.ph||0)*(p.mv||0);
-  const aR=mM(base,mT(-sh[0],sh[1],0),mRx(p.aR!=null?p.aR:sw*.7),mRz(p.aRz||0));draw(p.armed?ch.armW:ch.arm,aR,o);
-  draw(ch.arm,mM(base,mT(sh[0],sh[1],0),mRx(p.aL!=null?p.aL:-sw*.7),mRz(p.aLz||0)),o);
-  if(ch.leg){draw(ch.leg,mM(base,mT(-hp[0],hp[1],0),mRx(-sw*.75)),o);draw(ch.leg,mM(base,mT(hp[0],hp[1],0),mRx(sw*.75)),o);}
-  if(!p.lie&&!p.noBlob)draw(M_blob,mT(x,.03,z),0,.38);return aR;}
 // torch flame + embers for a cultist arm matrix
 function torchFx(m,ph,big){const f=mP(m,TORCH_TIP),k=1+sin(S.t*17+ph)*.12+sin(S.t*29+ph*2)*.08;draw(M_flame,mM(mT(f[0],f[1],f[2]),mRy(S.t*3+ph),mS(k*(big?1.3:1),k*(1.2+sin(S.t*11+ph)*.2)*(big?1.4:1),k*(big?1.3:1))),0);
   light(f[0],f[1]+.2,f[2],(big?10:9)+sin(S.t*12+ph)*.7,[1,.52,.2]);if(Math.random()<(big?.5:.18))PT.add(5,f[0]+(Math.random()-.5)*.1,f[1]+.25,f[2]+(Math.random()-.5)*.1,R.wind[0]*.8+(Math.random()-.5)*.4,1.4+Math.random(),R.wind[1]*.8+(Math.random()-.5)*.4,.06+Math.random()*.05,.9+Math.random()*.6,[1,.55+Math.random()*.25,.2,.9],-.4);return f;}
@@ -178,13 +144,13 @@ function say(who,text,o={}){if(S.fast)return Promise.resolve();if(sub)sub.res();
 function tickSub(dt){talkTick(dt);if(toastT>0){toastT-=dt;if(toastT<=0)$('toast').style.opacity=0;}if(!sub)return;sub.t+=dt;const n=min(sub.text.length,floor(sub.t*48));if(n!==sub.n){sub.n=n;$('sub').lastChild.textContent=sub.text.slice(0,n);}if(sub.t>sub.dur)sub.res();}
 function subAdvance(){if(!sub)return false;if(sub.n<sub.text.length){sub.t=sub.text.length/48;}else sub.res();return true;}
 const VO={hero:{pitch:128},col:{pitch:150,phone:true},own:{pitch:82},vil:{pitch:100},cult:{pitch:66,vol:.2}};
+
 const HERO='Эдвард Крейн';
 function fade(to,ms=1200){const f=$('fade');f.style.transitionDuration=(S.fast?0:ms)+'ms';f.style.opacity=to;return wait(ms/1000);}
 
 // --- interactions / pickups / eggs
 const inter=[];// {x,z,r,label,fn,on}
 function addInter(x,z,r,label,fn,on){const o={x,z,r,label,fn,on:on||(()=>true)};inter.push(o);return o;}
-const pickups=[];   // weapons and medkits are gone from the map: the only weapon is the bat in the pub cellar
 const EGGS=[
  {id:'book',x:-56.2,z:-30.2,r:1.6,y:1.4,t:'Книга на столике',b:'Потрёпанный том без названия. На форзаце кто-то вывел: «Список с „Некрономикона“ безумного араба». Одна строка подчёркнута дважды — о том, что вечно лежащее не мертво, и что в странные эпохи умереть может даже сама смерть.<br><br><i>Почему такая книга лежит в номере мотеля вместо Библии?</i>'},
  {id:'mail',x:-6.6,z:-11.8,r:1.6,y:1.5,t:'Почтовый ящик',b:'На ржавой табличке: «Проф. Дж. Г. Энджелл, семитские языки. Провиденс». Внутри — невостребованное письмо от 1926 года: «Профессор, барельеф готов. Сны не прекращаются. — Г. Э. Уилкокс».'},

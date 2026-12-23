@@ -64,8 +64,7 @@ function fpSmooth(s,sp,tip,r,up,f,curl){const st=FPS[s]||(FPS[s]={}),d=vSub(tip,
 
 // --- opening a front door: the hand reaches for it, the leaf swings open on its hinge, the camera steps into the doorway
 const DOORA={d:null,t0:0,cf:null,rate:5};
-const M_leaf=(()=>{const g=new Geo(.02);if(g.at(mM(mT(.5,0,0),mS(.83,1.04,1)),()=>g.model('door')))return mesh(g);g.bx(.5,0,0,.98,1.98,.07,H('#4a3426'));g.bx(.5,.02,.04,.86,.05,.02,H('#3a281c'));g.bx(.5,1.9,.04,.86,.05,.02,H('#3a281c'));
-  g.bx(.86,.95,.055,.05,.05,.05,H('#b08d3c'));return mesh(g);})();
+const M_leaf=(()=>{const g=new Geo(.02);g.at(mM(mT(.5,0,0),mS(.83,1.04,1)),()=>g.model('door'));return mesh(g);})();
 const M_doorGap=(()=>{const g=new Geo(0);g.bx(0,0,0,1.02,2.02,.5,H('#060505'));return mesh(g);})();
 const doorK=()=>DOORA.d?clamp((S.t-DOORA.t0)/1.05,0,1):0;
 async function doorOpen(d){if(!d||!d.n||d.n[1]!==1||S.fast)return false;
@@ -110,7 +109,7 @@ const lnz=(t,s)=>sin(t*1.31+s)*.5+sin(t*.73+s*2.3)*.5;   // slow smooth wander, 
 function lifePose(st,ch,p,A,talk,sd,x,z,rot){
   const o={hx:0,yaw:0,pit:0,tilt:0,tw:0,ln:0,R:null,L:null,w:null},t=S.t,d=hypot(x-P.x,z-P.z);if(ch===CH.hero||A.lk>.3||hypot(x-CAM.eye[0],z-CAM.eye[2])>26)return o;
   const free=!p.armed&&p.aR==null&&p.aL==null&&A.cr<.3&&!p.noLife,q=1-min(1,A.mv*2.5),h=abs(sin(sd*12.9898)*43758.5)%1,deep=/^deep/.test(ch.bn||''),cult=ch===CH.c||ch.leg===null;
-  const dt=PZ.dt,bold=.7+.6*h;
+  const bold=.7+.6*h;
   if(st.lt==null){st.lt=t+1+h*5;st.lg=null;st.near=0;st.rx=-9;}
   // weight from one leg to the other, slow and never in step with the neighbour
   if(!A.si&&!p.sit){const w=sin(t*(.23+.13*h)+sd*3);o.hx=.028*sstep(.12,.8,abs(w))*Math.sign(w)*q*(ch.kz||1);o.tilt-=o.hx*.9;}
@@ -131,7 +130,7 @@ function lifePose(st,ch,p,A,talk,sd,x,z,rot){
   else{if(!q||deep)return o;
     if(t>st.lt){if(st.lg){st.lg=null;st.lt=t+3+abs(sin(t+sd))*7*(1.3-h*.5);}else{const Q=IDLSET[ch.kz<.8?'k':ch.f?'w':'m'],L=Q[floor(h*97)%Q.length];st.li=((st.li||0)+1+floor(abs(sin(t*7+sd))*1.99))%L.length;st.lg=IDLES[L[st.li]];st.l0=t;st.lt=t+2.6+h*2.6+abs(sin(t*3))*1.8;}}
     g=st.lg;if(!g)return o;k=q;}
-  const u=t-(st.l0||0);
+  
   if(g.hd){o.yaw+=g.hd[0]*(h>.5?1:-1)*k;o.pit+=g.hd[1]*k;o.tilt+=g.hd[2]*k;}if(g.scan)o.yaw+=.62*g.scan*sin(t*1.1+sd)*k;if(g.no)o.yaw+=.3*sin(t*7);if(g.yes)o.pit+=.14*sin(t*7);
   o.ln+=(g.ln||0)*k;if(g.jerk)o.ln+=.05*g.jerk*max(0,sin(t*13))*max(0,sin(t*2.1));
   if(free&&(g.R||g.L)){const wob=g.sh?g.sh[0]*sin(t*g.sh[1]):0;o.w=k;if(g.R){o.R=[g.R[0]+wob,g.R[1]+wob*.4,g.R[2],g.R[3]];if(g.cross){const c=floor(t*2.2)%4;o.R[0]=[-1.5,-.75,-1.05,-1.05][c];o.R[2]=[.5,.5,.1,.75][c];}}if(g.L)o.L=[g.L[0]-wob,g.L[1]-wob*.4,g.L[2],g.L[3]];}

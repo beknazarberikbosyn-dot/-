@@ -39,7 +39,7 @@ function walkLead(dt){const w=WALK_PATH[min(A3.wi,WALK_PATH.length-1)],dw=hypot(
   if(A3.wi>=WALK_PATH.length-1&&dw<.3&&d<4.5)encounter();}
 function adFollow(dt){const d=hypot(P.x-AD.x,P.z-AD.z);if(d>2.4){const tx=P.x-sin(P.rot)*1.6+cos(P.rot)*1.1,tz=P.z-cos(P.rot)*1.6-sin(P.rot)*1.1;if(!goDir(AD,tx,tz,max(3.6,d*1.4),dt)&&d>9){AD.x=tx;AD.z=tz;}}else AD.rot=atan2(P.x-AD.x,P.z-AD.z);}
 // ---------------------------------------------------------------- 2. the old chapel: the brothers, Father Paul, the quarrel, the flight
-async function encounter(){A3.ph='enc';S.mode='talk';S.mark=null;const d=VO.doc,p=VO.paul,c=VO.cult,h=VO.hero;
+async function encounter(){A3.ph='enc';S.mode='talk';S.mark=null;const d=VO.doc,p=VO.paul,c=VO.cult;
   P.x=37;P.z=-8.4;AD.x=35.4;AD.z=-9.4;P.rot=-PI/2;AD.rot=-PI/2;
   const G=[[26.6,-5.4],[28.2,-4.6],[25.2,-4.8]];ENC.forEach((e,i)=>{e.x=e.hx=G[i][0];e.z=e.hz=G[i][1];e.rot=atan2(P.x-e.x,P.z-e.z);});A3.encShow=true;
   lookAt(27,1.5,-5);await wait(.6);
@@ -80,7 +80,7 @@ const M_hole=(()=>{const g=new Geo(0);g.bx(0,0,0,1.2,1.34,.02,H('#030405'));for(
 const M_rifle=(()=>{const g=new Geo(.01),wd=H('#5a3a22'),mt=H('#3a3c3e',.1);g.bx(0,-.09,-.3,.045,.11,.26,wd);g.bx(0,-.05,-.08,.042,.07,.26,wd);g.bx(0,-.04,.2,.036,.05,.32,wd);
   g.at(mM(mT(0,.0,-.12),mRx(PI/2)),()=>{g.cyl(0,0,0,.016,.016,.26,6,mt);g.cyl(0,.26,0,.011,.011,.62,6,mt);});g.bx(.03,-.005,-.09,.04,.012,.012,mt);g.bx(0,.02,.84,.008,.025,.012,mt);g.bx(0,-.06,-.04,.016,.05,.05,mt);return mesh(g);})();
 const M_rev=(()=>{const g=new Geo(.01),mt=H('#2e3032',.15),wd=H('#4a2e1a');g.cyl(0,-.2,.02,.009,.009,.2,6,mt);g.cyl(0,-.06,.02,.022,.022,.05,6,mt);g.bx(0,-.03,-.04,.022,.05,.1,wd);g.bx(0,-.02,.0,.012,.03,.03,mt);return mesh(g);})();
-const M_chair=modelMesh('chair')||(()=>{const g=new Geo(.02);g.bx(0,0,0,.45,.45,.45,PAL.wood);return mesh(g);})();
+const M_chair=modelMesh('chair');
 const chairStop=col(268.75,-28.98,269.25,-28.46,.95);
 chairStop.off=true;
 function drawDoorChair(){
@@ -119,7 +119,7 @@ function defTick(dt){if(!DEF.on||S.mode!=='play')return;DEF.t+=dt;RIF.cd-=dt;
     DEF.next=lerp(5.2,2.1,DEF.t/DEF.dur)*(.75+Math.random()*.5);}
   for(const c of DEF.cul){const w=DWIN[c.w];
     if(c.st==='sill'){c.t+=dt;const k=min(1,c.t/5);c.x=w.x+w.n[0]*(.3+1.1*k);c.z=w.z+w.n[1]*(.3+1.1*k);c.y=k<.85?.86:(v=>.86*(1-v*v)+.12*sin(PI*v))((k-.85)/.15);if(k>=1){c.st='in';c.y=0;}}
-    else if(c.st==='in'){const dp=hypot(P.x-c.x,P.z-c.z),dd=hypot(AD.x-c.x,AD.z-c.z),toDoc=c.goDoc??(c.goDoc=Math.random()<.45);   // some go for the hero, some for the doctor
+    else if(c.st==='in'){const toDoc=c.goDoc??(c.goDoc=Math.random()<.45);   // some go for the hero, some for the doctor
       const tx=toDoc?AD.x:P.x,tz=toDoc?AD.z:P.z,dx=tx-c.x,dz=tz-c.z,d=hypot(dx,dz)||.01;c.rot=atan2(dx,dz);c.atk-=dt;c.mv=0;
       if(d>1.2){const s=2.2*dt;const ox=c.x,oz=c.z;if(!moveC(c,dx/d*s,dz/d*s,.3))moveC(c,-dz/d*s,dx/d*s,.3);const ds=hypot(c.x-ox,c.z-oz);c.mv=+(ds>0);c.ph+=ds*3.1;}
       else if(c.atk<=0&&S.mode==='play'){c.atk=1.4;c.swing=.3;SFX.swing();if(toDoc){DEF.adHp-=20;SFX.hurt();S.shake=.15;if(DEF.adHp<=0){defFail();return;}if(!sub)say('Доктор Бернсон','Крейн! Помогите!',{pitch:120,vol:.3,dur:1.4});}else damage(15,null);}
@@ -172,7 +172,7 @@ addInter(290,-1.9,3,'Броситься на Пола',()=>{LUNGE.go=true;},()=>
 async function chapelScene(){A3.ph='chapel';S.inside='chapel';S.tied=true;setObj('Старая часовня отца Пола.');P.x=290;P.z=-1.9;P.rot=PI;S.kneel=true;CAM.pitch=.12;
   Object.assign(PAUL,{show:true,x:290,z:-4.4,rot:0,walk:null});Object.assign(AD,{show:true,x:288.8,z:-2,rot:PI,walk:null,pose:'kneel'});Object.assign(MATT,{show:true,x:291.2,z:-2,rot:PI,walk:null,kneel:true});
   ESCN.forEach((n,i)=>Object.assign(n,{show:true,x:288.6+i*2.8,z:1.4,rot:PI,walk:null}));camSnap();$('fade').style.transitionDuration='1100ms';$('fade').style.opacity=0;await wait(1);
-  const p=VO.paul,d=VO.doc;lookAt(PAUL.x,1.6,PAUL.z);
+  const p=VO.paul;lookAt(PAUL.x,1.6,PAUL.z);
   await say('Отец Пол','На колени. Все трое. *братьям* А вы — выйдите. Ждите снаружи.',p);
   ESCN[0].walk=[289.4,6.6];ESCN[1].walk=[290.6,6.6];await wait(2.6);SFX.door();ESCN.forEach(n=>n.show=false);
   await say('Отец Пол','Ты всю жизнь думал, что ты один такой, Эдмунд. Избранный. Мальчик, которого Он выловил со дна.',p);
@@ -224,7 +224,7 @@ function drawAct3(){const t=S.t;
 // the rifle in first person: both hands on it, kick on the shot
 function drawFpRifle(e,f,r,up){const k=RIF.kick,b=vAdd(e,vAdd(vAdd(vSc(r,.15),vSc(up,-.2+k*.02)),vSc(f,.3-k*.07))),X=vSc(r,-1);
   const M=[X[0],X[1],X[2],0,up[0],up[1],up[2],0,f[0],f[1],f[2],0,b[0],b[1],b[2],1];draw(M_rifle,M,0);
-  const ch=CH.hero,sp1=vAdd(e,vAdd(vAdd(vSc(r,.3),vSc(up,-.48)),vSc(f,-.05))),sp2=vAdd(e,vAdd(vAdd(vSc(r,-.26),vSc(up,-.46)),vSc(f,-.02)));
+  const sp1=vAdd(e,vAdd(vAdd(vSc(r,.3),vSc(up,-.48)),vSc(f,-.05))),sp2=vAdd(e,vAdd(vAdd(vSc(r,-.26),vSc(up,-.46)),vSc(f,-.02)));
   fpArm(sp1,mP(M,[0,-.08,-.14]),1,up,f,false,1.35,vNorm(vAdd(vSc(up,-1),vSc(f,.35))));fpArm(sp2,mP(M,[-.01,-.07,.3]),-1,up,f,false,1.0,vNorm(vAdd(vSc(up,-.7),vSc(r,.7))));
   if(RIF.flash>0){const mz=mP(M,[0,.0,.9]);for(let i=0;i<4;i++)PT.add(5,mz[0],mz[1],mz[2],f[0]*4+rr(-1,1),f[1]*4+rr(-1,1),f[2]*4+rr(-1,1),.05,.12,[1,.85,.4,1],0);}}
 function act3Hud(c,w,h){if(!DEF.on||S.mode!=='play')return;

@@ -1,8 +1,8 @@
-"""Tripo-модель Ктулху -> скелет + веса -> JSON для игры (src/models.js, ключ 'cth_full').
+"""Tripo-модель Ктулху -> скелет + веса -> JSON для игры (src/models.html, ключ 'cth_full').
 
 Запуск внутри Blender (модель Tripo уже импортирована, объект 'tripo_node_...'):
     exec(open('<repo>/tools/tripo_cthulhu.py').read()); prepare(); rig(); export('<out.json>')
-Потом: python3 tools/addmodel.py <out.json>   (вливает модель в src/models.js)
+Потом: python3 tools/addmodel.py <out.json>   (вливает модель в src/models.html)
 
 Оси Blender: Z вверх, морда смотрит в -Y. В игре: Y вверх, морда в -Z (как у старого рига Ктулху).
 Суставы заданы в «клетках» сетки: 1 клетка = 0.05 м Blender = 5 игровых единиц, отсчёт от центра модели C.
