@@ -38,9 +38,9 @@ HOUSES.forEach((b,i)=>{const[x0,z0,x1,z1,o]=b;BLD.push([x0,z0,x1,z1]);const cx=(
   if(o.lit)LAMPS.push([cx,1.6,z1+1.2,6,[.7,.45,.2]]);});
 
 // --- trees
-const TREES=[];
+const TREES=[],hash2=(x,z)=>{const h=sin(x*91.17+z*37.71)*15731.743;return h-floor(h);};   // a choice tied to the place: it does not consume rnd() and never shifts the layout
 function tree(x,z,s=1,c=true,G=W){const v=floor(abs(sin(x*12.9898+z*78.233))*43758)%7;TREES.push([x,z,s]);
-  const name=G===FAR?(v===6?'pine_dead':'pine_lo'):v<3?'pine_'+'abc'[v]:v<5?'pine_'+'ab'[v-3]:v===5?'pine_c':'pine_dead';
+  const q=hash2(x,z),name=G===FAR?(v===6?'pine_dead':'pine_lo'):z>30&&q<.6?'pine_w':v===6?(q<.4?'oak_dead':'pine_dead'):v===5?(q<.45?'birch':'pine_c'):'pine_'+'abc'[v%3];
   prop(name,x,0,z,(x*7.3+z*3.1)%6.28,s,{k:.92+((x*13+z*7)%10)/60},()=>{const pc=H(PAL.pine[floor(rnd()*3)]);G.cyl(0,0,0,.22,.16,1.4,5,PAL.trunk);for(let i=0;i<3;i++)G.cyl(0,(1.1+i*1.25),0,(1.7-i*.42),0,1.9,6,pc);},G);
   if(c)col(x-.3,z-.3,x+.3,z+.3,6);}
 function crate(x,z,s=1.1,ry=0){prop(rnd()<.5?'crate_a':'crate_b',x,0,z,ry,s/1.1,null,()=>{W.bx(0,0,0,1.1,1.1,1.1,PAL.wood);W.bx(0,1.1*.45,0,1.16,.1,1.16,PAL.woodD);});col(x-s/2,z-s/2,x+s/2,z+s/2,1.1);}
@@ -59,16 +59,16 @@ const ROADS=[[-28,-330,-28,-6,2.4],[-138,-8,61,-8,2.4],[10,-8,10,47,2.4],[-138,4
 function segD(x,z,s){const dx=s[2]-s[0],dz=s[3]-s[1],t=clamp(((x-s[0])*dx+(z-s[1])*dz)/(dx*dx+dz*dz),0,1);return hypot(x-s[0]-dx*t,z-s[1]-dz*t);}
 function roadW(x,z){let w=0;const n=(fbm(x*.35,z*.35)-.5)*1.4;for(const s of ROADS){const d=segD(x,z,s)+n;w=max(w,1-sstep(s[4]-.7,s[4]+.8,d));}
   if(x>-50&&x<-30.5&&z>-24.5&&z<-11.5)w=max(w,1-sstep(-.5,1.2,max(-50-x,x+30.5,-24.5-z,z+11.5)+n*.6));return w;}
-const GC={g1:H('#2c4a35'),g2:H('#3e5c3b'),dry:H('#55603e'),moss:H('#263d2e'),road:H('#544a3e'),rut:H('#3d362e'),sand:H('#7b7056'),wet:H('#4f4b3e'),lot:H('#4a4743'),forest:H('#2a3828'),needle:H('#463b2c')};
+const GC={g1:H('#35452f'),g2:H('#46573a'),dry:H('#55603e'),moss:H('#2c3c28'),road:H('#544a3e'),rut:H('#3d362e'),sand:H('#7b7056'),wet:H('#4f4b3e'),lot:H('#4a4743'),forest:H('#2a3828'),needle:H('#463b2c')};
 function groundCol(x,z){const n1=fbm(x*.06,z*.06),n2=fbm(x*.21+50,z*.21),n3=VN(x*.9,z*.9);
   let c=vLerp(GC.g1,GC.g2,sstep(.35,.7,n1));c=vLerp(c,GC.dry,sstep(.55,.85,n2)*.7);c=vLerp(c,GC.moss,sstep(.6,.9,1-n1)*.5);
   const forest=sstep(-41,-48,z)+sstep(58,64,x)+sstep(-134,-140,x);c=vLerp(c,vLerp(GC.forest,GC.needle,n3*.6),clamp(forest,0,1)*.85);
   if(x>38&&x<58&&z>-3&&z<14)c=vLerp(c,GC.moss,.55);
   if(x>-100&&x<-80&&z>-4.5&&z<14)c=vLerp(c,GC.lot,.75*(1-sstep(.4,1,fbm(x*.5,z*.5))*.4));   // the cobbled market square
   if(x>-136&&x<-118&&z>8&&z<18)c=vLerp(c,GC.dry,.6);   // the trodden schoolyard
-  const r=roadW(x,z);if(r>0){let rc=vLerp(GC.road,GC.rut,sstep(.3,.8,n3)*.5);if(x>-50&&x<-30&&z>-24&&z<-12)rc=GC.lot;c=vLerp(c,rc,r);}
+  const r=roadW(x,z);let rw=0;if(r>0){rw=r;let rc=vLerp(GC.road,GC.rut,sstep(.3,.8,n3)*.5);if(x>-50&&x<-30&&z>-24&&z<-12)rc=GC.lot;c=vLerp(c,rc,r);}
   const sd=sstep(43.2,45.2,z+(n2-.5)*1.5);if(sd>0)c=vLerp(c,vLerp(GC.sand,GC.wet,sstep(45.6,47,z)),sd);
-  return[c[0],c[1],c[2],0];}
+  if(x>-100&&x<-80&&z>-4.5&&z<14)rw=max(rw,.75);return[c[0],c[1],c[2],clamp(rw,0,1)];}   // the fourth channel is the trodden share: gravel, ruts and puddles
 function groundH(x,z){return(fbm(x*.18,z*.18)-.5)*.12*(1-roadW(x,z)*.7)-(z>45.8?(z-45.8)*.12:0);}
 function groundGrid(x0,x1,z0,z1,st){const nx=Math.round((x1-x0)/st),nz=Math.round((z1-z0)/st),Pp=[],Cc=[];
   for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=x0+i*st,z=z0+j*st;Pp.push([x,groundH(x,z),z]);Cc.push(groundCol(x,z));}
@@ -165,13 +165,20 @@ col(-300,-400,-141.5,400,0);col(63.5,-400,112,400,0);col(112,18,300,400,0);col(-
 
 // --- MOTEL (roofless, Sims-style cutaway)
 const MW=H('#7f7462'),MW2=H('#71675a'),WAIN=H('#4f3d2c'),PAPER=H('#6d6a55');
-function wall(x0,z0,x1,z1,h=2.7,c=MW){const sx=max(.3,x1-x0),sz=max(.3,z1-z0),cx=(x0+x1)/2,cz=(z0+z1)/2;W.bx(cx,0,cz,sx,h,sz,c);
-  if(h>2){W.bx(cx,0,cz,sx+.06,1,sz+.06,WAIN);W.bx(cx,1,cz,sx+.08,.07,sz+.08,PAL.woodD);}W.bx(cx,0,cz,sx+.1,.14,sz+.1,PAL.woodD);
-  W.bx(cx,h,cz,max(.36,x1-x0+.06),.08,max(.36,z1-z0+.06),PAL.woodD);col(min(x0,x1)-.15,min(z0,z1)-.15,max(x0,x1)+.15,max(z0,z1)+.15,3);}
+// a wall panel: wainscot boards, rails and a cornice, or (o.stone) blocks of split stone; o.c — the middle of the room: only the side facing it is dressed
+function wallBody(G,x0,z0,x1,z1,h,c,o={}){const sx=max(.3,x1-x0),sz=max(.3,z1-z0),cx=(x0+x1)/2,cz=(z0+z1)/2,al=x1-x0>z1-z0,L=al?sx:sz;G.bx(cx,0,cz,sx,h,sz,c);
+  // the sides a visitor can see: towards o.c (the middle of the room), or both for a partition
+  const sides=o.c?[al?(o.c[1]>cz?1:-1):(o.c[0]>cx?1:-1)]:[1,-1];
+  if(o.stone){for(const s of sides){const n=max(1,Math.round(L/1.5)),w=L/n;for(let i=0;i<n;i++){const u=-L/2+w*(i+.5),y=(i*7+floor(abs(cx+cz)))%3;G.at(mM(al?mT(cx+u,0,cz+s*sz/2):mT(cx+s*sx/2,0,cz+u),mRy(al?(s>0?0:PI):s*PI/2),mS(w/1.5,h/3,1)),()=>G.model(y%2?'wall_stone2':'wall_stone'));}}
+    G.bx(cx,0,cz,sx+.16,.12,sz+.16,H('#2f3433'));}
+  else{if(h>2){const wn=.21,nb=max(1,Math.round(L/wn)),bw=L/nb;for(const s of sides)for(let i=0;i<nb;i++){const u=-L/2+bw*(i+.5),k=.9+.2*((i*37%11)/11),q=[WAIN[0]*k,WAIN[1]*k,WAIN[2]*k,0,MTL.wood];if(al)G.bx(cx+u,.1,cz+s*(sz/2+.012),bw-.012,.9,.026,q);else G.bx(cx+s*(sx/2+.012),.1,cz+u,.026,.9,bw-.012,q);}
+      G.bx(cx,1,cz,sx+.1,.05,sz+.1,PAL.woodD);G.bx(cx,1.05,cz,sx+.06,.03,sz+.06,PAL.wood);G.bx(cx,h-.1,cz,sx+.1,.1,sz+.1,PAL.woodD);G.bx(cx,h-.15,cz,sx+.05,.05,sz+.05,PAL.wood);}G.bx(cx,0,cz,sx+.09,.13,sz+.09,PAL.woodD);}
+  G.bx(cx,h,cz,max(.36,x1-x0+.06),.08,max(.36,z1-z0+.06),o.stone?H('#3a403e'):PAL.woodD);col(min(x0,x1)-.15,min(z0,z1)-.15,max(x0,x1)+.15,max(z0,z1)+.15,3);}
+const wall=(x0,z0,x1,z1,h=2.7,c=MW)=>wallBody(W,x0,z0,x1,z1,h,c);
 // plank floor
 for(let x=-61.8;x<-40.2;x+=.42)W.bx(x+.2,0,-32,.4,.05,12,H(['#6a553c','#5f4b35','#735c41'][floor(rnd()*3)]));
 prop('rug',-44,.06,-30.4,0,1,null,null);prop('rug',-58.4,.06,-33.6,PI/2,.8,{pal:{rug:H('#4a2b2b')}},null);
-wall(-62,-38,-59.2,-38);wall(-57.8,-38,-40,-38);W.bx(-58.5,0,-38,1.4,.9,.3,MW);W.bx(-58.5,2.1,-38,1.4,.6,.3,MW);W.bx(-58.5,1.5,-38,1.3,1.1,.06,H('#243a40',.25));W.bx(-58.5,.9,-37.82,1.5,.08,.2,PAL.woodD);col(-59.3,-38.15,-57.7,-37.85,3);
+wall(-62,-38,-59.2,-38);wall(-57.8,-38,-40,-38);W.bx(-58.5,0,-38,1.4,.9,.3,MW);W.bx(-58.5,2.1,-38,1.4,.6,.3,MW);W.bx(-58.5,1.5,-38,1.3,1.1,.06,H('#243a40',.25));W.bx(-58.5,.9,-37.82,1.5,.08,.2,PAL.woodD);prop('curtain_win',-58.5,1.6,-37.83,0,[1.05,1,1],null,null);col(-59.3,-38.15,-57.7,-37.85,3);
 wall(-62,-38,-62,-26);wall(-40,-38,-40,-26);
 wall(-62,-26,-44.7,-26,2.7,MW2);wall(-43.3,-26,-40,-26,2.7,MW2);W.bx(-44,2.05,-26,1.4,.65,.3,MW2);
 wall(-62,-29,-59.1,-29,2.7,MW2);wall(-57.9,-29,-52.1,-29,2.7,MW2);wall(-50.9,-29,-48,-29,2.7,MW2);W.bx(-58.5,2.05,-29,1.2,.65,.3,MW2);W.bx(-51.5,2.05,-29,1.2,.65,.3,MW2);
@@ -185,11 +192,14 @@ prop('counter',-43.5,0,-33,0,1,null,()=>{W.bx(0,0,0,5,1.05,.9,PAL.wood);W.bx(0,1
 prop('keyboard',-41,0,-37.3,0,1,null,()=>{W.bx(0,0,0,1.4,2.2,.5,PAL.woodD);for(let i=0;i<6;i++)W.bx(-.5+(i%3)*.5,1+floor(i/3)*.5,.3,.12,.25,.05,H('#c9a23a',.5));});
 prop('bell',-42.2,1.13,-33,0,1,null,null);prop('ledger',-44.6,1.13,-33,.2,1,null,null);prop('table_lamp',-45.6,1.13,-33.1,0,1,null,null);
 prop('bed',-60.4,0,-35.6,0,1,null,()=>{W.bx(0,0,0,2,.55,3.6,H('#5a6a6a'));W.bx(0,.55,-1.3,1.6,.2,.8,H('#b9b4a4'));W.bx(0,0,-1.9,2.1,1.1,.14,PAL.woodD);});col(-61.5,-37.5,-59.3,-33.8,1);
-prop('nightstand',-56.2,0,-30.2,0,1,null,()=>{W.bx(0,0,0,1.2,.8,1,PAL.wood);});col(-56.8,-30.7,-55.6,-29.7,1);
+prop('nightstand',-56.2,0,-30.2,0,[1,1.29,1],null,()=>{W.bx(0,0,0,1.2,.8,1,PAL.wood);});col(-56.8,-30.7,-55.6,-29.7,1);
 prop('book',-56.2,.8,-30.2,.3,1,null,()=>W.bx(0,0,0,.5,.1,.36,H('#3a1f1f')));prop('candle',-56.55,.8,-29.95,0,1,null,null);
 prop('bed',-49.5,0,-36,0,.95,{pal:{blanket:H('#6a5a5a')}},()=>{W.bx(0,0,0,2,.55,3.4,H('#6a5a5a'));});col(-50.6,-37.7,-48.4,-34.3,1);prop('nightstand',-53.8,0,-37,0,.85,null,()=>W.bx(0,0,0,1,.8,1,PAL.wood));col(-54.3,-37.5,-53.3,-36.5,1);
 prop('wardrobe',-61.4,0,-30.4,PI/2,1,null,null);col(-61.9,-31.2,-60.9,-29.6,2);prop('armchair',-41.2,0,-28.2,-2.4,1,null,null);col(-41.8,-28.8,-40.6,-27.6,1);
 prop('chair',-50.4,0,-30,2.2,1,null,null);
+prop('pic_ship',-51.5,1.75,-37.82,0,1,null,null);prop('pic_coast',-61.82,1.7,-33,PI/2,1,null,null);prop('mirror',-55.18,1.6,-31.2,-PI/2,.9,null,null);prop('coatrack',-55.5,0,-37.4,.4,1,null,null);prop('basin',-52.6,0,-37.55,0,.95,null,null);
+prop('clock_tall',-47.6,0,-34.6,PI/2,1,null,null);col(-47.8,-35,-47.3,-34.2,2);prop('pic_man',-43,1.8,-37.82,0,1,null,null);prop('wallmap',-47.82,1.75,-31.4,PI/2,.8,null,null);prop('curtain_win',-40.18,1.6,-33.6,-PI/2,1,null,null);prop('curtain_win',-41.7,1.6,-26.2,PI,1,null,null);
+prop('candle',-60.9,.9,-37.86,0,1,null,null);prop('hanglamp',-44,2.6,-30.2,0,1,null,null);prop('hanglamp',-58.5,2.6,-32.4,0,1,null,null);prop('hanglamp',-51.5,2.6,-33.4,0,1,null,null);prop('mug',-42.9,1.13,-33.1,1,1,null,null);prop('papers',-43.7,1.13,-32.95,PI,.8,null,null);prop('plates',-53.8,.54,-37,1,1,null,null);prop('sacks',-40.9,0,-30,-.4,.9,null,null);col(-41.4,-30.5,-40.4,-29.6,1);
 LAMPS.push([-44,2.4,-31,10,[1,.7,.4]],[-58.5,2.4,-33,7.5,[.9,.62,.36]],[-51.5,2.4,-34,6,[.8,.5,.3]]);
 // motel sign
 prop('motel_sign',-36,0,-25.5,0,1,null,()=>{W.cyl(0,0,0,.1,.1,3.6,5,PAL.dark);W.bx(0,3.1,0,2.6,1,.16,H('#263238'));W.bx(0,3.1,.1,2.3,.7,.06,H('#e0503a',.9));});LAMPS.push([-36,3,-24.6,9,[.9,.3,.22]]);col(-36.15,-25.65,-35.85,-25.35,1);
@@ -216,12 +226,19 @@ function bladeTuft(x,z,s,hue){const n=5+floor(rnd()*4),gy=groundH(x,z);for(let i
    const sand=z>44.2,dense=fbm(x*.12,z*.12);if(rnd()>dense*1.3)continue;
    const v=rnd(),s=rr(.8,1.35)*(sand?.8:1);
    if(sand){if(!VEG.at(mM(mT(x,groundH(x,z),z),mRy(rnd()*6.28),mS(s,s,s)),()=>VEG.model('reeds',{sway:1})))bladeTuft(x,z,s*1.4,H('#7c7650'));}
-   else if(v<.04){prop('bush_'+'ab'[floor(rnd()*2)],x,groundH(x,z),z,rnd()*6.28,s,{sway:.35},()=>bladeTuft(x,z,s*1.6,HUES[3]),VEG);}
+   else if(v<.04){prop('bush_'+'abc'[(floor(rnd()*2)+floor(hash2(x,z)*2))%3],x,groundH(x,z),z,rnd()*6.28,s,{sway:.35},()=>bladeTuft(x,z,s*1.6,HUES[3]),VEG);}
    else if(v<.09){prop('fern',x,groundH(x,z),z,rnd()*6.28,s,{sway:.8},()=>bladeTuft(x,z,s*1.2,HUES[0]),VEG);}
-   else if(v<.11){prop('flower',x,groundH(x,z),z,rnd()*6.28,s,{sway:1},()=>bladeTuft(x,z,s,H('#8c8a6a')),VEG);}
+   else if(v<.11){prop(hash2(x,z)<.45?'heather':'flower',x,groundH(x,z),z,rnd()*6.28,s,{sway:1},()=>bladeTuft(x,z,s,H('#8c8a6a')),VEG);}
    else if(v<.13){prop('mushroom',x,groundH(x,z),z,rnd()*6.28,s,null,null,VEG);}
-   else{const nm='grass_'+'abc'[floor(rnd()*3)];if(!VEG.at(mM(mT(x,groundH(x,z),z),mRy(rnd()*6.28),mS(s,s,s)),()=>VEG.model(nm,{sway:1,k:.85+rnd()*.35})))bladeTuft(x,z,s,HUES[floor(rnd()*HUES.length)]);}
+   else{const nm='grass_'+(hash2(x,z)<.3?'d':'abc'[floor(rnd()*3)]);if(!VEG.at(mM(mT(x,groundH(x,z),z),mRy(rnd()*6.28),mS(s,s,s)),()=>VEG.model(nm,{sway:1,k:.85+rnd()*.35})))bladeTuft(x,z,s,HUES[floor(rnd()*HUES.length)]);}
    n++;}}
+
+// forest floor: stumps, fallen trunks, boulders and leaf litter; ivy on old walls. Placed by hash2, so the layout of everything else stays as it was
+{const free=(x,z,r)=>{if(roadW(x,z)>.05)return false;for(const b of BLD)if(x>b[0]-r&&x<b[2]+r&&z>b[1]-r&&z<b[3]+r)return false;for(const c of cols)if(c.h>.3&&x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return false;return true;};
+ for(let i=0;i<TREES.length;i++){const[x,z,s]=TREES[i],h=hash2(z,x);if(z<-48.5||x<-143||x>65)continue;prop('litter',x+(h-.5)*1.4,groundH(x,z)+.005,z+.5-h,h*6,1+h*.8,null,null,VEG);
+  if(h<.1&&free(x+1.7,z+1.1,.9)){prop('logfall',x+1.7,groundH(x,z),z+1.1,h*60,.9+h*2);col(x+.9,z+.5,x+2.5,z+1.7,.5);}else if(h>.88&&free(x-1.5,z+.8,.6)){prop('stump',x-1.5,groundH(x,z),z+.8,h*40,.9+(h-.88)*3);col(x-1.8,z+.5,x-1.2,z+1.1,.5);}
+  else if(h>.76&&h<.8&&free(x+1.5,z-1.2,1)){prop('rock_d',x+1.5,groundH(x,z)-.12,z-1.2,h*50,.75+(h-.76)*9);col(x+.9,z-1.8,x+2.1,z-.6,1.2);}}
+ BLD.forEach((b,i)=>{if(i%3!==1||RUINED.includes(i))return;const w=b[3]-b[1],h=hash2(b[0],b[1]);if(h<.5)prop('ivy',b[0]-.09,0,b[1]+w*(.3+h*.6),-PI/2,[1,.95+h*.3,1]);else prop('ivy',b[2]+.09,0,b[1]+w*(h*.6),PI/2,[1.1,h*1.2+.2,1]);});}
 
 // --- nav grid
 const GX0=-142,GZ0=-48,GW=206,GH=132;const blocked=new Uint8Array(GW*GH);
@@ -248,5 +265,5 @@ function los(x0,z0,x1,z1,low){const dx=x1-x0,dz=z1-z0;for(let i=0;i<cols.length;
     if(abs(dx)<1e-6){if(x0<c.x0||x0>c.x1)continue;}else{let a=(c.x0-x0)/dx,b=(c.x1-x0)/dx;if(a>b){const t=a;a=b;b=t;}t0=max(t0,a);t1=min(t1,b);if(t0>t1)continue;}
     if(abs(dz)<1e-6){if(z0<c.z0||z0>c.z1)continue;}else{let a=(c.z0-z0)/dz,b=(c.z1-z0)/dz;if(a>b){const t=a;a=b;b=t;}t0=max(t0,a);t1=min(t1,b);if(t0>t1)continue;}
     return false;}return true;}
-const M_world=mesh(W),M_far=mesh(FAR),M_ground=mesh(GR),M_sea=mesh(SEA),M_veg=mesh(VEG);
+const M_world=mesh(W,false,16),M_far=mesh(FAR,false,32),M_ground=mesh(GR,true,24),M_sea=mesh(SEA,true,60),M_veg=mesh(VEG,true,16);for(const g of[W,FAR,GR,SEA,VEG])g.free();
 for(const k in GONE)GONE[k].m=mesh(GONE[k].g);

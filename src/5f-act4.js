@@ -297,28 +297,15 @@ async function barricade(){A4.ph='bar';S.mode='talk';S.mark=null;const hv=VO.her
 // ---------------------------------------------------------------- 5. episode 3, the clerk's room behind the altar: twenty years of lies (text: T5)
 Object.assign(ROOMS,{vestry:{x0:302,z0:-5.2,x1:314,z1:6.3,amb:[.36,.32,.27],fog:[.03,.026,.022],mist:.1}});
 {const r=ROOMS.vestry,W1=H('#8b7b63'),W2=H('#7b6d57'),wd=PAL.wood,wd2=PAL.woodD,pp=H('#e6dcc0');
- IG.bx(308,-.12,0,44,.06,34,H('#030506'));iTiles(302,-5.2,314,6.3,['#5a4a3a','#52443a','#60503f']);iShell(r,3,W1,W2);iDoor(302.1,0,PI/2);
- IG.bx(308.6,0,1.6,3,.78,1.2,wd2);IG.bx(308.6,.78,1.6,3.2,.06,1.4,wd);IG.bx(308.6,0,2.9,.7,.5,.7,wd2);IG.bx(308.6,.5,3.15,.7,.5,.08,wd);   // desk, chair
- IG.bx(308.2,.84,1.3,.7,.06,.5,H('#5a2a2a'));IG.bx(308.2,.9,1.3,.64,.03,.44,pp);IG.bx(310.2,.84,1.5,.5,.03,.38,pp);IG.cyl(309.4,.84,1.9,.06,.06,.3,6,H('#b08d3c',.3));
- for(let k=0;k<4;k++){IG.bx(305.5,.4+k*.62,-4.8,3.6,.05,.5,wd);for(let i=0;i<14;i++)IG.bx(303.9+i*.25,.46+k*.62,-4.8,.19,.5-(i%3)*.04,.34,H(['#4a3626','#3a2c24','#5a4630','#2f3a34','#6a2c2c'][(i*3+k)%5]));}   // shelves of ledgers
- IG.bx(312.4,0,-4.4,2,1.9,.8,H('#3e3228'));for(const k of [0,2])IG.bx(312.4,.2+k*.58,-3.98,1.8,.5,.04,H('#2f261e'));
+ IG.bx(308,-.12,0,44,.06,34,H('#030506'));iPlanks(302,-5.2,314,6.3,['#5a4a3a','#52443a','#60503f']);iShell(r,3,W1,W2);iDoor(302.1,0,PI/2);
+ ip('desk',308.6,0,1.6,0,[1.52,1,1.3],null,()=>IG.bx(0,0,0,3,.84,1.3,wd2));ip('chair',308.6,0,2.85,PI,1,null,null);   // desk, chair
+ ip('ledger',308.2,.815,1.3,PI,1.25,null,null);iPapers(309.7,.815,1.55,.2,.9);ip('bookpile',307.4,.815,1.85,.5,1,null,null);
+ for(const x of[304.45,306.8])ip('bookcase',x,0,-4.82,0,1,null,()=>IG.bx(0,0,0,2.3,2.5,.36,wd));   // shelves of ledgers
+ for(const x of[311.95,312.82])ip('filecab',x,0,-4.55,0,[1,1.15,1],null,()=>IG.bx(0,0,0,.85,1.6,.7,H('#3e3228')));
  IG.bx(302.12,.9,-4,.05,1.3,1.8,H('#8a7050'));for(let k=0;k<6;k++)IG.bx(302.17,1.15+(k%3)*.3,-4.6+(k*.31)%1.6,.02,.22,.17,pp);   // the cork board and the clippings
- IG.bx(313,0,4.4,1.4,.4,2.4,wd2);IG.bx(313,.4,4.4,1.3,.14,2.2,H('#6a6a62'));IG.bx(313.4,.54,5.2,.5,.1,.6,pp);   // a cot with a grey blanket
- IG.cyl(303.6,0,5.6,.2,.2,.9,6,wd2);for(const[x,z]of[[305,5.2],[306.4,5.7]])IG.bx(x,0,z,.9,.5,.7,wd);
- // Brass fittings, candle saucer, pen and ruled pages.
- const brass=H('#bb9450',.08),ink=H('#372a25');
- for(const k of [0,2])for(const x of [312,312.8]){
-   IG.cyl(x,.44+k*.58,-3.91,.045,.045,.055,8,brass);
-   IG.bx(x,.46+k*.58,-3.9,.14,.024,.05,brass);
- }
- for(let i=0;i<9;i++)IG.bx(308.19,.931,1.15+i*.034,.42-.035*(i%4),.002,.006,ink);
- IG.bx(307.91,.934,1.3,.018,.004,.42,H('#813832'));
- IG.cyl(309.4,.842,1.9,.145,.12,.034,16,brass);
- IG.cyl(309.4,1.14,1.9,.012,.005,.055,6,ink);
- IG.sph(309.4,1.21,1.9,.024,.064,.024,H('#ffd98a',1),7,4);
- IG.cyl(308.9,.842,1.5,.076,.06,.105,10,H('#152128'));
- IG.cyl(308.9,.947,1.5,.045,.045,.028,10,brass);
- for(const x of [303.7,305.5,307.3])IG.bx(x,0,-4.82,.09,2.65,.56,wd2);
+ ip('cot',313,0,4.4,PI,1,null,()=>IG.bx(0,0,0,1.4,.55,2.4,wd2));   // a cot with a grey blanket
+ ip('coatrack',303.6,0,5.6,.3,1,null,null);for(const[x,z]of[[305,5.2],[306.4,5.7]])ip('crate_a',x,0,z,x,.6,null,()=>IG.bx(0,0,0,1.1,1,1.1,wd));iLampH(308.6,2.92,1);ip('pic_man',310.4,1.75,-5.02,0,1,null,null);ip('curtain_win',311,1.6,6.14,PI,1,null,null);
+ ip('candelabra',313.4,0,-1.6,0,1,null,null);iCol(313.2,-1.8,313.6,-1.4,1.4);ip('candle',309.4,.815,1.9,0,1.4,null,null);ip('inkset',308.95,.815,1.15,0,1,null,null);
  LAMPS.push([309.4,1.32,1.9,2.3,[1,.55,.22]]);
  LAMPS.push([308.6,1.9,1.2,9,[1,.74,.46]],[304,2.4,-4,5,[.8,.7,.5]]);iCol(307,.9,310.2,2.4,.9);iCol(303.4,-5.2,308,-4.4,2);iCol(311.3,-5.2,313.5,-3.9,2);iCol(312.3,2.2,314,6.15,.5);}
 addInter(220.4,-43.7,1.7,'Войти в вестиарий',()=>enterRoom('vestry',303.7,0,PI/2),()=>S.inside==='church'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'));

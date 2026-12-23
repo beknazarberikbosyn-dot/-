@@ -59,18 +59,17 @@ const SKN=(()=>{const D=typeof MODELS!=='undefined'&&MODELS.cth_full,M=D&&D.w&&g
   const P=M.pos,nv=P.length/3,ix=M.idx,nt=ix.length/3,bn=D.bn,bi={};bn.forEach((n,i)=>bi[n]=i);
   const B=bn.map(n=>({n,p:D.b[n].p?bi[D.b[n].p]:-1,h:D.b[n].h,t:D.b[n].t}));
   // static vertex data (rest pose) + bone indices/weights per corner; the vertex shader does the skinning
-  const g=new Geo(0);g.grow(nt*39);const VC=D.vc&&b64(D.vc,Uint8Array),W=b64(D.w,Uint8Array),sd=new Float32Array(nt*18);let nc=0;
+  const g=new Geo(0);g.grow(nt*VST*3);const VC=D.vc&&b64(D.vc,Uint8Array),W=b64(D.w,Uint8Array),sd=new Float32Array(nt*18);let nc=0;
   const sn=new Float32Array(nv*3);for(let v=0;v<nv;v++)sn.set(vNorm([M.sn[v*3],M.sn[v*3+1],M.sn[v*3+2]]),v*3);
   for(let t=0;t<nt;t++){const f=[ix[t*3],ix[t*3+1],ix[t*3+2]];
     for(const v of f){const o=M.ao[v]/255*.62+.38,n=[sn[v*3],sn[v*3+1],sn[v*3+2]],col=VC?[VC[v*3]/255,VC[v*3+1]/255,VC[v*3+2]/255]:M.pal[M.tc[t]];
       g.vert([P[v*3],P[v*3+1],P[v*3+2]],n,[col[0]*o,col[1]*o,col[2]*o,0],n);for(let k=0;k<3;k++){sd[nc*6+k]=W[v*6+k];sd[nc*6+3+k]=W[v*6+3+k]/255;}nc++;}}
-  const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,g.v.subarray(0,g.n),gl.STATIC_DRAW);
-  const sb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,sb);gl.bufferData(gl.ARRAY_BUFFER,sd,gl.STATIC_DRAW);
+  const m=mesh(g,true,0,sd);m.bones=new Float32Array(B.length*12);
   const h=n=>B[bi[n]].h,L1=vLen(vSub(h('farm_L'),h('uarm_L'))),L2=vLen(vSub(h('hand_L'),h('farm_L')));
   // rest pole of each elbow (model space): pushed out along the elbow's own bend so the IK keeps the model's twist
   const pole=['L','R'].map(s=>{const S=h('uarm_'+s),E=h('farm_'+s),W=h('hand_'+s),m=vSc(vAdd(S,W),.5);return vAdd(E,vSc(vSub(E,m),3));});
   const sx=h('uarm_R')[0]>0?1:-1;   // side sign of the 'R' bones in game x
-  return{B,bi,nv,nc,m:{b:buf,n:nc,sk:sb,bones:new Float32Array(B.length*12)},L1,L2,pole,sx,
+  return{B,bi,nv,nc,m,L1,L2,pole,sx,
     // hand (wrist) targets relative to the root: at rest, raised, spread, reaching. Kept close to rest: the arms are fused with
     // the tentacles and wings, and a long swing drags that skin into thin stretched strips
     ht:{rest:[20,17,-22.5],up:[22,27,-20],down:[23,21,-20],reach:[17,17,-28]}};})();
@@ -376,16 +375,20 @@ function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,
     let a=0;if(s>0&&P.atk>0){const t=1-P.atk/.28;a=P.shove?sin(t*PI)*.5:sin(t*PI)*1.1;}if(P.block)a=.55;if(P.shove&&P.atk>0)a=sin((1-P.atk/.28)*PI)*.5;
     const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.3),vSc(up,-.48+sw)),vSc(f,-.05)));const[tip,cu]=fpSmooth(s,sp,vAdd(sp,vAdd(vAdd(vSc(f,.48+a*.25),vSc(up,.1+a*.42)),vSc(r,-s*(.06+a*.12)))),r,up,f,s>0&&S.weapon?1.5:P.block||P.atk>0?1.3:.45);
     fpArm(sp,tip,s,up,f,s>0&&!!S.weapon,cu);}}
-function atmosphere(){const q=R.scale,M=R.mist;M.steps=q>=1?10:q>=.8?7:0;M.on=M.steps>0;
+// picture presets: [render scale, mist steps, MSAA, moon shadow map, lamp shadows, ambient occlusion, bloom, relief of materials]
+const QUAL={low:[.6,0,0,0,0,0,0,.7],mid:[.8,7,2,1024,1,1,1,1],high:[1,12,4,2048,2,1,1,1]};
+function setQual(k){const q=QUAL[k]||QUAL.high;R.scale=q[0];R.msteps=q[1];R.q={sm:q[2],sh:q[3],ls:q[4],ao:q[5],bl:q[6],det:q[7]};}
+setQual(matchMedia('(pointer:coarse)').matches?'mid':'high');$('sQ').value=matchMedia('(pointer:coarse)').matches?'mid':'high';
+function atmosphere(){const q=R.scale,M=R.mist;M.steps=q<.5?0:R.msteps;M.on=M.steps>0;R.sky=null;R.damp=0;R.flW=null;R.grade=[1.02,.12,.5,1.22];R.sun=[-.42,.72,.4];R.aoR=.55;
   if(A5.on&&!R.uw&&!S.vision&&!S.halluc){a5Atmo(M);return;}
   if(S.vision||S.halluc){visionAtmo(M);return;}
   if(S.inside==='rlyeh'){rlAtmo(M);return;}
   if(R.uw){R.fog=[.012,.05,.056];R.fogD=1/30;R.fogMin=0;R.amb=[.12,.2,.22];R.sunC=[.05,.1,.12];M.on=false;return;}
-  R.sunC=[.34,.42,.46];
-  if(FIN.on){const g=FIN.u>0?kf(FIN.u,4,20):0;R.fog=[lerp(.06,.13,g),lerp(.13,.25,g),lerp(.145,.27,g)];R.fogD=S.fogK/lerp(80,175,g);R.fogMin=.03;R.fogH=.04;R.amb=[.3,.41,.45];
+  R.sunC=[.42,.53,.62];R.damp=.38;R.flW=1;
+  if(FIN.on){const g=FIN.u>0?kf(FIN.u,4,20):0;R.fog=[lerp(.06,.13,g),lerp(.13,.25,g),lerp(.145,.27,g)];R.fogD=S.fogK/lerp(80,175,g);R.fogMin=.03;R.fogH=.04;R.amb=[.3,.41,.45];R.sky={top:[.03,.065,.085],m:.5,cl:1.15};
     M.den=.75*S.fogK;M.top=6.5;M.col=[.22,.32,.34];M.maxD=80;return;}
-  if(S.inside){const I=ROOMS[S.inside];R.fog=I.fog||[.025,.03,.032];R.amb=I.amb||[.28,.3,.3];R.sunC=[.1,.12,.13];R.fogD=1/60;R.fogMin=0;R.fogH=.05;M.den=(I.mist||.22)*S.fogK;M.top=1.5;M.col=[.16,.17,.17];M.maxD=40;return;}
-  R.fog=[.075,.15,.165];R.amb=[.36,.47,.5];R.fogH=.15;M.col=[.3,.42,.43];M.maxD=90;
+  if(S.inside){const I=ROOMS[S.inside];R.fog=I.fog||[.025,.03,.032];R.amb=(I.amb||[.28,.3,.3]).map(c=>c*.86);R.sunC=[.05,.06,.065];R.damp=I.damp||0;R.flW=0;R.grade=I.grade||[1.03,.15,.55,1.25];R.aoR=.42;R.fogD=1/60;R.fogMin=0;R.fogH=.05;M.den=(I.mist||.22)*S.fogK;M.top=1.5;M.col=[.16,.17,.17];M.maxD=40;return;}
+  R.fog=[.07,.128,.15];R.amb=[.3,.385,.42];R.sky={top:[.02,.042,.062],moon:[-.42,.5,.62],m:1,cl:1};R.fogH=.15;M.col=[.3,.42,.43];M.maxD=90;
   if(S.mode==='drive'||S.mode==='title'){R.fogD=S.fogK/30;R.fogMin=.03;M.den=.75*S.fogK;M.top=3.2;}else{R.fogD=S.fogK/25;R.fogMin=.05*S.fogK;M.den=1.05*S.fogK;M.top=3.5;}
   if(A4.on)a4Atmo(M);}
 let last=0;

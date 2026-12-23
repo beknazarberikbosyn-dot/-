@@ -2517,7 +2517,7 @@ def person(a, B_):
     if fem:
         sk_ = a.m('skirt', B_['skirt']); zs = zk(1.0, .85, .6, .3, B_.get('hem', .07)); wd = cfg.get('skirtw', 1.)
         gs = [g*wd for g in (.008, .05, .09, .125, .145)]; skirtl(a, cfg, zs, gs, sk_, fold=B_.get('pleat', .1 if any(i[0] == 'apron' for i in B_.get('wear', [])) else .25))
-        a.add(loft([tring_at(cfg, .975*kz, .016), tring_at(cfg, 1.02*kz, .016)], False, False), a.m('sash', B_.get('sash', B_['skirt'])))
+        beltv(a, cfg, 1.0*kz, .050*kz, .021, a.m('sash', B_.get('sash', B_['skirt'])), False)
     for it in B_.get('wear', []):
         t, col = it[0], it[1]; m = a.m(t+'_'+col.lstrip('#'), col); dk = a.m(t+'2_'+col.lstrip('#'), mix(col, '#000000', .22))
         if t == 'coat':
@@ -2596,9 +2596,9 @@ TOWNSFOLK = {
  'vill_well': folk('#a89c86', {'hat': 'beanie', 'hat_col': '#7a2e24', 'band': '#561e18', 'beard': 'full', 'beard_c': '#161210', 'hair': '#181310', 'blen': .035, 'eshape': 'almond', 'iris': '#2a1608',
    'eh': .012, 'hw': .96, 'fl': 1.04, 'nl': 1.2, 'np': .024, 'nw': .011, 'gills': 1, 'age': .45, 'bt': .0075, 'bang': .1},
    {'cloth': '#262a34', 'k': 1.0, 'kz': 1.02, 'trousers': '#201e22', 'wear': [('coat', '#262a34', .55, 0.), ('scarf', '#8a8470'), ('toggles', '#8a6a40'), ('pockets', '#1c2028', .74)]}),
- 'vill_oil': folk('#c89a7c', {'hat': 'souwester', 'hat_col': '#c89a1e', 'band': '#8a6a14', 'hair': '#b05a1e', 'beard': 'walrus', 'beard_c': '#bc6420', 'eshape': 'round', 'iris': '#1e72b8',
+ 'vill_oil': folk('#c89a7c', {'hat': 'souwester', 'hat_col': '#a4883c', 'band': '#8a6a14', 'hair': '#b05a1e', 'beard': 'walrus', 'beard_c': '#bc6420', 'eshape': 'round', 'iris': '#1e72b8',
    'hw': 1.06, 'jw': 1.14, 'fl': .98, 'nl': .98, 'np': .025, 'nw': .02, 'blush': .2, 'age': .55, 'bt': .0058, 'stubble': .6},
-   {'cloth': '#c89a1e', 'k': 1.08, 'kz': .99, 'shw': 1.1, 'trousers': '#4a4a30', 'wear': [('coat', '#c89a1e', .5, 0.), ('toggles', '#2a2620'), ('collar', '#a87e14', .036), ('pockets', '#b0861a', .76)]}),
+   {'cloth': '#a4883c', 'k': 1.08, 'kz': .99, 'shw': 1.1, 'trousers': '#4a4a30', 'wear': [('coat', '#a4883c', .5, 0.), ('toggles', '#2a2620'), ('collar', '#8a6e2a', .036), ('pockets', '#947630', .76)]}),
  'vill_young': folk('#d4b092', {'hair_style': 'side', 'part': -.7, 'hair': '#d2aa52', 'tousle': .5, 'eshape': 'almond', 'iris': '#58a8c8', 'hw': .94, 'fl': .94, 'jw': .94, 'chin': .25, 'nl': .94, 'np': .018,
    'nw': .011, 'age': 0., 'bt': .0036, 'brow_c': '#a8823a', 'smile': .003},
    {'cloth': '#34587a', 'k': .9, 'kz': 1.0, 'shw': .98, 'trousers': '#5a4a34', 'wear': [('collar', '#26425c', .022), ('suspenders', '#7a4a24'), ('stripes', '#d8d0bc', [1.3])]}),

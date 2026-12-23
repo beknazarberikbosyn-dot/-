@@ -5,7 +5,7 @@ const stages = H.pickStages(['town', 'cellar', 'act4_city']), out = H.arg('out',
 
 // ставится до скриптов игры: считает вызовы и живые ресурсы GL
 function instrument() {
-  const G = WebGLRenderingContext.prototype, C = window.__gl = { draws: 0, verts: 0, uniforms: 0, upload: 0, live: { Buffer: 0, Texture: 0, Framebuffer: 0, Renderbuffer: 0 }, logs: [], stub: false, lostH: false };
+  const G = (window.WebGL2RenderingContext || WebGLRenderingContext).prototype, C = window.__gl = { draws: 0, verts: 0, uniforms: 0, upload: 0, live: { Buffer: 0, Texture: 0, Framebuffer: 0, Renderbuffer: 0 }, logs: [], stub: false, lostH: false };
   const ael = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (t, ...a) { if (t === 'webglcontextlost') C.lostH = true; return ael.call(this, t, ...a); };
   const wrap = (n, f) => { const o = G[n]; G[n] = function (...a) { return f.call(this, o, a); }; };
   wrap('drawArrays', function (o, a) { C.draws++; C.verts += a[2]; if (!C.stub) o.apply(this, a); });
