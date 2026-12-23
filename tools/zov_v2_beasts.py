@@ -185,3 +185,71 @@ DPL = []
 for _st in (1, 2, 3, 4):
     for _pt in ['body', 'head', 'jaw']+[q+'_'+d for q in ('au', 'al', 'hd', 'fg', 'lu', 'll', 'ft') for d in 'RL']: _n = 'deep%d_%s' % (_st, _pt); BUILDERS[_n] = (deep_part(_st, _pt), {'ao': .75, 'ground': False, 'aod': .10}); DPL.append(_n); Z.SUBD.discard(_n); Z.SUBD2.discard(_n)
 grp('v2_deep.json', *DPL)
+
+# ================================================================ «бесы» — крылатое племя Древнего: иссохшее тело, череп-спрут, перепончатые крылья. Начало координат — грудь.
+def imp_f():
+    armA = [(.205, .03, .30), (.40, -.24, .02), (.31, -.60, -.24)]; legA = [(.115, .05, -.52), (.20, -.24, -.70), (.165, .07, -.98)]
+    TN = [[(x0, -.135-.02*(i % 2), .545-.012*i), (x0*1.25+.01, -.215, .43-.03*(i % 2)), (x0*1.5+.012*(i-1), -.185-.03*(i % 2), .30-.05*(i % 3)), (x0*1.2+.03*(i % 2), -.235, .20-.04*(i % 3))] for i, x0 in enumerate((.012, .042, .070, .094))]
+    def f(p):
+        x = np.abs(p.x); q = F(x, p.y, p.z); z = q.z; y = q.y
+        d = ell(q, (0, .0, .17), (.205, .150, .235)); d = smin(d, ell(q, (0, .035, -.20), (.105, .085, .20)), .10); d = smin(d, ell(q, (0, .045, -.50), (.135, .095, .095)), .07); d = smin(d, ell(q, (0, .095, .30), (.17, .095, .15)), .06)
+        d = smin(d, cap(q, (.07, .03, .345), (.215, .03, .31), .070, .060), .05); d = smin(d, cap(q, (0, .05, .34), (0, -.03, .58), .078, .068), .05)
+        rb = sst(.015, .06, x)*sst(-.10, .02, z)*sst(.36, .24, z)*sst(.12, .0, y); d = d+.0105*np.sin((z+x*.45+y*.3)*98)*rb+.012*gs(x, .012)*sst(0, -.08, y)*sst(-.05, .05, z)*sst(.36, .28, z)
+        d = d+.018*gs(np.hypot(x, (z+.10)*.6), .06)*sst(0, -.04, y)-.020*np.clip(np.cos(z*62), 0, 1)**3*gs(x, .020)*sst(.02, .08, y)*sst(-.55, -.45, z)*sst(.50, .42, z)
+        # череп: вытянут назад, надбровья, впалые глазницы, щупальца вместо рта
+        h = ell(q, (0, .035, .735), (.118, .175, .125)); h = smin(h, ell(q, (0, .185, .80), (.075, .150, .085)), .07); h = smin(h, ell(q, (0, -.085, .640), (.080, .080, .085)), .05); h = smin(h, cap(q, (.018, -.140, .705), (.105, -.075, .765), .016, .022), .022)
+        h = smax(h, -ell(q, (.054, -.150, .680), (.032, .045, .020)), .014); h = h+.010*gs(np.hypot((x-.095), (z-.61)*.8), .028)*sst(.03, -.03, y); d = smin(d, h, .030)
+        for i, P_ in enumerate(TN): d = smin(d, chain(q, P_, [.021, .017, .012, .004], .010), .012)
+        S_, E_, W_ = armA; m1 = tuple(S_[i]*.55+E_[i]*.45 for i in range(3)); m2 = tuple(E_[i]*.68+W_[i]*.32 for i in range(3))
+        ar = chain(q, [S_, m1, E_], [.066, .050, .034], .02); ar = smin(ar, chain(q, [E_, m2, W_], [.036, .043, .024], .02), .012); ar = smin(ar, ell(q, (W_[0], W_[1]-.03, W_[2]-.02), (.042, .050, .026)), .02); d = smin(d, ar, .035)
+        S_, E_, W_ = legA; m1 = tuple(S_[i]*.55+E_[i]*.45 for i in range(3)); m2 = tuple(E_[i]*.65+W_[i]*.35 for i in range(3))
+        lg = chain(q, [S_, m1, E_], [.082, .066, .038], .02); lg = smin(lg, chain(q, [E_, m2, W_], [.040, .046, .024], .02), .012); lg = smin(lg, cap(q, (W_[0], W_[1]+.02, W_[2]), (W_[0]+.01, W_[1]-.11, W_[2]-.035), .028, .024), .02); d = smin(d, lg, .04)
+        return d-.0028*np.sin(x*62+z*31)*np.sin(z*71+y*40)
+    return f
+@asset('imp_body', ground=False, flip=True, ao=1.0, aod=.4)
+def _(a):
+    f = imp_f(); sk = a.m('scalehide', '#33463f'); cl = a.m('claw', '#1a1613'); sp = a.m('claw2', '#2a2620'); ey = a.m('eye', '#ff3a1c', 1.0); a.add(mesh_sdf(f, (0, -.70, -1.06), (.52, .40, .92), .0095, True, 7000), sk)
+    a.nfn = nfn_of(f, False, ('scalehide',))
+    def tint(p, m):
+        if m != 'scalehide': return (1, 1, 1)
+        x, y, z = p; n = NZ(x, y, z, 5, 3); n2 = NZ(x, y, z, 17, 5); k = .92-.9*max(-.25, min(.25, y))+.55*n+.3*n2; w = max(0, min(1, (.60-z)/.1))*max(0, min(1, (z-.12)/.1))*max(0, min(1, (-.14-y)/.05)); r = max(0, .5-abs(z-.10))*max(0, -y-.05)*1.6
+        c = [k*(1+r*.7), k*(1+r*.4), k*(1+r*.2)]; return tuple(c[i]*(1+((1.25, .72, .74)[i]-1)*w) for i in range(3))
+    a.tint = tint
+    for s in (-1, 1):
+        E_ = V((s*.40, -.24, .02)); W_ = V((s*.31, -.64, -.265)); d0 = (W_-E_).normalized()
+        for o in (-1.5, -.5, .5, 1.5):   # когти: сустав и крюк
+            b = W_+V((o*.021, .012, .004)); k = b+d0*.075+V((o*.026, -.02, .022)); t = k+d0*.11+V((o*.012, -.005, -.10)); a.add(tube([b, b.lerp(k, .55)+V((0, 0, .010)), k], [.0155, .0125, .0125], 7), cl); a.add(tube([k, k.lerp(t, .5)+V((0, -.026, .018)), t], [.0135, .0095, .001], 7), sp)
+        b = W_+V((-s*.03, .03, 0)); a.add(tube([b, b+V((-s*.05, -.03, -.03)), b+V((-s*.045, -.06, -.11))], [.015, .012, .001], 7), sp)
+        An = V((s*.172, -.045, -1.012))
+        for o in (-1, 0, 1): b = An+V((o*.020, 0, 0)); a.add(tube([b, b+V((o*.022, -.075, .012)), b+V((o*.036, -.135, -.045))], [.015, .011, .001], 7), sp)
+        a.add(tube([V((s*.172, .09, -.975)), V((s*.176, .135, -.985)), V((s*.176, .165, -1.03))], [.015, .010, .001], 6), sp)
+        a.add(tube([V((s*.215, .05, .345)), V((s*.27, .10, .45)), V((s*.275, .17, .56))], [.026, .016, .001], 7), sp); a.add(tube([V((s*.40, -.215, .02)), V((s*.45, -.17, .06)), V((s*.49, -.09, .09))], [.017, .011, .001], 6), sp)
+        a.add(sph(.0135, .0135, .0095, at=(s*.053, -.128, .682), seg=12, rings=8), ey)
+    for i in range(7):
+        z = -.34+i*.115; p0 = V((0, .30, z)); p = onto(f, p0, -.008); a.add(tube([p, p+V((0, .045, .012)), p+V((0, .075, .050+.008*(i % 2)))], [.015, .010, .001], 6), sp)
+def imp_wing2(a, side):
+    P = lambda x, y, z: V((side*x, y, z)); mem = a.m('web', '#3d2422'); bone = a.m('scalehide', '#2b3933'); ray = a.m('finray', '#231c1a'); cl = a.m('claw', '#1a1613'); rr = random.Random(95); W = P(.60, .30, .45); r0 = P(0, 0, 0)
+    tips = [P(1.02, .34, 1.17), P(1.62, .40, .98), P(1.97, .40, .50), P(1.78, .32, -.16), P(1.18, .20, -.44)]; end = P(.22, .04, -.52)
+    a.add(tube([r0, r0.lerp(W, .45)+P(.02, .03, -.03), W], [.058, .042, .036], 10), bone); a.add(sph(.047, at=W, seg=10, rings=8), bone); a.add(tube([W, W+P(-.04, -.05, .10), W+P(-.08, -.14, .15)], [.024, .015, .001], 7), cl)
+    B_ = lambda t, u: W.lerp(t, u)+P(0, .05*sin(pi*u), .07*sin(pi*u)*(1 if t.z > .3 else .3))
+    for t in tips: a.add(tube([B_(t, u) for u in (0, .2, .45, .5, .55, .8, 1.03)], [.026, .017, .013, .019, .013, .008, .001], 7), ray)
+    def sheet(fa, fb, sag, nu=12, nv=8, sd=1):
+        rows = []
+        for j in range(nu+1):
+            u = j/nu; row = []
+            for k in range(nv+1):
+                v = k/nv; e = 1-sag*sin(pi*v)*u; tr = 0 if j < nu or k in (0, nv) else .05*NZ(v*7+sd, sd*3, 0, 1.7); q = fa(u*(e-tr)).lerp(fb(u*(e-tr)), v); q += P(0, .055*sin(pi*v)*sin(pi*min(1, u*1.1))+.010*sin(u*21+v*9+sd), 0); row.append(q)
+            rows.append(row)
+        a.add(dbl(grid(rows, False)), mem)
+    for i in range(len(tips)-1): sheet(lambda u, t=tips[i]: B_(t, u), lambda u, t=tips[i+1]: B_(t, u), .30, sd=i+1)
+    sheet(lambda u: B_(tips[-1], u), lambda u: W.lerp(r0, min(1, u*1.6)) if u < .625 else r0.lerp(end, (u-.625)/.375), .22, 14, 9, 9)
+    def tint(p, m):
+        if m != 'web': return (1, 1, 1)
+        x, y, z = p; n = NZ(x*side, y, z, 4, 7); n2 = abs(NZ(x*side, y*.3, z, 9, 11)); d = hypot(x*side-.6, z-.45); vein = max(0, 1-n2*14); k = .82+.5*n+.22*d; return (k*(1+.35*vein), k*(1-.25*vein), k*(1-.22*vein))
+    a.tint = tint
+@asset('imp_wing_L', ground=False, flip=True, ao=.5, aod=.4)
+def _(a): imp_wing2(a, 1)
+@asset('imp_wing_R', ground=False, flip=True, ao=.5, aod=.4)
+def _(a): imp_wing2(a, -1)
+for _n in ('imp_body', 'imp_wing_L', 'imp_wing_R'): Z.SUBD.discard(_n); Z.SUBD2.discard(_n)
+grp('v2_imp.json', 'imp_body', 'imp_wing_L', 'imp_wing_R')

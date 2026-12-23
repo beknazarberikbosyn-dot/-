@@ -151,7 +151,7 @@ const SKY={
  night:{top:[.02,.035,.06],mid:[.05,.085,.12],hor:[.12,.17,.19],cl:[.03,.045,.06],gl:[.5,.52,.44],ga:.4,k:1,seed:15},
  abyss:{top:[.03,.065,.07],mid:[.075,.16,.155],hor:[.2,.34,.29],cl:[.02,.05,.05],gl:[.2,.62,.45],ga:0,k:1,seed:21},
  last:{top:[.03,.02,.03],mid:[.08,.07,.075],hor:[.24,.2,.15],cl:[.03,.03,.035],gl:[.65,.3,.16],ga:0,k:1,seed:27},
- morning:{top:[.36,.5,.6],mid:[.62,.68,.68],hor:[.93,.8,.64],cl:[.56,.6,.64],gl:[1,.84,.58],ga:1.35,k:.7,seed:33}};
+ morning:{top:[.24,.36,.46],mid:[.48,.56,.6],hor:[.74,.66,.54],cl:[.4,.43,.46],gl:[.55,.42,.24],ga:1.35,k:.7,seed:33}};
 const M_sky={};
 function a5SkyMesh(k){if(M_sky[k])return M_sky[k];const s=SKY[k],g=new Geo(0),nx=72,ny=26,Pp=[],Cc=[];
   for(let j=0;j<=ny;j++){const e=-.12+(j/ny)**1.35*(PI/2+.12);for(let i=0;i<=nx;i++){const a=i/nx*2*PI,d=[cos(e)*sin(a),sin(e),cos(e)*cos(a)],u=clamp(sin(e),0,1);let c=u<.28?vLerp(s.hor,s.mid,sstep(0,.28,u)):vLerp(s.mid,s.top,sstep(.28,.95,u));
@@ -175,7 +175,7 @@ const AIR={
  deep:{sky:'abyss',fog:[.085,.18,.155],d:150,mn:.01,h:.012,amb:[.48,.62,.56],sun:[.44,.64,.54],den:.28,top:4,col:[.14,.3,.25],max:110,storm:0,glow:.55,chop:.6,day:.15},
  last:{sky:'last',fog:[.17,.15,.12],d:230,mn:.0,h:.008,amb:[.5,.5,.47],sun:[.64,.5,.38],den:.3,top:5,col:[.28,.25,.2],max:120,storm:0,glow:.5,chop:1.2,day:.25},
  silence:{sky:'night',fog:[.1,.13,.15],d:230,mn:.0,h:.01,amb:[.4,.45,.48],sun:[.36,.42,.46],den:.12,top:4,col:[.3,.36,.38],max:120,storm:0,glow:0,chop:.2,day:.5},
- morning:{sky:'morning',fog:[.74,.7,.62],d:260,mn:.0,h:.02,amb:[.6,.62,.64],sun:[.72,.58,.4],den:.22,top:3.4,col:[.82,.76,.66],max:110,storm:0,glow:0,chop:.18,day:1}};
+ morning:{sky:'morning',fog:[.42,.4,.36],d:260,mn:.0,h:.02,amb:[.6,.62,.64],sun:[.72,.58,.4],den:.22,top:3.4,col:[.42,.4,.36],max:110,storm:0,glow:0,chop:.18,day:1}};
 const AT={key:null,cur:null,sky:null,prev:null,k:1};
 function a5Air(key,now){AT.key=key;if(now||!AT.cur){AT.cur=JSON.parse(JSON.stringify(AIR[key]));AT.sky=AIR[key].sky;AT.prev=null;AT.k=1;}else if(AIR[key].sky!==AT.sky){AT.prev=AT.sky;AT.sky=AIR[key].sky;AT.k=0;}}
 function a5Atmo(M){if(!AT.cur)a5Air(AT.key||'quay',true);const c=AT.cur,t=AIR[AT.key],k=1-exp(-(R.fxDt||.016)*.7);for(const n in t){if(n==='sky')continue;if(Array.isArray(t[n]))for(let i=0;i<3;i++)c[n][i]+=(t[n][i]-c[n][i])*k;else c[n]+=(t[n]-c[n])*k;}

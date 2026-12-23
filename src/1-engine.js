@@ -169,7 +169,9 @@ function getModel(name){if(MODEL_CACHE[name]!==undefined)return MODEL_CACHE[name
   const q=b64(D.p,Int16Array),nv=q.length/3,pos=new Float32Array(q.length),[s,ox,oy,oz]=D.s;for(let i=0;i<nv;i++){pos[i*3]=q[i*3]/32767*s+ox;pos[i*3+1]=q[i*3+1]/32767*s+oy;pos[i*3+2]=q[i*3+2]/32767*s+oz;}
   const idx=nv>65535?b64(D.i,Uint32Array):b64(D.i,Uint16Array),tc=b64(D.c,Uint8Array),ao=D.a?b64(D.a,Uint8Array):new Uint8Array(nv).fill(255),vt=D.t?b64(D.t,Uint8Array):null;   // vt: a tint per vertex, 128 = none (lips, cheeks, stubble)
   const sn=new Float32Array(nv*3),mn=D.m?b64(D.m,Int8Array):null;   // mn: normals made in Blender (heads, hands), used as they are
-  if(mn)for(let i=0;i<mn.length;i++)sn[i]=mn[i]/127;else for(let t=0;t<idx.length;t+=3){const a=idx[t],b=idx[t+1],c=idx[t+2];const A=[pos[a*3],pos[a*3+1],pos[a*3+2]],n=vCross(vSub([pos[b*3],pos[b*3+1],pos[b*3+2]],A),vSub([pos[c*3],pos[c*3+1],pos[c*3+2]],A));for(const v of[a,b,c]){sn[v*3]+=n[0];sn[v*3+1]+=n[1];sn[v*3+2]+=n[2];}}
+  if(mn)for(let i=0;i<mn.length;i++)sn[i]=mn[i]/127;
+  if(mn)for(let t=0;t<idx.length;t++){const v=idx[t]*3;if(sn[v]||sn[v+1]||sn[v+2])continue;const q=t-t%3,a=idx[q]*3,b=idx[q+1]*3,c=idx[q+2]*3,n=vNorm(vCross([pos[b]-pos[a],pos[b+1]-pos[a+1],pos[b+2]-pos[a+2]],[pos[c]-pos[a],pos[c+1]-pos[a+1],pos[c+2]-pos[a+2]]));sn[v]=n[0];sn[v+1]=n[1];sn[v+2]=n[2];}   // a normal that cancelled out on the symmetry plane
+  if(!mn)for(let t=0;t<idx.length;t+=3){const a=idx[t],b=idx[t+1],c=idx[t+2];const A=[pos[a*3],pos[a*3+1],pos[a*3+2]],n=vCross(vSub([pos[b*3],pos[b*3+1],pos[b*3+2]],A),vSub([pos[c*3],pos[c*3+1],pos[c*3+2]],A));for(const v of[a,b,c]){sn[v*3]+=n[0];sn[v*3+1]+=n[1];sn[v*3+2]+=n[2];}}
   let hy=0;for(let i=1;i<pos.length;i+=3)hy=max(hy,pos[i]);const names=D.n||[];
   return MODEL_CACHE[name]=Object.assign({pos,idx,tc,ao,sn,vt,nn:!!mn,pal:D.pal,names,mt:D.pal.map((p,i)=>matNamed(names[i]||'',name)),h:hy},modelPieces(pos,idx));}
 function cornerN(M,cs){const C=M.cn||(M.cn={});if(C[cs])return C[cs];const nv=M.idx.length,P=M.pos,buf=new ArrayBuffer(nv*VST*4),g={cs,v:new Float32Array(buf),b:new Int8Array(buf),n:nv*VST};
@@ -223,11 +225,11 @@ vec4 relief(vec3 p,vec3 n,vec3 T,float L,float sd,out vec3 g){vec3 B=normalize(c
  return r;}
 vec4 mx(vec2 q,float L){return texture(uMx,vec3(q,L));}
 void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){fragColor=vec4(.012,.014,.016,uAlpha*(1.-smoothstep(.06,.55,length(localPos.xz))));return;}
- vec3 col;float em=vC.a;vec3 n=normalize(vN);if(uMat>2.5&&uMat<3.5&&!gl_FrontFacing)n=-n;vec3 V=normalize(uCam-vW);float dist=distance(vW,uCam);
+ vec3 col;float em=vC.a;vec3 n=dot(vN,vN)>1e-6?normalize(vN):normalize(cross(dFdx(vW),dFdy(vW))+vec3(0.,1e-6,0.)),vL=dot(vNl,vNl)>1e-6?normalize(vNl):vec3(0.,1.,0.);if(uMat>2.5&&uMat<3.5&&!gl_FrontFacing)n=-n;vec3 V=normalize(uCam-vW);float dist=distance(vW,uCam);
  if(uOut>0.){col=vec3(.02,.045,.05);em=0.;}
  else{vec3 base=vC.rgb;float rough=.6,gloss=.22,metal=0.,wrap=0.,wetK=0.,ao=uDet>.5?texture(uAO,gl_FragCoord.xy/uRes).r:1.;float sky=.5+.5*n.y;
   if(uMat<.5||uMat>2.5&&uMat<3.5){bool veg=uMat>2.5;if(veg)em=0.;vec4 A,Bm,C2,D;int k=(veg?${MTL.leaf}:vMt)*4;A=uMT[k];Bm=uMT[k+1];C2=uMT[k+2];D=uMT[k+3];rough=Bm.x;gloss=Bm.y;metal=Bm.z;wrap=D.y;
-   if(em<.9&&!veg){if(vMt==${MTL.cloth}||vMt==${MTL.felt})base=mix(vec3(dot(base,vec3(.3,.5,.2))),base,.74);if(vMt==${MTL.skin})base*=vec3(.86,.80,.76);vec3 g;float sd=vT.w;vec4 r=relief(localPos*A.y,normalize(vNl),normalize(vT.xyz+vec3(1e-5)),A.x,sd,g);
+   if(em<.9&&!veg){if(vMt==${MTL.cloth}||vMt==${MTL.felt})base=mix(vec3(dot(base,vec3(.3,.5,.2))),base,.74);if(vMt==${MTL.skin})base*=vec3(.86,.80,.76);vec3 g;float sd=vT.w;vec4 r=relief(localPos*A.y,vL,normalize(vT.xyz+vec3(1e-5)),A.x,sd,g);
     base*=1.+(r.b-.5)*2.*A.w;base*=1.+(sd-.5)*2.*D.x;float mask=r.a*C2.a;
     // weather: damp and dirt gather low on walls and under eaves
     float low=Bm.w*(1.-smoothstep(.05,1.1,vW.y+r.b*.5-.2))*(1.-abs(n.y))*.55;mask=clamp(mask+low*r.a*.6,0.,1.);base*=1.-low*.45;
@@ -264,8 +266,8 @@ void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){fragColor=vec4(.012,.014,.016
    n=up7?normalize(vec3(-g.x,1.,-g.y)):normalize(n0+vec3(g.y,g.x,g.y)*.9);float fr=pow(1.-max(dot(n,V),0.),3.);vec3 deep=mix(vec3(.02,.052,.054),vec3(.06,.115,.12),uFl.w),up=mix(vec3(.055,.11,.1),vec3(.15,.22,.21),uFl.w);
    base=mix(deep,up,a.g);float sp7=length(fl);float lace=mx(q*3.-fl*t1*1.5,${LY.cobble}.).a;
    float foam=smoothstep(.62,.95,b.r*.6+lace*.22+vC.b*.42+min(sp7,2.)*.09+rh*.8);base=mix(base,vec3(.5,.58,.56),foam*.65);
-   base+=uFl.y*vec3(.03,.62,.38)*(smoothstep(.35,.85,a.g)*.55+smoothstep(.5,.8,b.b)*.35);rough=mix(.09,.6,foam);gloss=1.5;al=clamp(uAlpha+fr*.45+foam*.25,0.,1.);}
-  float ndv=max(dot(n,V),0.),fr5=pow(1.-ndv,5.),ex=2./max(pow(rough,4.),.0012)-1.5;ex=clamp(ex,2.,900.);float nrmS=(ex+8.)*.04;vec3 f0=mix(vec3(1.),base*2.2+.1,metal);
+   base+=uFl.y*vec3(.03,.62,.38)*(smoothstep(.35,.85,a.g)*.55+smoothstep(.5,.8,b.b)*.35);rough=mix(up7?.09:.42,.6,foam);gloss=up7?1.5:1.;al=clamp(uAlpha+fr*.45+foam*.25,0.,1.)*(1.-vC.a);}
+  float ndv=max(dot(n,V),0.),fr5=pow(1.-ndv,5.),sx=length(fwidth(n));rough=min(1.,sqrt(rough*rough+min(sx*sx*.5,.35)));float ex=2./max(pow(rough,4.),.0012)-1.5;ex=clamp(ex,2.,900.);float nrmS=(ex+8.)*.04;vec3 f0=mix(vec3(1.),base*2.2+.1,metal);
   // moonlight with its shadow map; outside the map the light is unshadowed and lost in the fog
   float shS=1.;if(uSk.x>0.){vec3 p=(uSM0*vec4(vW+normalize(vN)*.05,1.)).xyz;float e=max(abs(p.x),abs(p.y));if(e<1.&&p.z<1.)shS=mix(pcf(uS0,p*.5+.5-vec3(0.,0.,.0007),1.9),1.,smoothstep(.8,1.,e));shS=mix(1.,shS,uSk.x);}
   float nl=dot(n,uSunD);vec3 l=uAmb*mix(vec3(.62,.58,.55),vec3(1.1,1.15,1.22),sky)*ao+uSunC*1.25*clamp((nl+wrap)/(1.+wrap),0.,1.)*shS;
@@ -277,6 +279,7 @@ void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){fragColor=vec4(.012,.014,.016
    if(q>0.)sp+=uLC[i]*a*sh*pow(max(dot(n,normalize(L+V)),0.),ex)*nrmS;}
   if(uMat<.5&&vMt==${MTL.skin})l+=sss*vec3(.55,.12,.07);
   l+=uFlash*vec3(.75,.85,1.)*(.3+.7*max(n.y,0.)+.5*pow(1.-ndv,2.))*mix(.5,1.,shS);sp+=uFlash*vec3(.8,.9,1.)*pow(max(n.y,0.),10.)*.6*(1.-rough);
+  l/=1.+.42*max(0.,max(l.r,max(l.g,l.b))-.85);   // a surface right by a lamp keeps its colour instead of burning out
   // the sky and the fog seen in glossy surfaces
   vec3 R=reflect(-V,n);vec3 env=mix(uFog*.55+uAmb*.05,uSkyT+uFog*.5,smoothstep(-.25,.55,R.y))*mix(.5,1.,ao)+uSunC*.35*pow(max(dot(R,uSunD),0.),6.);float gk=(1.-rough);
   sp/=1.+.3*max(sp.r,max(sp.g,sp.b));col=base*(1.-metal*.75)*l+f0*gloss*(sp*mix(.35,1.,ao)+env*(.16+.95*fr5)*gk*1.5);

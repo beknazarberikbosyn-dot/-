@@ -100,16 +100,17 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
   if(p.sc3)base=mM(base,mS(p.sc3[0],p.sc3[1],p.sc3[2]));   // body build of a mutant (p.sc3, p.hunch, p.al, p.sw, p.hs: see moRig in 5f-act4.js)
   let dy=lerp(lerp(-abs(sw)*.04*kz,legs?-.3*kz:-abs(sw)*.04*kz,cr),-.42*kz,si),lean=lerp(lerp(.05*mv,legs?.32:.05*mv,cr),.04,si)+A.lean+(p.hunch||0);
   if(!legs&&cr>.001)base=mM(base,mS(1,1-.32*cr,1));
-  const pel=mM(base,mT(0,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.115*mv+.22*A.turn,br=sin(t*1.8+sd)*.005;
-  const B=mM(pel,mT(0,hy,0),mRx(lean),mRy(tw),mT(0,-hy,0));draw(ch.body,B,o);
+  const talk=p.talk||(TK.cur&&TK.cur.ch===ch&&abs(TK.cur.x-x)+abs(TK.cur.z-z)<1);
+  const LF=lifePose(st,ch,p,A,talk,sd,x,z,rot),hx=spr(st,'lx',LF.hx,2.6,dt);lean+=spr(st,'ll',LF.ln,7,dt);dy-=abs(hx)*.25;
+  const pel=mM(base,mT(hx,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.115*mv+.22*A.turn+spr(st,'lw',LF.tw,4,dt),br=sin(t*1.8+sd)*.005;
+  const B=mM(pel,mT(0,hy,0),mRz(hx*-1.1),mRx(lean),mRy(tw),mT(0,-hy,0));draw(ch.body,B,o);
   // head: turns to the player when he is close, idles, nods while talking; lower lip, blinking
   const dC=hypot(x-CAM.eye[0],z-CAM.eye[2]);if(TK.on&&ch!==CH.hero&&!lying&&dC<9&&dC<TK.cd){TK.cd=dC;TK.cand={ch,x,z};}
-  const talk=p.talk||(TK.cur&&TK.cur.ch===ch&&abs(TK.cur.x-x)+abs(TK.cur.z-z)<1);
   let yaw=p.look!=null?p.look:A.turn*.5,pit=-lean*.7+.033*mv*sin(ph*2+sd*.15);
   if(p.look==null&&ch!==CH.hero&&!lying){const dx=P.x-x,dz=P.z-z,d=hypot(dx,dz);if(d<7&&d>.3){let a=atan2(dx,dz)-rot-tw;a=((a+PI)%(2*PI)+2*PI)%(2*PI)-PI;if(abs(a)<2.3)yaw=clamp(a,-1.05,1.05)*clamp((7-d)/2.5,0,1)*(1-.65*min(1,mv));}}
-  if(!lying){yaw+=sin(t*.41+sd)*.07;pit+=sin(t*.29+sd*1.3)*.035+(talk?sin(t*4.1+sd)*.04:0);}
+  if(!lying){yaw+=sin(t*.41+sd)*.07;pit+=sin(t*.29+sd*1.3)*.035+(talk?sin(t*4.1+sd)*.04:0)+LF.pit;yaw+=LF.yaw*(p.look!=null?.3:1);}
   yaw=spr(st,'hy',yaw,9,dt);pit=spr(st,'hp',pit,10,dt)+A.hp;
-  const nk=ch.neck,Hm=mM(B,mT(0,nk+br,0),mRy(yaw),mRx(pit),p.hs?mS(p.hs[0],p.hs[1],p.hs[2]):I4,mT(0,-nk,0)),oH=o*.4;draw(ch.head,Hm,oH);   // thin outline: a 3 cm shell would cross the face from hats and braids
+  const nk=ch.neck,Hm=mM(B,mT(0,nk+br,0),mRy(yaw),mRx(pit),mRz(spr(st,'ht',LF.tilt,6,dt)),p.hs?mS(p.hs[0],p.hs[1],p.hs[2]):I4,mT(0,-nk,0)),oH=o*.4;draw(ch.head,Hm,oH);   // thin outline: a 3 cm shell would cross the face from hats and braids
   {const hj=(RIG.headZ-.012)*kz;const jo=max(talk?TK.open*.16:0,p.jaw||0);draw(ch.jaw,jo>.004?mM(Hm,mT(0,hj,-.012),mRx(jo),mT(0,-hj,.012)):Hm,oH);};if(ch.lids&&((t*.29+sd*.37)%1)<.035)draw(ch.lids,Hm,oH);
   // arms: shoulder swing/raise, automatic elbow bend, wrist, curled fingers; the right fist grips the weapon. A fall blends in its own arm pose (A.fl)
   let grip=null;const sh=ch.sh,sit=si>.5;
@@ -118,8 +119,9 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
     if(e==null)e=.14+max(0,-a)*.45*min(1,mv*2)+(a<-.5&&a>-2.4?.32:0)+(armed?.28:0)+(sit?.45:0)+sin(t*1.3+sd+s)*.02;
     let c=R_?p.cR:p.cL;if(c==null)c=armed?1.5:p.fist?1.25:.32+sin(t*.7+sd+s)*.06;
     let az=(R_?p.aRz:p.aLz)||0;
+    const G=R_?LF.R:LF.L;if(G&&LF.w&&!(R_?p.aR:p.aL)&&!sit){const w=LF.w;a=lerp(a,G[0],w);e=lerp(e,G[1],w);az=lerp(az,-s*G[2],w);c=lerp(c,G[3],w);}
     if(A.fl>0){const f=A.fl;a=lerp(a,A.fa[R_?0:1],f);e=lerp(e,A.fe,f);az=lerp(az,s*A.fz,f);if(!armed)c=lerp(c,A.fc,f);}
-    a=spr(st,'a'+K,a,A.wA,dt);e=spr(st,'e'+K,e,A.wA,dt);az=spr(st,'z'+K,az,A.wA,dt);c=spr(st,'c'+K,c,14,dt);
+    if(G&&LF.w)st.ga=t+.8;const wA=st.ga>t&&!A.fl?7:A.wA;a=spr(st,'a'+K,a,wA,dt);e=spr(st,'e'+K,e,wA,dt);az=spr(st,'z'+K,az,wA,dt);c=spr(st,'c'+K,c,14,dt);
     const U=mM(B,mT(s*sh[0]*(p.sw||1),sh[1]+br,0),mRx(a),mRz(az+s*(.06+(ch.f?.03:0))));
     const W=drawArm(ch,U,s,e,c,o,ch.w,kz*(p.al||1));if(p.hw)p.hw[R_?0:1]=W;if(R_){grip=W;if(armed){grip=mM(W,mT(.022*ch.w,-.1*kz,0));draw(p.wpn||ch.wpn,grip,o);}}}
   // legs: two-bone IK onto the ground; the swing foot lifts and rolls heel-to-toe; crouching / sitting feet blend in
@@ -137,7 +139,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
         f[0]+=weight*clamp(dx*cos(rot)-dz*sin(rot)-f[0],-.07,.07);
         f[2]+=weight*clamp(dx*sin(rot)+dz*cos(rot)-f[2],-.13,.13);
       }
-      f[1]-=dy;
+      f[1]-=dy;f[0]-=hx;
       const q=ik2(H0,f,l1,l2,[s*hp[0]*1.3,H0[1]-.3,1.6]),kn=q.e,af=q.t,d1=vNorm(vSub(kn,H0)),d2=vNorm(vSub(af,kn));
       const lg=m=>Array.isArray(m)?m[s<0?0:1]:m;
       if(ch.leg.up)draw(lg(ch.leg.up),mM(pel,mBasis(H0,d1,[0,d1[2],-d1[1]]),S_),o);
@@ -369,4 +371,13 @@ function edgeArrow(c,w,h,wx,wz,col,icon){const p=proj(wx,1.5,wz);let x=(p.x-.5),
   c.save();c.translate(px,py);c.fillStyle='rgba(11,20,22,.8)';c.strokeStyle=col;c.lineWidth=2.5;c.beginPath();c.arc(0,0,19,0,7);c.fill();c.stroke();icon();c.rotate(a);c.fillStyle=col;c.beginPath();c.moveTo(31,0);c.lineTo(23,-7);c.lineTo(23,7);c.fill();c.restore();}
 function camSnap(){P.vx=P.vz=P.eyeOffset=P.mv=0;if(A5.on)a5Snap();camGoal();CAM.eye=CAM.ge.slice();CAM.tgt=CAM.gt.slice();S.camBlend=0;}
 function camGoal(){S.fpPlay=false;if(S.camFn){S.hadCam=1;S.camFn();return;}if(S.hadCam){S.hadCam=0;S.camBlend=1.1;CAM.rate=4;}S.fpPlay=true;CAM.fov=1.15;
-  const h=(P.lie?.35:S.kneel?.95+(A5.on?P.eyeOffset:0):S.seated?1.2+(A5.on?P.eyeOffset:0):1.62+(P.eyeOffset||0))+(DEV.fly?DEV.fy||0:0),bob=P.mv&&!P.lie?sin(P.ph*1)*.035:0,pt=CAM.pitch+(S.rifle?RIF.kick*.035:0),cp=cos(pt);CAM.ge=[P.x,h+bob,P.z];CAM.gt=[P.x+sin(P.rot)*cp*10,h+bob+sin(pt)*10,P.z+cos(P.rot)*cp*10];}
+  const h=(P.lie?.35:S.kneel?.95+(A5.on?P.eyeOffset:0):S.seated?1.2+(A5.on?P.eyeOffset:0):1.62+(P.eyeOffset||0))+(DEV.fly?DEV.fy||0:0),B=P.lie?0:fpGait(),bob=B?GAIT.y:0,pt=CAM.pitch+(S.rifle?RIF.kick*.035:0),cp=cos(pt);const gx=B?-cos(P.rot)*GAIT.x:0,gz=B?sin(P.rot)*GAIT.x:0;if(B)CAM.fov+=.055*GAIT.run;CAM.ge=[P.x+gx,h+bob,P.z+gz];CAM.gt=[P.x+gx*.4+sin(P.rot)*cp*10,h+bob*.55+sin(pt)*10,P.z+gz*.4+cos(P.rot)*cp*10];}
+// the walk seen from inside: the head dips on every step and leans over the standing leg, breathes when he stands, tips a little into a
+// side step, sinks when he stops; the hands lag behind a quick turn of the view. Eased, so a stop never cuts it short. «Тряска камеры» turns it off.
+const GAIT={k:0,run:0,side:0,x:0,y:0,roll:0,lag:0,lagY:0,yaw:0,pit:0,t:0,land:0,v:0};
+function fpGait(){const g=GAIT,dt=clamp(S.t-g.t,0,.05);if(!S.shakeOn){g.x=g.y=g.roll=0;g.t=S.t;g.lag=g.lagY=0;return 0;}
+  if(dt>0){const v=hypot(P.vx||0,P.vz||0),on=P.mv?1:0,e=1-exp(-dt*7);if(g.v>2.5&&v<g.v-1.2&&!on)g.land=min(1,g.v/6);g.v=lerp(g.v,v,1-exp(-dt*9));g.land=max(0,g.land-dt*2.6);
+    g.k=lerp(g.k,on*(S.crouch?.55:P.running?1.35:.85),e);g.run=lerp(g.run,on&&P.running?1:0,1-exp(-dt*4));const sd=on?((P.vx||0)*-cos(P.rot)+(P.vz||0)*sin(P.rot))/6:0;g.side=lerp(g.side,clamp(sd,-1,1),1-exp(-dt*5));
+    const dy=wrapA(P.rot-g.yaw)/dt,dp=(CAM.pitch-g.pit)/dt;g.lag=lerp(g.lag,clamp(dy*.02,-.07,.07),1-exp(-dt*9));g.lagY=lerp(g.lagY,clamp(dp*.018,-.05,.05),1-exp(-dt*9));}
+  g.t=S.t;g.yaw=P.rot;g.pit=CAM.pitch;const c=cos(P.ph*2),fear=min(1,(S.fear||0)/3);
+  g.y=(-.019*g.k*(1+c)+.012*g.k)-.05*g.land*sin(PI*g.land)+sin(S.t*(1.5+fear))*.0045*(1-min(1,g.k));g.x=sin(P.ph)*.017*g.k;g.roll=-sin(P.ph)*.0042*g.k-g.side*.016;return 1;}

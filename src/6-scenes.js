@@ -211,7 +211,7 @@ function updImps(dt,u){for(const im of FIN.imps){if(u<im.t0)continue;
 function impMat(im){const sp=vLen(im.v);if(sp>.6)im.f=vNorm(im.v);const f=im.f||[0,0,1],k=clamp(sp/25,0,1);
   const up=vNorm(vAdd([0,1,0],vSc([f[0],0,f[2]],.7*k)));return mM(mBasis(im.p,vSc(up,-1),vSc(f,-1)),mS(1.15,1.15,1.15));}
 function drawImp(im){if(!im.on)return;const B=impMat(im),fl=sin(im.flap)*.85+.15;
-  draw(IMP.body,B,.03,1,5);draw(IMP.wL,mM(B,mT(-.1,.3,.18),mRz(-fl)),.02,1,5);draw(IMP.wR,mM(B,mT(.1,.3,.18),mRz(fl)),.02,1,5);}
+  draw(IMP.body,B,.03,1,0);draw(IMP.wL,mM(B,mT(-.1,.3,.18),mRz(-fl)),.02,1,0);draw(IMP.wR,mM(B,mT(.1,.3,.18),mRz(fl)),.02,1,0);}
 function impCentroid(){let c=[0,0,0],n=0;for(const im of FIN.imps)if(im.on){c=vAdd(c,im.p);n++;}return n?vSc(c,1/n):null;}
 function impCry(v){for(let k=0;k<3;k++){const f=1100+Math.random()*700;tone(f,.3+Math.random()*.35,{type:'sawtooth',vol:v,to:f*.45,lp:3600,delay:k*.12+Math.random()*.1});}}
 function scream(d){tone(620,d,{type:'sawtooth',vol:.13,to:380,lp:2600});tone(655,d,{type:'sawtooth',vol:.09,to:410,lp:2600});}
@@ -368,12 +368,12 @@ function drawAll(){talkFrame();poseFrame();
   for(const e of EGGS){if(S.eggs[e.id]||!(e.id==='book'?S.inRoom:S.explore)||FIN.on||A5.on||S.mode==='finale')continue;draw(M_egg,mM(mT(e.x,e.y+.55+sin(S.t*2.4+e.x)*.07,e.z),mRy(S.t*1.8)),0);}
   drawStory();doorDraw();drawFinale();}
 // the hero's own arms in first person: swing on attack, raised on block, the weapon in the right hand
-function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f),sw=P.mv?sin(P.ph)*.03:0;if(S.tied)return;if(A5.on&&LAB.turn&&LAB.turn.t>.3){labHands(e,f,r,up);return;}if(S.rifle){drawFpRifle(e,f,r,up);return;}
+function drawFpArms(){const e=CAM.eye,f=vNorm(vSub(CAM.tgt,e)),r=vNorm(vCross(f,[0,1,0])),up=vCross(r,f),sw=(S.shakeOn?sin(P.ph)*.03*GAIT.k:0)+GAIT.lagY*-1;if(S.tied)return;if(A5.on&&LAB.turn&&LAB.turn.t>.3){labHands(e,f,r,up);return;}if(S.rifle){drawFpRifle(e,f,r,up);return;}
   for(const s of[1,-1]){if(S.fpPose&&s>0){let pl=S.fpPose==='palm',sp=vAdd(e,vAdd(vAdd(vSc(r,.3),vSc(up,-.48)),vSc(f,-.05))),tip=vAdd(sp,vAdd(vAdd(vSc(f,pl?.52:.62),vSc(up,pl?.38:.5)),vSc(r,-.14)));
       if(!pl)tip=vAdd(tip,vSc(r,-.2));let cu;[tip,cu]=fpSmooth(s,sp,tip,r,up,f,pl?.05:.95);S.fpHand=vAdd(tip,vSc(f,.06));fpArm(sp,tip,s,pl?r:up,f,false,cu,vNorm(vAdd(f,vSc(up,pl?-.1:-.25))));continue;}
     if(s<0&&A5.on&&A5.lant){const sp=vAdd(e,vAdd(vAdd(vSc(r,-.34),vSc(up,-.44)),vSc(f,.12)));const[tip,cu]=fpSmooth(s,sp,vAdd(e,vAdd(vAdd(vSc(r,-.33),vSc(up,-.1+sw*.6)),vSc(f,.6))),r,up,f,1.45);fpArm(sp,tip,s,up,f,false,cu,vNorm(vAdd(f,vSc(up,-.35))));a5Lantern(vAdd(tip,vAdd(vSc(f,.07),[0,-.03,0])),1.05,sin(P.ph)*.06*P.mv);continue;}
     let a=0;if(s>0&&P.atk>0){const t=1-P.atk/.28;a=P.shove?sin(t*PI)*.5:sin(t*PI)*1.1;}if(P.block)a=.55;if(P.shove&&P.atk>0)a=sin((1-P.atk/.28)*PI)*.5;
-    const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.3),vSc(up,-.48+sw)),vSc(f,-.05)));const[tip,cu]=fpSmooth(s,sp,vAdd(sp,vAdd(vAdd(vSc(f,.48+a*.25),vSc(up,.1+a*.42)),vSc(r,-s*(.06+a*.12)))),r,up,f,s>0&&S.weapon?1.5:P.block||P.atk>0?1.3:.45);
+    const sp=vAdd(e,vAdd(vAdd(vSc(r,s*.3),vSc(up,-.48+sw)),vSc(f,-.05)));const[tip,cu]=fpSmooth(s,sp,vAdd(sp,vAdd(vAdd(vSc(f,.48+a*.25),vSc(up,.1+a*.42+(S.shakeOn?s*sin(P.ph)*.022*GAIT.k:0))),vSc(r,-s*(.06+a*.12)+GAIT.lag))),r,up,f,s>0&&S.weapon?1.5:P.block||P.atk>0?1.3:.45);
     fpArm(sp,tip,s,up,f,s>0&&!!S.weapon,cu);}}
 // picture presets: [render scale, mist steps, MSAA, moon shadow map, lamp shadows, ambient occlusion, bloom, relief of materials]
 const QUAL={low:[.6,0,0,0,0,0,0,.7],mid:[.8,7,2,1024,1,1,1,1],high:[1,12,4,2048,2,1,1,1]};
@@ -401,7 +401,7 @@ function frame(now){const dt=min(.05,(now-last)/1000||.016)*(S.ts||1);last=now;
     updFinale(dt);stageTick(dt);PT.update(dt,CAM.eye);if(S.hud||S.mode==='finale')updHud(dt);}
   camGoal();if(document.pointerLockElement===cv&&(S.pause||S.mode!=='play'||S.camFn))document.exitPointerLock();const k=S.fast||S.fpPlay&&!S.camBlend?1:1-exp(-dt*CAM.rate);if(S.fpPlay&&S.camBlend)S.camBlend=max(0,S.camBlend-dt);for(let i=0;i<3;i++){CAM.eye[i]=lerp(CAM.eye[i],CAM.ge[i],k);CAM.tgt[i]=lerp(CAM.tgt[i],CAM.gt[i],k);}
   S.shake=max(0,S.shake-dt*1.4);const sh=S.shakeOn?S.shake*(CAM.fp?.22:.55):0,eye=[CAM.eye[0]+(Math.random()-.5)*sh,CAM.eye[1]+(Math.random()-.5)*sh,CAM.eye[2]+(Math.random()-.5)*sh];
-  atmosphere();R.focus=S.focus?S.focus():CAM.fp?CAM.eye:[P.x,0,P.z];drawAll();let up=null;if(CAM.roll){const f=vNorm(vSub(CAM.tgt,eye)),r=vNorm(vCross(f,[0,1,0])),u=vCross(r,f);up=vAdd(vSc(u,cos(CAM.roll)),vSc(r,sin(CAM.roll)));}render(eye,CAM.tgt,CAM.fov,up);hud2d();requestAnimationFrame(frame);}
+  atmosphere();R.focus=S.focus?S.focus():CAM.fp?CAM.eye:[P.x,0,P.z];drawAll();let up=null;const rl=(CAM.roll||0)+(S.fpPlay&&!P.lie?GAIT.roll:0);if(rl){const f=vNorm(vSub(CAM.tgt,eye)),r=vNorm(vCross(f,[0,1,0])),u=vCross(r,f);up=vAdd(vSc(u,cos(rl)),vSc(r,sin(rl)));}render(eye,CAM.tgt,CAM.fov,up);hud2d();requestAnimationFrame(frame);}
 // title backdrop
 devBoot();$('title').style.display='flex';S.camFn=()=>{CAM.ge=[-23,15,-279];CAM.gt=[-28,0,-292];};S.focus=()=>[-28,0,-289];camSnap();drawFace();requestAnimationFrame(frame);
 // debug / test hooks
