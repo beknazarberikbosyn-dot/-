@@ -168,18 +168,23 @@ async function guardScene(){S.mode='talk';S.guardsMet=true;S.mark=null;S.cp=[-11
 const DOCDEAD=[[275.2,-39.4,1.2,0],[278.6,-33.6,2.1,2]];
 // the board above the desk: photographs, red threads, formulas, coordinates — and an old photo of a father and his boy in a boat
 let BOARD=null;
-function boardImg(){const c=document.createElement('canvas');c.width=480;c.height=250;const x=c.getContext('2d');x.fillStyle='#8a6a48';x.fillRect(0,0,480,250);
+function boardImg(){const c=document.createElement('canvas');c.width=1440;c.height=750;const x=c.getContext('2d');x.scale(3,3);x.fillStyle='#8a6a48';x.fillRect(0,0,480,250);
   for(let i=0;i<400;i++){x.fillStyle='rgba(60,40,20,.25)';x.fillRect(Math.random()*480,Math.random()*250,2,2);}
   const ph=(px,py,w,h,r,f)=>{x.save();x.translate(px,py);x.rotate(r);x.fillStyle='#e8e2d0';x.fillRect(-w/2,-h/2,w,h);x.fillStyle='#4a4232';x.fillRect(-w/2+5,-h/2+5,w-10,h-22);f(w,h);x.restore();};
-  ph(70,70,110,96,-.05,(w,h)=>{x.fillStyle='#2a2a2a';x.beginPath();x.moveTo(-40,10);x.lineTo(40,10);x.lineTo(30,22);x.lineTo(-30,22);x.fill();x.fillRect(-20,-14,8,24);x.fillRect(8,-6,6,16);x.beginPath();x.arc(-16,-20,6,0,7);x.arc(11,-11,4.5,0,7);x.fill();
-    x.fillStyle='#2a1f12';x.font='14px Caveat, cursive';x.textAlign='center';x.fillText('Эд и отец, лето 1898',0,h/2-6);});
-  [[200,58,.06],[300,72,-.04],[395,60,.08]].forEach(([px,py,r],k)=>ph(px,py,80,86,r,(w,h)=>{x.fillStyle=['#a89070','#8f8f72','#7a8a74'][k];x.beginPath();x.ellipse(0,-10,18,22,0,0,7);x.fill();x.fillStyle='#000';x.fillRect(-9,-14,5,3);x.fillRect(4,-14,5,3);
-    if(k){x.strokeStyle='#1a0c08';x.lineWidth=1.2;for(let j=0;j<3;j++){x.beginPath();x.moveTo(-14,4+j*3);x.lineTo(-20,6+j*3);x.stroke();}}x.fillStyle='#2a1f12';x.font='13px Caveat, cursive';x.textAlign='center';x.fillText('Объект '+(29+k),0,h/2-6);}));
-  x.strokeStyle='#a02a20';x.lineWidth=1.6;for(const[a,b]of[[[70,70],[200,58]],[[200,58],[300,72]],[[300,72],[395,60]],[[70,70],[240,190]],[[395,60],[240,190]]]){x.beginPath();x.moveTo(...a);x.lineTo(...b);x.stroke();}
-  x.fillStyle='#e8dfc4';x.fillRect(150,150,180,80);x.fillStyle='#2a1f12';x.font='15px Caveat, cursive';x.fillText('Р\'льех — 47°9′ ю.ш. 126°43′ з.д.',158,170);x.fillText('М-7: 5 куб. — «окно»',158,192);x.fillText('стать Его народом ⇒ жертв не будет',158,214);
+  ph(70,70,110,96,-.05,(w,h)=>{archivePrint(x,3,-50,-43,100,74);
+    x.fillStyle='#2a1f12';x.font='14px Caveat, cursive';x.textAlign='center';x.fillText('Эд и отец, лето 1898',0,h/2-6,w-8);});
+  [[200,58,.06],[300,72,-.04],[395,60,.08]].forEach(([px,py,r],k)=>ph(px,py,80,86,r,(w,h)=>{archivePrint(x,[4,5,2][k],-35,-38,70,64);
+    x.fillStyle='#2a1f12';x.font='13px Caveat, cursive';x.textAlign='center';x.fillText('Объект '+([29,30,17][k]),0,h/2-6,w-8);}));
+  const pins=[[119,101],[164,81],[264,95],[431,83],[228,147]];
+  x.strokeStyle='#922a21';x.lineWidth=1.4;
+  for(const [a,b] of [[0,1],[1,2],[2,3],[0,4],[3,4]]){
+    x.beginPath();x.moveTo(...pins[a]);x.lineTo(...pins[b]);x.stroke();
+  }
+  for(const [u,v] of pins){x.fillStyle='#691e15';x.beginPath();x.arc(u,v,3,0,7);x.fill();x.fillStyle='#f3bd87';x.fillRect(u-1,v-1,1,1);}
+  x.fillStyle='#e8dfc4';x.fillRect(150,150,180,80);x.fillStyle='#2a1f12';x.font='15px Caveat, cursive';x.fillText('Р\'льех — 47°9′ ю.ш. 126°43′ з.д.',158,170,164);x.fillText('М-7: 5 куб. — «окно»',158,192,164);x.fillText('стать Его народом ⇒ жертв не будет',158,214,164);
   x.save();x.translate(72,192);x.rotate(-.07);x.fillStyle='#eee8d6';x.beginPath();x.moveTo(-58,-34);for(let j=0;j<=12;j++)x.lineTo(-58+j*9.7,-34+(j%2?3:0));x.lineTo(58,34);x.lineTo(-58,34);x.fill();
     x.strokeStyle='rgba(70,90,140,.45)';x.lineWidth=.8;for(let j=0;j<5;j++){x.beginPath();x.moveTo(-56,-20+j*11);x.lineTo(56,-20+j*11);x.stroke();}
-    x.fillStyle='#1c2448';x.font='12px Caveat, cursive';x.textAlign='left';x.fillText('Э. Крейн. Комн. 3',-52,-23);x.fillText('Кому сообщить: Уолтер',-52,-12);
+    x.fillStyle='#1c2448';x.font='12px Caveat, cursive';x.textAlign='left';x.fillText('Э. Крейн. Комн. 3',-52,-23,104);x.fillText('Кому сообщить: Уолтер',-52,-12,104);
     x.fillStyle='#4a4a4a';x.font='15px Caveat, cursive';x.fillText('33?',22,26);x.restore();
   x.fillStyle='#d8cfb0';x.save();x.translate(410,180);x.rotate(.08);x.fillRect(-55,-40,110,80);x.fillStyle='#2a1f12';x.font='12px Georgia';for(let j=0;j<6;j++)x.fillRect(-45,-30+j*11,60+(j*17)%30,2);x.restore();
   return c.toDataURL();}

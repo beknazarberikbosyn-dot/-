@@ -330,19 +330,17 @@ addInter(181.6,-2.5,1.3,'Подняться наверх',async()=>{S.mode='talk
 addInter(129,2,1.3,'Выйти через чёрный ход',()=>S.ownerKO?sneakOut():leaveRoom(XD.pubB),()=>S.inside==='pub'&&S.backIn&&(!S.alarm||S.ownerKO)&&!S.stalk);
 
 // --- the cellar: what the four survivors described
+// Three columns, two rows. Crop inside the film seams without stretching faces.
+function archivePrint(ctx,id,x,y,w,h){
+  const sheet=document.getElementById('archive-sheet'), cell=sheet.naturalWidth/3;
+  const scale=(cell-6)/Math.max(w,h);
+  ctx.drawImage(sheet,(id%3+.5)*cell-w*scale/2,(Math.floor(id/3)+.5)*cell-h*scale/2,w*scale,h*scale,x,y,w,h);
+}
 let PHOTOS=null;
-function polaroids(){const c=document.createElement('canvas');c.width=480;c.height=200;const x=c.getContext('2d');
+function polaroids(){const c=document.createElement('canvas');c.width=1440;c.height=600;const x=c.getContext('2d');x.scale(3,3);
   [[18,16,-.06],[175,10,.04],[330,18,-.03]].forEach(([px,py,r],st)=>{x.save();x.translate(px+65,py+88);x.rotate(r);x.fillStyle='#e8e2d0';x.fillRect(-65,-85,130,168);x.strokeStyle='#2a1f12';x.lineWidth=1.5;x.strokeRect(-65,-85,130,168);
-    x.fillStyle=['#5a4a36','#4a4232','#3a3a2e'][st];x.fillRect(-56,-76,112,120);const hy=-14;x.strokeStyle='#120c06';x.lineWidth=2.2;x.lineJoin='round';
-    x.beginPath();x.moveTo(-52,44);x.quadraticCurveTo(-30,16,-12,14);x.lineTo(12,14);x.quadraticCurveTo(30,16,52,44);x.stroke();
-    x.fillStyle=['#a89070','#8f8f72','#7a8a74'][st];x.beginPath();x.ellipse(0,hy,[25,28,31][st],[33,32,29][st],0,0,7);x.fill();x.stroke();
-    for(const s of[-1,1]){x.fillStyle='#f1ead8';x.beginPath();x.ellipse(s*11,hy-6,[6,9,12][st],[4,8,12][st],0,0,7);x.fill();x.stroke();x.fillStyle='#000';x.beginPath();x.arc(s*11+(st===2?s*2:0),hy-6,[2.6,2,1.3][st],0,7);x.fill();
-      x.beginPath();x.moveTo(s*18,hy-18+(st?2:-1));x.lineTo(s*5,hy-14-(st?3:0));x.stroke();}
-    x.fillStyle='#1a0808';x.beginPath();x.ellipse(0,hy+16,[5,8,11][st],[3,9,8][st],0,0,7);x.fill();x.stroke();
-    if(st){x.lineWidth=1.5;for(const s of[-1,1])for(let k=0;k<3;k++){x.beginPath();x.moveTo(s*(13+k*3),hy+21+k*3);x.quadraticCurveTo(s*(19+k*3),hy+25+k*3,s*(24+k*2),hy+20+k*3);x.stroke();}
-      for(let k=0;k<(st===2?18:7);k++){const a=k*2.4,rad=11+(k%4)*5;x.beginPath();x.arc(cos(a)*rad*1.1,hy+sin(a)*rad*.55-12+(k%3)*4,3,0,PI);x.stroke();}}
-    x.fillStyle='rgba(0,0,0,.2)';for(let k=0;k<70;k++)x.fillRect(-56+Math.random()*112,-76+Math.random()*120,1.5,1.5);
-    x.fillStyle='#2a1f12';x.font='17px Caveat, cursive';x.textAlign='center';x.fillText(['№17 · день 2','№17 · день 5','№17 · день 9'][st],0,64);x.restore();});
+    archivePrint(x,st,-56,-76,112,120);
+    x.fillStyle='#2a1f12';x.font='17px Caveat, cursive';x.textAlign='center';x.fillText(['№17 · день 2','№17 · день 5','№17 · день 9'][st],0,64,116);x.restore();});
   return c.toDataURL();}
 const EVID=[
  {id:'cage',x:188.5,z:-2.8,label:'Осмотреть клетки и кандалы',t:'Клетки и кандалы',b:'Три клетки из арматуры, сваренной кое-как. Прутья средней разогнуты — <b>изнутри</b>. На стене — кандалы: одно кольцо лопнуло по шву. На полу клетки кто-то нацарапал десятки чёрточек — счёт дней.<br><br><i>Прут — один. Кольцо — одно. А беглецов четверо. Все — через одну и ту же дыру. И за двадцать лет её никто не заварил.<br>«Кандалы и клетки плохого качества». Слово в слово, все четверо. Так не вспоминают. Так отвечают урок.</i>',
