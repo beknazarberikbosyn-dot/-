@@ -195,14 +195,25 @@ const SKG=`#ifdef SKIN
 layout(location=5) in vec3 aBi;layout(location=6) in vec3 aBw;uniform vec4 uB[72];
 vec4 skr(float r){return uB[int(aBi.x*3.+r+.5)]*aBw.x+uB[int(aBi.y*3.+r+.5)]*aBw.y+uB[int(aBi.z*3.+r+.5)]*aBw.z;}
 #endif`;
+// cloth over the legs: coat tails, skirts and robes are pushed by the thigh and the shin under them. uLg[0] right, [1] left leg: (knee z, knee y, foot z, foot y)
+// in the space of the body, uLg[2] = (hip y, half the hip width, strength, -)
+const COAT=`uniform vec4 uLg[3];float lgz(vec4 k,float y){return y>k.y?k.x*clamp((uLg[2].x-y)/max(uLg[2].x-k.y,.05),0.,1.):mix(k.x,k.z,clamp((k.y-y)/max(k.y-k.w,.05),0.,1.));}
+vec3 coat(vec3 p){if(uLg[2].z<=0.||p.y>uLg[2].x)return p;float a=lgz(uLg[0],p.y),b=lgz(uLg[1],p.y),w=smoothstep(-uLg[2].y,uLg[2].y,p.x),d=smoothstep(-.07,.07,p.z);
+ float bk=mix(min(a,0.),min(b,0.),w),fr=mix(max(a,0.),max(b,0.),w),t=uLg[2].w*smoothstep(0.,.09,uLg[2].x-p.y);fr+=t*(.35+smoothstep(0.,.05,fr));bk-=t*smoothstep(0.,.05,-bk);p.z+=uLg[2].z*mix(bk,fr,d);return p;}`;
+const lgU=(U,it)=>{if(it.lg){gl.uniform4fv(U.uLg,it.lg);U.lgOn=1;}else if(U.lgOn){gl.uniform4fv(U.uLg,LG0);U.lgOn=0;}},LG0=new Float32Array(12);
 const VS=`layout(location=0) in vec3 aP;layout(location=1) in vec4 aN;layout(location=2) in vec4 aC;layout(location=3) in vec4 aO;layout(location=4) in vec4 aT;
 uniform mat4 uVP,uM;uniform float uOut,uTime,uMat,uWave;uniform vec2 uWind;uniform vec4 uRip,uFl;out vec3 vW,vN,vNl;out vec4 vC;out vec3 localPos;flat out vec4 vT;flat out int vMt;
 ${WAVE}
 ${SKG}
+#ifndef SKIN
+${COAT}
+#endif
 void main(){vec3 p=aP,nl=aN.xyz,ol=aO.xyz;
 #ifdef SKIN
  vec4 r0=skr(0.),r1=skr(1.),r2=skr(2.),h=vec4(aP,1.);p=vec3(dot(r0,h),dot(r1,h),dot(r2,h));
  nl=vec3(dot(r0.xyz,aN.xyz),dot(r1.xyz,aN.xyz),dot(r2.xyz,aN.xyz));ol=vec3(dot(r0.xyz,aO.xyz),dot(r1.xyz,aO.xyz),dot(r2.xyz,aO.xyz));
+#else
+ p=coat(p);
 #endif
  vec4 w=uM*vec4(p,1.);vec3 n=mat3(uM)*nl;vec4 c=aC;
  if(uMat>1.5&&uMat<2.5){float h=wh(w.xz);w.y+=h;n=normalize(vec3(h-wh(w.xz+vec2(.6,0.)),.6,h-wh(w.xz+vec2(0.,.6))));c.a=h;}
@@ -298,9 +309,14 @@ void main(){float al=uAlpha;if(uMat>5.5&&uMat<6.5){fragColor=vec4(.012,.014,.016
 const DVS=`layout(location=0) in vec3 aP;uniform mat4 uVP,uM;uniform float uMat,uTime,uWave;uniform vec4 uRip;out vec3 vW;
 ${WAVE}
 ${SKG}
+#ifndef SKIN
+${COAT}
+#endif
 void main(){vec3 p=aP;
 #ifdef SKIN
  vec4 h=vec4(aP,1.);p=vec3(dot(skr(0.),h),dot(skr(1.),h),dot(skr(2.),h));
+#else
+ p=coat(p);
 #endif
  vec4 w=uM*vec4(p,1.);if(uMat>1.5&&uMat<2.5)w.y+=wh(w.xz);vW=w.xyz;gl_Position=uVP*w;}`;
 const DFS=`precision highp float;in vec3 vW;uniform vec3 uCam;out vec4 fragColor;void main(){float d=clamp(distance(vW,uCam)/320.,0.,1.)*65535.;float hi=floor(d/256.);fragColor=vec4(hi/255.,(d-hi*256.)/255.,0.,1.);}`;
@@ -499,7 +515,7 @@ function pickLamps(dt){const f=R.focus,n=R.q.ls,C=[];for(let i=0;i<NL&&i<R.light
   C.sort((a,b)=>b.s-a.s);const T=C.slice(0,n).filter(c=>c.s>.05);for(const c of T)if(c.old&&c.old.i<0){c.old.i=c.i;c.old.p=c.l;c.done=1;}
   for(const c of T)if(!c.done){const q=LSH.slice(0,n).find(q=>q.i<0);if(q){q.i=c.i;q.p=c.l;q.k=0;}}for(const q of LSH)if(q.i<0){q.k=0;q.p=null;}else q.k=min(1,q.k+dt*3);}
 function shadowPass(q,size,vp,items,near){shadowTex(q,size);gl.bindFramebuffer(gl.FRAMEBUFFER,q.f);gl.viewport(0,0,size,size);gl.clear(gl.DEPTH_BUFFER_BIT);const P=planes(vp);
-  for(const Pg of[PSH,PSS]){const sk=Pg===PSS;let on=false;for(const it of items){if(!it.m.sk===sk||!near&&it.mode===5&&!sk||!seen(it,P))continue;if(!on){on=true;gl.useProgram(Pg.p);setCommon(Pg.U,vp);gl.uniform1f(Pg.U.uMat,0);}if(sk)gl.uniform4fv(Pg.U.uB,it.m.bones);gl.uniformMatrix4fv(Pg.U.uM,false,it.mat);drawItem(it,P,0);}}}
+  for(const Pg of[PSH,PSS]){const sk=Pg===PSS;let on=false;for(const it of items){if(!it.m.sk===sk||!near&&it.mode===5&&!sk||!seen(it,P))continue;if(!on){on=true;gl.useProgram(Pg.p);setCommon(Pg.U,vp);gl.uniform1f(Pg.U.uMat,0);}if(sk)gl.uniform4fv(Pg.U.uB,it.m.bones);else lgU(Pg.U,it);gl.uniformMatrix4fv(Pg.U.uM,false,it.mat);drawItem(it,P,0);}}}
 function render(eye,tgt,fov,up){
   resize();R.eye=eye;R.vp=mMul(mPersp(fov,R.w/R.h,R.near||.12,900),mLook(eye,tgt,up||[0,1,0]));R.stat.draws=R.stat.tris=0;const Q=R.q,dt=clamp(R.t-lastT,0,.1);lastT=R.t;
   const f=R.focus;R.lights.sort((a,b)=>(hypot(a[0]-f[0],a[2]-f[2])-a[3])-(hypot(b[0]-f[0],b[2]-f[2])-b[3]));
@@ -518,7 +534,7 @@ function render(eye,tgt,fov,up){
   // 1) depth at half resolution, for the ambient occlusion and the mist
   if(mist||ao){gl.bindFramebuffer(gl.FRAMEBUFFER,DF.fb);gl.viewport(0,0,dw,dh);gl.clearColor(1,1,1,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     for(const P of[PD,PDS]){const s=P===PDS;gl.useProgram(P.p);setCommon(P.U);
-      for(const it of IT)if(!it.m.sk===!s&&(it.alpha>=1||it.mode===7&&it.alpha>.9)&&it.mode!==3&&!it.nodepth&&seen(it,V)){if(s)gl.uniform4fv(P.U.uB,it.m.bones);gl.uniformMatrix4fv(P.U.uM,false,it.mat);gl.uniform1f(P.U.uMat,it.mode);drawItem(it,V,far);}}
+      for(const it of IT)if(!it.m.sk===!s&&(it.alpha>=1||it.mode===7&&it.alpha>.9)&&it.mode!==3&&!it.nodepth&&seen(it,V)){if(s)gl.uniform4fv(P.U.uB,it.m.bones);else lgU(P.U,it);gl.uniformMatrix4fv(P.U.uM,false,it.mat);gl.uniform1f(P.U.uMat,it.mode);drawItem(it,V,far);}}
     gl.disable(gl.DEPTH_TEST);gl.disable(gl.CULL_FACE);const iv=mInv(R.vp);
     if(ao){gl.bindFramebuffer(gl.FRAMEBUFFER,DF.ao.f);let U=PAO.U;gl.useProgram(PAO.p);tx(0,DF.d.t);gl.uniformMatrix4fv(U.uIVP,false,iv);gl.uniformMatrix4fv(U.uVP,false,R.vp);gl.uniform3fv(U.uCam,eye);gl.uniform2f(U.uRes,dw,dh);gl.uniform1f(U.uRad,R.aoR||.55);quad();
       gl.bindFramebuffer(gl.FRAMEBUFFER,DF.ao2.f);U=PAB.U;gl.useProgram(PAB.p);tx(0,DF.ao.t);tx(1,DF.d.t);gl.uniform2f(U.uRes,dw,dh);quad();}
@@ -536,12 +552,12 @@ function render(eye,tgt,fov,up){
     gl.uniform1f(U.uDet,ao?1:Q.det*.45);gl.uniform2f(U.uRes,R.w,R.h);gl.uniform4fv(U.uSk,sk);gl.uniform2i(U.uLs,sk[1]?LSH[0].i:-1,sk[2]?LSH[1].i:-1);gl.uniformMatrix4fv(U.uSM0,false,SM[0]);gl.uniformMatrix4fv(U.uSM1,false,SM[1]);gl.uniformMatrix4fv(U.uSM2,false,SM[2]);
     gl.uniform4fv(U.uL,L);gl.uniform3fv(U.uLC,LC);gl.uniform1f(U.uOut,0);gl.uniform1f(U.uAlpha,1);return U;};
   for(const P of[PMS,PM]){const s=P===PMS,its=IT.filter(it=>!it.m.sk===!s&&it.alpha>=1&&seen(it,V));if(!its.length&&s)continue;
-    const U=scene(P),one=it=>{if(s)gl.uniform4fv(U.uB,it.m.bones);gl.uniformMatrix4fv(U.uM,false,it.mat);gl.uniform1f(U.uMat,it.mode);drawItem(it,V,far);};
+    const U=scene(P),one=it=>{if(s)gl.uniform4fv(U.uB,it.m.bones);else lgU(U,it);gl.uniformMatrix4fv(U.uM,false,it.mat);gl.uniform1f(U.uMat,it.mode);drawItem(it,V,far);};
     for(const it of its){if(it.mode===3)gl.disable(gl.CULL_FACE);one(it);if(it.mode===3)gl.enable(gl.CULL_FACE);}
     if(R.outline){gl.cullFace(gl.FRONT);for(const it of its)if(it.out>0){gl.uniform1f(U.uOut,it.out);one(it);}gl.cullFace(gl.BACK);gl.uniform1f(U.uOut,0);}}
   const U=PM.U;   // the static program is the last one bound: transparent items follow. Alpha of the target keeps the distance of the solid surface
   gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);gl.uniform1f(U.uOut,0);
-  for(const it of IT)if(it.alpha<1&&seen(it,V)){gl.uniformMatrix4fv(U.uM,false,it.mat);gl.uniform1f(U.uMat,it.mode);gl.uniform1f(U.uAlpha,it.alpha);drawItem(it,V,far);}
+  for(const it of IT)if(it.alpha<1&&seen(it,V)){lgU(U,it);gl.uniformMatrix4fv(U.uM,false,it.mat);gl.uniform1f(U.uMat,it.mode);gl.uniform1f(U.uAlpha,it.alpha);drawItem(it,V,far);}
   gl.uniform1f(U.uAlpha,1);
   // 3) particles (rain, spray, embers, lightning)
   PT.draw();gl.disable(gl.BLEND);gl.depthMask(true);

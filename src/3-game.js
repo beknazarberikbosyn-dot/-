@@ -103,7 +103,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
   const talk=p.talk||(TK.cur&&TK.cur.ch===ch&&abs(TK.cur.x-x)+abs(TK.cur.z-z)<1);
   const LF=lifePose(st,ch,p,A,talk,sd,x,z,rot),hx=spr(st,'lx',LF.hx,2.6,dt);lean+=spr(st,'ll',LF.ln,7,dt);dy-=abs(hx)*.25;
   const pel=mM(base,mT(hx,dy,0)),hy=ch.hip[1],tw=-sin(ph)*.115*mv+.22*A.turn+spr(st,'lw',LF.tw,4,dt),br=sin(t*1.8+sd)*.005;
-  const B=mM(pel,mT(0,hy,0),mRz(hx*-1.1),mRx(lean),mRy(tw),mT(0,-hy,0));draw(ch.body,B,o);
+  const Bl=mM(mT(0,hy,0),mRz(hx*-1.1),mRx(lean),mRy(tw),mT(0,-hy,0)),B=mM(pel,Bl),nI=R.items.length;draw(ch.body,B,o);const bIt=R.items.length>nI?R.items[nI]:null,LGs=[];
   // head: turns to the player when he is close, idles, nods while talking; lower lip, blinking
   const dC=hypot(x-CAM.eye[0],z-CAM.eye[2]);if(TK.on&&ch!==CH.hero&&!lying&&dC<9&&dC<TK.cd){TK.cd=dC;TK.cand={ch,x,z};}
   let yaw=p.look!=null?p.look:A.turn*.5,pit=-lean*.7+.033*mv*sin(ph*2+sd*.15);
@@ -125,6 +125,7 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
     const U=mM(B,mT(s*sh[0]*(p.sw||1),sh[1]+br,0),mRx(a),mRz(az+s*(.06+(ch.f?.03:0))));
     const W=drawArm(ch,U,s,e,c,o,ch.w,kz*(p.al||1));if(p.hw)p.hw[R_?0:1]=W;if(R_){grip=W;if(armed){grip=mM(W,mT(.022*ch.w,-.1*kz,0));draw(p.wpn||ch.wpn,grip,o);}}}
   // legs: two-bone IK onto the ground; the swing foot lifts and rolls heel-to-toe; crouching / sitting feet blend in
+  if(!legs)for(const s of[-1,1]){const lp=ph+(s<0?0:PI),z_=sin(lp)*.17*mv*kz,u_=max(0,cos(lp))*mv;LGs.push([z_*.5+u_*.1,hy*.54,z_-u_*.03,.06]);}   // no legs under a robe: only the stride shows in the cloth
   if(legs){const hp=ch.hip,l1=RIG.th*kz,l2=RIG.sh*kz,an=RIG.ank*kz,lw=ch.w,S_=mS(lw,kz,lw);
     for(const s of[-1,1]){const lp=ph+(s<0?0:PI),H0=[s*hp[0],hp[1],0];
       const AM=.23*mv*kz*(p.stride||1)*(ch.skirt?.6:1),up=max(0,cos(lp));let f=[s*(hp[0]+.006),an+up*(ch.skirt?.06:.12)*mv*kz,sin(lp)*AM+.012],toe=up*sin(lp)*.45*mv;
@@ -140,11 +141,13 @@ function drawChar(ch,x,y,z,rot,p={}){if(!ch.seg)return drawCharOld(ch,x,y,z,rot,
         f[2]+=weight*clamp(dx*sin(rot)+dz*cos(rot)-f[2],-.13,.13);
       }
       f[1]-=dy;f[0]-=hx;
-      const q=ik2(H0,f,l1,l2,[s*hp[0]*1.3,H0[1]-.3,1.6]),kn=q.e,af=q.t,d1=vNorm(vSub(kn,H0)),d2=vNorm(vSub(af,kn));
+      const q=ik2(H0,f,l1,l2,[s*hp[0]*1.3,H0[1]-.3,1.6]),kn=q.e,af=q.t,d1=vNorm(vSub(kn,H0)),d2=vNorm(vSub(af,kn));LGs.push([kn,af]);
       const lg=m=>Array.isArray(m)?m[s<0?0:1]:m;
       if(ch.leg.up)draw(lg(ch.leg.up),mM(pel,mBasis(H0,d1,[0,d1[2],-d1[1]]),S_),o);
       draw(lg(ch.leg.lo),mM(pel,mBasis(kn,d2,[0,d2[2],-d2[1]]),S_),o);
       draw(lg(ch.leg.foot),mM(pel,mT(af[0],af[1],af[2]),mRx(-toe),S_),o);}}
+  if(bIt&&ch.body.lo[1]<hy*.8){const iv=mInv(Bl),g=new Float32Array(12);
+    LGs.forEach((q,i)=>{if(legs){const k=mP(iv,q[0]),f=mP(iv,q[1]);g.set([k[2],k[1],f[2],f[1]],i*4);}else g.set(q,i*4);});g.set([hy+.03,.09,ch.skirt||!legs?.85:1,ch.skirt||!legs?0:.024],8);bIt.lg=g;}
   if(lk<.35&&!p.noBlob)draw(M_blob,mM(mT(x,.026,z),mRy(rot),mS(.83,1,1.04+.3*mv)),0,.52*(1-lk/.35),6);return grip;}
 const CH={hero:partSet('hero',gHero),
   v:[0,1,2,3].map(v=>partSet('vill',()=>gVillager(v),{sh:[[.29,1.47],[.27,1.47],[.25,1.52],[.31,1.47]][v],body:{},arm:'vill_arm',armW:'vill_armW',leg:'vill_leg',armO:{pal:{cloth:H(VCOL[v][0])}},legO:{pal:{trousers:H(VCOL[v][1])}},bodyName:'vill_body_'+v})),
