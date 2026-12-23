@@ -1,8 +1,5 @@
 // ================= SCENES: intro drive, motel, finale, credits, main loop =================
-const M_car=modelMesh('car')||(()=>{const g=new Geo(.04),c=H('#80858a'),d=H('#5e6367'),k=H('#15191b');g.bx(0,.35,0,1.8,.62,4.2,c);g.bx(0,.97,-.35,1.62,.62,2.2,d);g.bx(0,1.03,-.35,1.66,.36,1.9,H('#2a4248',.25));g.bx(0,1.6,-.35,1.5,.07,2.1,c);
-  for(const sx of[-.92,.92])for(const sz of[-1.35,1.35])g.at(mM(mT(sx,.36,sz),mRz(PI/2)),()=>g.cyl(0,-.13,0,.36,.36,.26,8,k));
-  g.bx(-.6,.62,2.11,.32,.2,.05,H('#ffe9a8',1));g.bx(.6,.62,2.11,.32,.2,.05,H('#ffe9a8',1));g.bx(-.65,.62,-2.11,.3,.14,.05,H('#d0352a',.9));g.bx(.65,.62,-2.11,.3,.14,.05,H('#d0352a',.9));g.bx(0,.32,2.15,1.84,.14,.1,k);g.bx(0,.32,-2.15,1.84,.14,.1,k);return mesh(g);})();
-const M_door=modelMesh('door')||(()=>{const g=new Geo(.04);g.bx(0,0,0,1.2,1.9,.12,PAL.woodD);return mesh(g);})();
+const M_car=modelMesh('car');
 const CAR={x:-28,z:-292,rot:0,parked:false,wp:[[-28,-34],[-28.6,-25],[-31,-20],[-34.5,-18.2],[-38,-18]],wi:0,sp:4.4};
 function updCar(dt){if(CAR.parked)return;const w=CAR.wp[CAR.wi],dx=w[0]-CAR.x,dz=w[1]-CAR.z,d=hypot(dx,dz);if(d<.7){if(++CAR.wi>=CAR.wp.length){parkCar();return;}return;}
   const sp=CAR.wi>0?2.6:CAR.sp;faceTo(CAR,atan2(dx,dz),dt,CAR.wi>0?2.2:4);CAR.x+=sin(CAR.rot)*sp*dt;CAR.z+=cos(CAR.rot)*sp*dt;}
@@ -30,32 +27,13 @@ $('start').onclick=()=>{auInit();$('title').style.display='none';intro();};
 
 // --- the motel, the village and the pub before the hunt: src/5-story.js
 
-// ================= CTHULHU: part rig (Blender models, primitive fallback) =================
-const CTHC={a:H('#143233'),b:H('#0f2729'),c:H('#1d4543'),m:H('#11302f'),eye:H('#ff3018',1)};
-function cthPart(name,fb){return modelMesh(name)||(()=>{const g=new Geo(.12);fb(g);return mesh(g);})();}
-const CTH={
-  torso:cthPart('cth_torso',g=>{g.sph(0,0,1,13,9,10,CTHC.b,8,5);g.sph(0,12,0,14,12,11,CTHC.a,9,6);g.sph(0,24,1,17,10,12,CTHC.b,9,6);for(const s of[-1,1])g.sph(s*15,28,0,7.5,6.5,7,CTHC.a,7,5);g.sph(0,32,0,7,5,6,CTHC.a,7,4);
-    for(let i=0;i<40;i++){const th=rr(.4,2.4),ph=rr(0,6.28),y=rr(-4,30);g.sph(sin(th)*cos(ph)*13,y,sin(th)*sin(ph)*11,rr(1,2.2),rr(1,2.2),rr(1,2.2),CTHC.c,5,4);}}),
-  head:cthPart('cth_head',g=>{g.sph(0,8,-1,8.5,8,9.5,CTHC.a,8,6);g.sph(0,13.5,3.5,7.6,6.4,9.2,CTHC.c,8,5);g.box(0,9.4,-8.4,12,1.5,2.4,CTHC.b);for(const s of[-1,1])g.sph(s*7.8,8,-2,2.4,3,3,CTHC.b,6,4);}),
-  eye:cthPart('cth_eye',g=>g.sph(0,0,0,1.9,.75,.9,CTHC.eye,6,4)),
-  tent:cthPart('cth_tent',g=>{g.cyl(0,-4,0,.82,1,4,6,CTHC.a);g.sph(0,0,0,1,1,1,CTHC.b,6,4);}),
-  uarm:cthPart('cth_uarm',g=>{g.sph(0,-13,0,5.4,14,5.6,CTHC.a,8,6);g.sph(0,-1,0,6,5,6,CTHC.b,7,4);}),
-  farm:cthPart('cth_farm',g=>{g.sph(0,-12,0,4.6,13,4.8,CTHC.b,8,6);for(let i=0;i<4;i++)g.at(mM(mT(0,-6-i*4,3.6),mRx(-.9)),()=>g.cyl(0,0,0,.9,0,3.2,4,CTHC.c));}),
-  palm:cthPart('cth_palm',g=>{g.sph(0,-2.8,0,3.8,3.4,1.9,CTHC.a,7,5);}),
-  fa:cthPart('cth_finger_a',g=>{g.cyl(0,-3.7,0,.75,.95,3.7,6,CTHC.a);g.sph(0,0,0,1,1,1,CTHC.b,5,4);}),
-  fb:cthPart('cth_finger_b',g=>{g.cyl(0,-3.2,0,.5,.75,3.2,6,CTHC.a);g.sph(0,0,0,.78,.78,.78,CTHC.b,5,4);g.at(mM(mT(0,-3,0),mRx(.35)),()=>g.cyl(0,-2.6,0,0,.5,2.6,5,H('#1b1814')));}),
-  wingL:cthPart('cth_wing_L',g=>wingFb(g,-1)),wingR:cthPart('cth_wing_R',g=>wingFb(g,1)),
-  thigh:cthPart('cth_thigh',g=>g.sph(0,-12,0,6.5,14,7,CTHC.b,8,6)),
-};
-function wingFb(g,s){const A=[0,0,0],B=[s*8,-16,4],T=[[s*22,46,12],[s*42,30,16],[s*44,4,14]];const pts=[T[0],T[1],T[2],B];
-  for(let k=0;k<3;k++){g.tri(A,pts[k],pts[k+1],CTHC.m);g.tri(A,pts[k+1],pts[k],CTHC.m);}
-  for(const t of T){const d=vSub(t,A),len=vLen(d);g.at(mM(mT(0,0,0),mAlignY(d)),()=>g.cyl(0,0,0,1.6,.15,len*1.04,5,CTHC.b));}}
+// ================= CTHULHU =================
 // ---- skinned Ктулху: one Tripo model 'cth_full' (tools/tripo_cthulhu.py) with 24 bones and 3 weights per vertex.
-// Skinning runs in the vertex shader; without the model the part rig above is used.
+// Skinning runs in the vertex shader.
 function rotBasis(d,h){const y=vNorm(d);let z=vSub(h,vSc(y,vDot(h,y)));z=vLen(z)<1e-4?vNorm(vCross([1,0,0],y)):vNorm(z);const x=vCross(y,z);return[x[0],x[1],x[2],0,y[0],y[1],y[2],0,z[0],z[1],z[2],0,0,0,0,1];}
 const mTr3=m=>[m[0],m[4],m[8],0,m[1],m[5],m[9],0,m[2],m[6],m[10],0,0,0,0,1],mLin=m=>{const o=m.slice();o[12]=o[13]=o[14]=0;return o;};
 const rotFT=(d0,h0,d1,h1)=>mMul(rotBasis(d1,h1),mTr3(rotBasis(d0,h0)));   // turns the (d0,h0) frame into (d1,h1)
-const SKN=(()=>{const D=typeof MODELS!=='undefined'&&MODELS.cth_full,M=D&&D.w&&getModel('cth_full');if(!M)return null;
+const SKN=(()=>{const D=modelData('cth_full'),M=getModel('cth_full');
   const P=M.pos,nv=P.length/3,ix=M.idx,nt=ix.length/3,bn=D.bn,bi={};bn.forEach((n,i)=>bi[n]=i);
   const B=bn.map(n=>({n,p:D.b[n].p?bi[D.b[n].p]:-1,h:D.b[n].h,t:D.b[n].t}));
   // static vertex data (rest pose) + bone indices/weights per corner; the vertex shader does the skinning
@@ -75,9 +53,7 @@ const SKN=(()=>{const D=typeof MODELS!=='undefined'&&MODELS.cth_full,M=D&&D.w&&g
     ht:{rest:[20,17,-22.5],up:[22,27,-20],down:[23,21,-20],reach:[17,17,-28]}};})();
 function sknSkin(K,S){const U=K.m.bones;for(let i=0;i<S.length;i++){const m=S[i];for(let r=0;r<3;r++){const o=i*12+r*4;U[o]=m[r];U[o+1]=m[4+r];U[o+2]=m[8+r];U[o+3]=m[12+r];}}}
 const CTHZ=250,CTHSC=1.35;   // the Old One rises far out at sea and is bigger than before
-const CL={sh:[16,29,0],neck:[0,33,-1],wing:[6,31,6.5],hip:[7,-2,0],L1:26,L2:24,eyes:[[-2.9,7.7,-8.36],[2.9,7.7,-8.36]],tip:[0,-6.6,0]};
-// face tentacle roots in head space (two rows, measured on the Blender head)
-const TROOT=[[4.19,5.05,-6.84],[3.25,4.66,-7.8],[1.84,4.3,-8.17],[-.12,4.02,-8.63],[-1.84,4.3,-8.17],[-3.25,4.66,-7.8],[-4.19,5.05,-6.84],[4.02,3.63,-6.63],[2.79,2.9,-7.6],[1.01,2.4,-7.91],[-1.01,2.41,-7.91],[-2.79,2.9,-7.6],[-4.01,3.64,-6.63]];
+
 const FIN={on:false,t:0,u:-1,cult:[],armUp:0,chant:false,look:null,lx:0,ly:0,mx:0,my:0,fp:true,eyesOn:0,ph:'',pose:null,wet:{},imps:[],ev:[]};
 addEventListener('mousemove',e=>{FIN.mx=e.clientX/innerWidth*2-1;FIN.my=e.clientY/innerHeight*2-1;});
 const eas=t=>{t=clamp(t,0,1);return t*t*(3-2*t);},kf=(u,a,b)=>eas((u-a)/(b-a));
@@ -94,27 +70,16 @@ function cthPose(u){const P={};const br=sin(R.t*.55);
   P.wing=kf(u,9.5,14);P.flap=sin(R.t*.9)*.05*P.wing+sin(u*9)*.06*kf(u,9.5,11)*(1-kf(u,13,14))+sin(u*7)*.14*kf(u,23,24)*(1-kf(u,26.5,28));   // a great beat of the wings releases the swarm
   P.eyes=kf(u,6,8.5);
   const up=kf(u,14,18.5),down=kf(u,21,25),reach=kf(u,45.5,48.5);P.hand=[];
-  const ht=SKN?SKN.ht:{rest:[24,-6,-6],up:[30,66,-8],down:[38,30,-14],reach:[20,8,-30]},hx=(a,s)=>[s*a[0],a[1],a[2]];
+  const ht=SKN.ht,hx=(a,s)=>[s*a[0],a[1],a[2]];
   for(const s of[-1,1]){let t=hx(ht.rest,s);t=vLerp(t,hx(ht.up,s),up);t=vLerp(t,hx(ht.down,s),down);t=vLerp(t,hx(ht.reach,s),reach);t[1]+=sin(R.t*.7+s)*1.5*up;P.hand.push(t);}
   P.curl=[0,1].map(i=>lerp(.35,-.25,up)+sin(R.t*(1.3-i*.2)+i)*.08*up+.5*down*(.5+.5*sin(R.t*.8+i))-.4*reach);return P;}
-function cthMats(P){if(SKN)return cthMatsS(P);const yw=P.yaw||0,root=mM(mT(P.x,P.y,P.z),mRy(yw),mS(P.sc,P.sc,P.sc));let T=mM(root,mRx(-P.lean),mS(1+P.br*.018,1+P.br*.012,1+P.br*.02));
-  let yaw=P.hyaw,pit=P.hpitch;
-  if(P.track>0&&FIN.headLook){const hp=mP(T,CL.neck),dw=vSub(FIN.headLook,hp),c_=cos(yw),s_=sin(yw),d=[c_*dw[0]-s_*dw[2],dw[1],s_*dw[0]+c_*dw[2]];yaw=lerp(yaw,clamp(atan2(-d[0],-d[2]),-.9,.9),P.track);pit=lerp(pit,clamp(atan2(-d[1],hypot(d[0],d[2]))+.15,-.4,.95),P.track);}
-  const head=mM(T,mT(...CL.neck),mRy(yaw),mRx(-pit));const M={root,T,head,arms:[],wings:[]};const sc=P.sc,SC3=mS(sc,sc,sc);
-  [-1,1].forEach((s,i)=>{const S=mP(T,[s*CL.sh[0],CL.sh[1],CL.sh[2]]);const tgt=mP(root,P.hand[i]);
-    const pole=mP(T,[s*48,8,22]);const k=ik2(S,tgt,CL.L1*sc,CL.L2*sc,pole);const E=k.e,Wr=k.t;
-    const fa=vNorm(vSub(Wr,E));const up=kf(FIN.u,14,18.5);
-    const hdir=vNorm(vLerp(fa,[0,1,-.15],up*.7*(1-kf(FIN.u,45.5,48.5)))),back=vNorm(vLerp([s*.3,0,1],[0,0,1],up));
-    M.arms.push({s,S,E,W:Wr,U:mM(mBasis(S,vSub(E,S),[0,0,1]),SC3),F:mM(mBasis(E,vSub(Wr,E),[0,0,1]),SC3),H:mM(mBasis(Wr,hdir,back),SC3),curl:P.curl[i]});});
-  [-1,1].forEach(s=>{const f=P.wing;M.wings.push({s,m:mM(T,mT(s*CL.wing[0],CL.wing[1],CL.wing[2]),mRy(-s*lerp(1.3,.05,f)),mRz(s*(lerp(-.45,0,f)+P.flap)),mRx(lerp(-.25,0,f)),mS(lerp(.3,1,f),lerp(.72,1,f),1))});});
-  return M;}
 // skinned rig: world matrix of every bone (frame at its joint, model axes), then skin matrices W·T(-head)
-function cthMatsS(P){const K=SKN,B=K.B,bi=K.bi,h=n=>B[bi[n]].h,yw=P.yaw||0,sc=P.sc;
+function cthMats(P){const K=SKN,B=K.B,bi=K.bi,h=n=>B[bi[n]].h,yw=P.yaw||0,sc=P.sc;
   const root=mM(mT(P.x,P.y,P.z),mRy(yw),mS(sc,sc,sc)),T=mM(root,mRx(-P.lean)),TL=mLin(T),W=new Array(B.length);
   const fk=(n,...r)=>{const i=bi[n],b=B[i],par=b.p<0?T:W[b.p],ph=b.p<0?[0,0,0]:B[b.p].h;W[i]=mM(par,mT(b.h[0]-ph[0],b.h[1]-ph[1],b.h[2]-ph[2]),...r);return W[i];};
   const at=(n,p,R)=>{W[bi[n]]=mM(mT(...p),R,TL);};
   fk('hips',mRx(sin(R.t*.3)*.02));fk('spine',mRx(P.br*.025));
-  // head: idle sway, then tracks the hero (same limits as the part rig)
+  // head: idle sway, then tracks the hero 
   let yaw=P.hyaw,pit=P.hpitch;
   if(P.track>0&&FIN.headLook){const hp=mP(W[bi.spine],vSub(h('head'),h('spine'))),dw=vSub(FIN.headLook,hp),c_=cos(yw),s_=sin(yw),d=[c_*dw[0]-s_*dw[2],dw[1],s_*dw[0]+c_*dw[2]];
     yaw=lerp(yaw,clamp(atan2(-d[0],-d[2]),-.9,.9),P.track);pit=lerp(pit,clamp(atan2(-d[1],hypot(d[0],d[2]))+.15,-.4,.95),P.track);}
@@ -137,27 +102,10 @@ function cthMatsS(P){const K=SKN,B=K.B,bi=K.bi,h=n=>B[bi[n]].h,yw=P.yaw||0,sc=P.
     M.wings.push({s,m:w1});});
   for(const n of['thigh_L','shin_L','foot_L','thigh_R','shin_R','foot_R'])fk(n,P.sit&&n.startsWith('thigh')?mRx(-.35):I4);
   M.S=W.map((w,i)=>mMul(w,mT(-B[i].h[0],-B[i].h[1],-B[i].h[2])));M.W=W;return M;}
-function drawCthulhuS(P,M){const K=SKN;sknSkin(K,M.S);draw(K.m,I4,.3,1,5);
+function drawCthulhu(){const P=FIN.pose;if(!P)return;const M=FIN.M,K=SKN;sknSkin(K,M.S);draw(K.m,I4,.3,1,5);
   // no glowing eye meshes on this model (they did not sit in its sockets) — only the red light from the face
   if(P.eyes>.02){const hh=K.B[K.bi.head].h;
     const ep=mP(M.head,vSub([0,41,-27],hh));light(ep[0],ep[1],ep[2],60*P.eyes,[.95*P.eyes,.12*P.eyes,.05*P.eyes]);}}
-// hand frame: local -Y along the fingers, local -Z = palm. Thumb sits on the +s edge (lateral with the palm forward,
-// medial once the arm is raised) — it used to be on the wrong edge, which made the hands look twisted.
-function drawHand(a){const H_=a.H;draw(CTH.palm,H_,.25,1,5);const kn=[-2.5,-.85,.85,2.5];
-  kn.forEach((x,i)=>{const sp=(i-1.5)*.13*(1-clamp(a.curl,0,1)*.6);let m=mM(H_,mT(x,-5.3,.2),mRz(sp),mRx(a.curl*.95+abs(i-1.5)*.05));draw(CTH.fa,m,.22,1,5);m=mM(m,mT(0,-3.7,0),mRx(a.curl*1.1+.12));draw(CTH.fb,m,.2,1,5);});
-  let t=mM(H_,mT(a.s*3.4,-1.6,-.6),mRz(a.s*(.95-a.curl*.4)),mRx(.3+a.curl*.6),mS(.92,.85,.92));draw(CTH.fa,t,.22,1,5);t=mM(t,mT(0,-3.7,0),mRx(a.curl*.8));draw(CTH.fb,t,.2,1,5);}
-function drawCthulhu(){const P=FIN.pose;if(!P)return;const M=FIN.M;if(M.S)return drawCthulhuS(P,M);
-  draw(CTH.torso,M.T,.3,1,5);for(const s of[-1,1])draw(CTH.thigh,mM(M.root,mT(s*CL.hip[0],CL.hip[1],CL.hip[2]),mRx(P.sit?-1.35:sin(R.t*.3+s)*.08-.1)),.3,1,5);
-  draw(CTH.head,M.head,.3,1,5);
-  for(const w of M.wings)draw(w.s<0?CTH.wingL:CTH.wingR,w.m,.25,1,5);
-  for(const a of M.arms){draw(CTH.uarm,a.U,.28,1,5);draw(CTH.farm,a.F,.26,1,5);drawHand(a);}
-  // face tentacles: chains that writhe, harder while the swarm is out and when it looks down at the body
-  const ag=kf(FIN.u,23,25)*(1-kf(FIN.u,30,34))+kf(FIN.u,46,48);
-  TROOT.forEach((r,i)=>{const row=i>6,x=r[0];let m=mM(M.head,mT(...r),mRz(x*.045),mRx(-.18-ag*.12));const L=row?6+(i%2):7+(i%3);
-    for(let k=0;k<L;k++){m=mM(m,mRx(sin(R.t*(1+ag)+i*1.3+k*.6)*(.17+ag*.15)+(k>3?.12*(i%2?1:-1):.03)),mRz(sin(R.t*.8+i+k*.5)*.13));const sc=(row?1.1:1.3)*pow(.9,k);draw(CTH.tent,mMul(m,mS(sc,1,sc)),.22,1,5);m=mMul(m,mT(0,-3.9,0));}});
-  // small almond eyes, outer corners raised (the old tilt drooped them and made it look sleepy)
-  if(P.eyes>.02){const g=min(P.eyes,2.4)*(1+sin(R.t*7)*.06);for(const e of CL.eyes){const m=mM(M.head,mT(...e),mRz(e[0]<0?-.45:.45),mS(g,g,g));draw(CTH.eye,m,0);}
-    const ep=mP(M.head,[0,7.7,-11]);light(ep[0],ep[1],ep[2],60*P.eyes,[.95*P.eyes,.12*P.eyes,.05*P.eyes]);}}
 // water pouring off the body while it rises
 const DRIP=[['T',[0,31,4],10],['T',[-15,29,0],8],['T',[15,29,0],8],['T',[0,18,-10],8],['head',[0,15,2],7],['head',[0,9,-9],5]];
 function cthWater(dt){const P=FIN.pose,M=FIN.M,u=FIN.u;if(!P||u<4)return;const rate=clamp((u-4)/2,0,1)*clamp(1.2-(u-26)/10,.15,1.2);
@@ -178,9 +126,7 @@ function updStorm(dt){const k=STORM.k;R.flash=max(0,R.flash-dt*(R.flash>1?6:4.5)
   else if(S.curfew&&S.mode==='play'){STORM.dist-=dt;if(STORM.dist<=0){STORM.dist=rr(22,40);R.flash=.3;SFX.thunder(2.2,1.6);}}}
 
 // ================= IMPS («бесы»): the Old One's winged spawn =================
-const IMP={body:cthPart('imp_body',g=>{g.sph(0,0,0,.28,.45,.22,CTHC.a,6,4);g.sph(0,.6,-.05,.18,.2,.18,CTHC.c,6,4);}),
-  wL:cthPart('imp_wing_L',g=>{g.tri([0,0,0],[-1.9,.5,-.3],[-1.2,-.4,-.2],CTHC.m);g.tri([0,0,0],[-1.2,-.4,-.2],[-1.9,.5,-.3],CTHC.m);}),
-  wR:cthPart('imp_wing_R',g=>{g.tri([0,0,0],[1.9,.5,-.3],[1.2,-.4,-.2],CTHC.m);g.tri([0,0,0],[1.2,-.4,-.2],[1.9,.5,-.3],CTHC.m);})};
+const IMP={body:modelMesh('imp_body'),wL:modelMesh('imp_wing_L'),wR:modelMesh('imp_wing_R')};
 // finale timeline (u = seconds since the sea started boiling)
 const F_GRAB=32.6,F_TEAR=42.2,F_DEAD=43.4,F_DROP=46;
 // the hero's flight in the imps' claws: off the altar, a wide swing over the sea, two tosses, torn apart, the body carried to the Old One
@@ -230,16 +176,13 @@ function updBodies(dt,u){const g=16;
   const f=FIN.fall;if(f&&!f.gone){f.a+=dt;
     if(!f.splash){f.v[1]-=g*dt;f.p=vAdd(f.p,vSc(f.v,dt));if(Math.random()<.7)blood(f.p,1,.4);if(f.p[1]<waveH(f.p[0],f.p[2])){f.splash=f.p.slice();seaSplash(f.p,1);S.shake=max(S.shake,.3);f.v=[0,-1.2,0];}}
     else{f.p=vAdd(f.p,vSc(f.v,dt));if(f.a>9)f.gone=1;}}}
-function drawCorpse(p,t,fall){const ch=CH.hero,sh=ch.sh||[.42,1.55],hp=ch.hip||[.16,.8];if(ch.seg)return drawCorpseSeg(ch,p,t,fall);
-  const base=fall?mM(mT(...p),mRy(t*1.7),mRx(.6+t*2.2),mT(0,-1,0)):mM(mT(...p),mRy(sin(t*.9)*.4),mRx(.25+sin(t*2.1)*.15),mT(0,-1.45,0));
-  draw(ch.body,base,.03);draw(ch.arm,mM(base,mT(sh[0],sh[1],0),mRx(fall?-2.2+sin(t*5)*.5:.15+sin(t*3)*.25)),.03);if(ch.leg)draw(ch.leg,mM(base,mT(hp[0],hp[1],0),mRx(.4+sin(t*4)*.3)),.03);}
 // the torn body: one arm and one leg left, limp joints flopping
-function drawCorpseSeg(ch,p,t,fall){const base=fall?mM(mT(...p),mRy(t*1.7),mRx(.6+t*2.2),mT(0,-1,0)):mM(mT(...p),mRy(sin(t*.9)*.4),mRx(.25+sin(t*2.1)*.15),mT(0,-1.45,0));
+function drawCorpse(p,t,fall){const ch=CH.hero,base=fall?mM(mT(...p),mRy(t*1.7),mRx(.6+t*2.2),mT(0,-1,0)):mM(mT(...p),mRy(sin(t*.9)*.4),mRx(.25+sin(t*2.1)*.15),mT(0,-1.45,0));
   draw(ch.body,base,.03);draw(ch.head,base,.012);draw(ch.jaw,mM(base,mT(0,-.008,-.002)),.012);
   drawArm(ch,mM(base,mT(ch.sh[0],ch.sh[1],0),mRx(fall?-2.2+sin(t*5)*.5:.15+sin(t*3)*.25)),1,.5+sin(t*4)*.4,.2,.03);
   drawLegStraight(ch,mM(base,mT(ch.hip[0],ch.hip[1],0),mRx(.4+sin(t*4)*.3)),.3+sin(t*3)*.3,.03);}
 // the hero's arm in first person: two-bone IK from the shoulder to a wrist target (elbows drop and splay), palms toward the centre
-function fpArm(sp,wr,s,up,f,armed,curl,hd){const ch=S.disguise?heroRobe():CH.hero,r=vNorm(vCross(f,[0,1,0]));if(!ch.seg){draw(armed?ch.armW:ch.arm,mBasis(sp,vSub(wr,sp),vSc(f,-1)),0);return;}
+function fpArm(sp,wr,s,up,f,armed,curl,hd){const ch=S.disguise?heroRobe():CH.hero,r=vNorm(vCross(f,[0,1,0]));
   const q=ik2(sp,wr,RIG.ua,RIG.fa,vAdd(sp,vAdd(vSc(up,-1),vSc(r,s*.8)))),e=q.e,w=q.t,d1=vNorm(vSub(e,sp)),d2=vNorm(vSub(w,e)),bs=s>0?-1:1,hi=s>0?0:1;
   draw(ch.arm.up,mBasis(sp,d1,up),0);draw(ch.arm.lo,mBasis(e,d2,up),0);const W=mBasis(w,hd||d2,up);draw(ch.hand[hi],W,0);
   drawFingers(ch,mM(W,mT(0,-RIG.hand,0)),hi,bs,curl,null,0);if(armed&&ch.wpn)draw(S.weapon&&S.weapon.m||ch.wpn,mM(W,mT(-bs*.022,-.1,0)),0);}
@@ -335,8 +278,8 @@ function drawFinale(){if(FIN.attacker){const a=FIN.attacker;if(FIN.atkSwing)FIN.
   if(!FIN.on)return;drawCthulhu();
   for(const im of FIN.imps)drawImp(im);
   if(FIN.u>F_DEAD){const t=FIN.u-F_DEAD;if(!FIN.fall)drawCorpse(bodyPos(FIN.u),t,false);else if(!FIN.fall.gone)drawCorpse(FIN.fall.p,FIN.fall.a,true);
-    for(const q of FIN.pieces||[])if(!q.gone){const M=mM(mT(...q.p),mRy(q.a*q.w[1]),mRx(q.a*q.w[0]));if(!CH.hero.seg)draw(q.k==='leg'&&CH.hero.leg?CH.hero.leg:CH.hero.arm,M,.03);
-      else if(q.k==='leg')drawLegStraight(CH.hero,M,.2+sin(q.a*3)*.3,.03);else drawArm(CH.hero,M,-1,.4+sin(q.a*4)*.4,.2,.03);}}
+    for(const q of FIN.pieces||[])if(!q.gone){const M=mM(mT(...q.p),mRy(q.a*q.w[1]),mRx(q.a*q.w[0]));
+      if(q.k==='leg')drawLegStraight(CH.hero,M,.2+sin(q.a*3)*.3,.03);else drawArm(CH.hero,M,-1,.4+sin(q.a*4)*.4,.2,.03);}}
   for(const c of FIN.cult){const u=FIN.armUp?-2.75+sin(S.t*2+c.ph)*.12:-1.25;const m=drawChar(CH.c,c.x,0,c.z,c.rot,{armed:true,aR:u,aL:FIN.armUp?u+.1:-.2,crouch:c.kneel>.5});torchFx(m,c.ph,true);}
   {const p=FIN.priest,m=drawChar(CH.c,p.x,0,p.z,p.rot,{armed:true,aR:-2.9+sin(S.t*1.4)*.1,aL:-2.9});torchFx(m,p.ph,true);}
   for(const b of BRAZ){light(b[0],2.3,b[1],9+sin(S.t*13+b[0])*.8,[1,.55,.22]);if(Math.random()<.4)PT.add(5,b[0],2.2,b[1],R.wind[0]*.7,1.8,R.wind[1]*.7,.08,1.2,[1,.6,.2,.9],-.3);}
@@ -391,8 +334,8 @@ function atmosphere(){const q=R.scale,M=R.mist;M.steps=q<.5?0:R.msteps;M.on=M.st
   R.fog=[.07,.128,.15];R.amb=[.3,.385,.42];R.sky={top:[.02,.042,.062],moon:[-.42,.5,.62],m:1,cl:1};R.fogH=.15;M.col=[.3,.42,.43];M.maxD=90;
   if(S.mode==='drive'||S.mode==='title'){R.fogD=S.fogK/30;R.fogMin=.03;M.den=.75*S.fogK;M.top=3.2;}else{R.fogD=S.fogK/25;R.fogMin=.05*S.fogK;M.den=1.05*S.fogK;M.top=3.5;}
   if(A4.on)a4Atmo(M);}
-let last=0;
-function frame(now){const dt=min(.05,(now-last)/1000||.016)*(S.ts||1);last=now;
+let last=0,trimT=1;
+function frame(now){const dt=min(.05,(now-last)/1000||.016)*(S.ts||1);last=now;if((trimT-=dt)<0){trimT=20;modelTrim();}
   R.fxDt=S.pause?0:dt;
   if(!S.pause){S.t+=dt;R.t=S.t;tickWaits(dt);tickSub(dt);
     if(S.mode==='drive')updCar(dt);

@@ -8,8 +8,8 @@ const ACT5ST=['act5_quay','act5_church','act5_walter','act5_flood','act5_lab','a
 const WTR='Уолтер',WV=VO.wal={pitch:142},SHV={pitch:50,vol:.24};
 HUMS.vill_walter={skin:'#cfa68a',sl:'#6a5236',k:1.05,kz:1.02,shw:1.06,tr:'#34383e',w:'wpn_club'};
 const VW=folk('vill_walter');
-const a5m=(n,o)=>A5.k[n]||(A5.k[n]=modelMesh(n,o)||M_rblk||(M_rblk=mesh((()=>{const g=new Geo(.05);g.bx(0,0,0,1,1,1,PAL.wood);return g;})())));   // a missing model never stops a scene
-const a5Away=()=>!!S.inside&&S.inside.startsWith('a5'),hsv=()=>VO.hero;
+const a5m=(n,o)=>A5.k[n]||(A5.k[n]=modelMesh(n,o));
+const a5Away=()=>!!S.inside&&S.inside.startsWith('a5');
 // ---------------------------------------------------------------- rooms of the act (each far to the east of the others, drawn only while the hero is there)
 Object.assign(ROOMS,{a5post:{x0:340,z0:-6,x1:356,z1:6},a5school:{x0:370,z0:-7,x1:390,z1:7},a5lab:{x0:410,z0:-9,x1:434,z1:9},a5bell:{x0:456,z0:-4,x1:464,z1:4},a5sea:{x0:900,z0:-60,x1:1100,z1:520},a5hill:{x0:1360,z0:-60,x1:1440,z1:60}});
 const A5R={};   // room → {m: static mesh, base(x,z), draw(t)}
@@ -56,6 +56,7 @@ function a5Move(dx,dz,dt){
   if(A5.ride){const f=A5.ride;if(f.dx||f.dz)a5Slide(f.dx,f.dz);}
   const b=A5.bound;if(b&&!DEV.fly){P.x=clamp(P.x,b[0],b[2]);P.z=clamp(P.z,b[1],b[3]);}}
 const a5Speed=()=>A5.swim?.56:lerp(1,.5,sstep(.12,1.25,A5.dep));
+
 function a5Step(){const d=A5.dep;if(A5.swim){noise(.5,{f:700,to:260,vol:.09,att:.12});if(Math.random()<.4)SFX.bubbles();a5Ring(P.x,P.z,.28);return true;}
   if(d>.1){const k=min(1,d);noise(.22+.2*k,{f:1300-700*k,to:300,type:'bandpass',q:.8,vol:.06+.07*k,att:.03});tone(170-60*k,.16,{vol:.03,to:80});a5Ring(P.x,P.z,.16+.2*k);
     for(let i=0;i<4;i++)PT.add(1,P.x+sin(P.rot)*.4+rr(-.2,.2),a5WL()+.03,P.z+cos(P.rot)*.4+rr(-.2,.2),sin(P.rot)*1.4+rr(-.6,.6),.8+Math.random()*1.2,cos(P.rot)*1.4+rr(-.6,.6),.035+Math.random()*.04,.6,[.7,.8,.8,.6],9);return true;}
@@ -95,7 +96,7 @@ const A5H=[];
 function a5Hinge(o){const h=Object.assign({x:0,y:0,z:0,ry:0,L:4,W:1,th:.0,om:0,go:false,done:false,end:PI/2,drag:0,room:null,kind:'wood',hits:0},o);A5H.push(h);return h;}
 function a5Drop(h){if(h.go||h.done)return;h.go=true;h.th=max(h.th,.03);SFX.creak();noise(1.4,{f:500,to:140,vol:.16,att:.4,type:'bandpass',q:1.4});}
 function a5HingeStep(dt){for(const h of A5H){if(!h.go||h.done)continue;const wl=a5WL(),tip=h.y+cos(h.th)*h.L,wet=tip<wl;h.om+=1.5*9.8/h.L*sin(max(.03,h.th))*dt;h.om*=1-min(1,dt*(h.drag+(wet?2.6:0)));h.th+=h.om*dt;
-    const f=[sin(h.ry),cos(h.ry)],r=h.L*sin(h.th);
+    const f=[sin(h.ry),cos(h.ry)];
     if(!h.wetHit&&wet&&wl>.12){h.wetHit=1;for(let i=0;i<4;i++){const q=(i+.5)/4*h.L;if(!h.quiet)a5Splash(h.x+f[0]*q+rr(-1,1)*h.W*.3,h.z+f[1]*q+rr(-1,1)*h.W*.3,h.quiet?.3:1.6);else a5Ring(h.x+f[0]*q,h.z+f[1]*q,.5);}
       const d=hypot(P.x-h.x-f[0]*h.L*.6,P.z-h.z-f[1]*h.L*.6);if(!h.quiet){SFX.bigSplash();S.shake=max(S.shake,clamp(1.1-d*.05,.1,.8));if(d<9){const k=(9-d)*.55;A5.push[0]+=(P.x-h.x-f[0]*h.L*.5)/max(1,d)*k;A5.push[1]+=(P.z-h.z-f[1]*h.L*.5)/max(1,d)*k;}}}
     if(h.th>=h.end){h.th=h.end;h.hits++;if(!h.quiet){if(h.hits===1){SFX.stone(1);SFX.thud();for(let i=0;i<5;i++){const q=(i+.6)/5*h.L;debris(h.x+f[0]*q,h.y+.4,h.z+f[1]*q,h.kind==='stone'?5:4,h.kind,{sp:2.4,vy:3,sz:.2});dust(h.x+f[0]*q,h.y+.5,h.z+f[1]*q,2,1.4);}S.shake=max(S.shake,.35);}}
@@ -104,7 +105,7 @@ function a5HingeDraw(){const room=S.inside||null;for(const h of A5H){if(h.room!=
 // ---------------------------------------------------------------- the people of the act. n.m = 0..4 how far a person has changed; n.face = 'P' | [x,z]; n.pose(o,t) adds the gesture
 const A5N=[];
 function a5Npc(o){const n=Object.assign({x:0,z:0,y:null,rot:0,ph:rnd()*6,mv:0,sp:1.4,show:true,room:null,who:{},m:0,face:null},o);A5N.push(n);return n;}
-const a5Man=(nm,v,o)=>a5Npc(Object.assign({ch:CH.v[NP[nm]],me:{base:CH.v[NP[nm]],bn:'vill_'+nm,v:MV[v||'std']}},o)),a5Wom=(i,v,o)=>a5Npc(Object.assign({ch:CHF.wom[i],me:{base:CHF.wom[i],bn:WOMB[i],v:MV[v||'std']}},o));
+const a5Wom=(i,v,o)=>a5Npc(Object.assign({ch:CHF.wom[i],me:{base:CHF.wom[i],bn:WOMB[i],v:MV[v||'std']}},o));
 const a5Go=(n,pts,sp)=>new Promise(res=>{n.walk=pts[0];n.path=pts.slice(1);if(sp)n.sp=sp;n.arr=res;const L=pts.reduce((a,p,i)=>a+hypot(p[0]-(i?pts[i-1][0]:n.x),p[1]-(i?pts[i-1][1]:n.z)),0);n.lim=L/(sp||n.sp)*1.6+3;});   // resolves on arrival, or by itself after a time limit
 function a5NpcStep(dt){for(const n of A5N){if(!n.show||(n.room||null)!==(S.inside||null))continue;const ph0=n.ph;
     if(n.follow){a5Follow(n,dt);}
@@ -155,7 +156,7 @@ const SKY={
 const M_sky={};
 function a5SkyMesh(k){if(M_sky[k])return M_sky[k];const s=SKY[k],g=new Geo(0),nx=72,ny=26,Pp=[],Cc=[];
   for(let j=0;j<=ny;j++){const e=-.12+(j/ny)**1.35*(PI/2+.12);for(let i=0;i<=nx;i++){const a=i/nx*2*PI,d=[cos(e)*sin(a),sin(e),cos(e)*cos(a)],u=clamp(sin(e),0,1);let c=u<.28?vLerp(s.hor,s.mid,sstep(0,.28,u)):vLerp(s.mid,s.top,sstep(.28,.95,u));
-      const q=1/(d[1]+.22),n=(x,y)=>{const w=sstep(.9,1,i/nx);return lerp(fbm(x,y),fbm(d[0]*q*1.7+s.seed,d[2]*q*1.7+s.seed),1);},f=n(0,0),f2=fbm(d[0]*q*4.1+s.seed*2,d[2]*q*4.1);
+      const q=1/(d[1]+.22),n=(x,y)=>{return lerp(fbm(x,y),fbm(d[0]*q*1.7+s.seed,d[2]*q*1.7+s.seed),1);},f=n(0,0),f2=fbm(d[0]*q*4.1+s.seed*2,d[2]*q*4.1);
       const cl=sstep(.44,.66,f*.75+f2*.25)*sstep(-.02,.12,d[1])*s.k;c=vLerp(c,s.cl,cl*.75);const da=wrapA(a-s.ga),gl=exp(-da*da*2.2)*exp(-max(0,u)*7);c=vAdd(c,vSc(s.gl,gl*.55*(1-cl*.35)));
       Pp.push(vSc(d,380));Cc.push([c[0],c[1],c[2],1]);}}
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const a=j*(nx+1)+i,b=a+nx+1;for(const v of[a,b+1,b,a,a+1,b+1])g.vert(Pp[v],vSc(Pp[v],-1/380),Cc[v],[0,0,0]);}

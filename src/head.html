@@ -14,7 +14,6 @@ canvas#hud2d{pointer-events:none}
 .ov{position:fixed;inset:0;pointer-events:none}
 #grain{background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 .9 0'/></filter><rect width='240' height='240' filter='url(%23n)'/></svg>");mix-blend-mode:overlay;opacity:.5}
 #vig{background:radial-gradient(ellipse at center,transparent 45%,rgba(2,8,10,.55) 85%,rgba(0,0,0,.9) 100%)}
-#peek{background:radial-gradient(ellipse 44% 52% at 50% 50%,transparent 55%,#000 82%);opacity:0;transition:opacity .6s}
 #fade{background:#000;opacity:1;transition:opacity 1.2s}
 #white{background:#f4f1e6;opacity:0;transition:opacity 1s}
 #flash{background:radial-gradient(ellipse at center,transparent 40%,rgba(160,20,10,.75));opacity:0}
@@ -29,7 +28,6 @@ canvas#gl{transition:filter .2s}
 #bars{position:absolute;left:68px;top:12px;width:230px}
 .bar{height:15px;border:2px solid var(--paper);border-radius:9px 4px 8px 5px;background:rgba(11,20,22,.7);margin-bottom:6px;position:relative;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;width:100%;background:repeating-linear-gradient(115deg,var(--red) 0 5px,#a8372e 5px 8px)}
-#bst i{background:repeating-linear-gradient(115deg,#d9b84a 0 5px,#b99a34 5px 8px)}
 .bar b{position:absolute;left:8px;top:-3px;font-size:13px;font-weight:400;color:#fff;text-shadow:0 1px 2px #000}
 #items{font-size:16px;color:var(--paper);text-shadow:0 1px 3px #000;margin-top:2px}
 #obj{position:absolute;right:14px;top:12px;max-width:340px;text-align:right;font-size:18px;line-height:1.25;color:var(--paper);text-shadow:0 2px 4px #000}
@@ -62,11 +60,6 @@ button.b:hover{background:#efe6cc;transform:translate(-1px,-1px)}
 #puz .panel{min-width:min(520px,94vw);text-align:center}
 .tiles{display:grid;grid-template-columns:repeat(3,100px);gap:3px;justify-content:center;margin:10px auto}
 .tiles canvas{cursor:pointer;transition:transform .25s;border-radius:3px}
-.slot{display:inline-flex;flex-direction:column;align-items:center;margin:6px;padding:6px;border:2.5px solid var(--ink);border-radius:10px 4px 9px 5px;background:#efe6cc;cursor:pointer;font-size:16px;min-width:74px}
-.slot.sel{background:#f6d77a}.slot.on{background:#1d3a3c;color:#bff3e8}
-.slot button{font-family:var(--ui);font-size:18px;border:2px solid var(--ink);background:var(--paper2);border-radius:6px;cursor:pointer;width:100%;margin:2px 0}
-.num{font-family:var(--head);font-size:30px}
-.pages{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;text-align:left}
 .page{flex:1 1 220px;background:#efe6cc;border:1.5px solid #6b5a3a;padding:8px 12px;transform:rotate(-1deg);box-shadow:2px 3px 0 rgba(0,0,0,.25)}
 .page:nth-child(2){transform:rotate(1.2deg)}
 .lore{border-top:2px dashed #6b5a3a;margin-top:12px;padding-top:8px;text-align:left}
@@ -103,7 +96,7 @@ body.touch #sub{bottom:180px;width:min(820px,70vw);pointer-events:auto}
 </head>
 <body>
 <canvas id="gl"></canvas><canvas id="hud2d"></canvas>
-<div id="grain" class="ov"></div><div id="vig" class="ov"></div><div id="peek" class="ov"></div><div id="flash" class="ov"></div><div id="uw" class="ov"></div><div id="tun" class="ov"></div><div id="lids" class="ov"><i class="t"></i><i class="b"></i></div><div id="mask" class="ov" style="display:none"><svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%"><defs><filter id="mb"><feGaussianBlur stdDeviation="2.4"/></filter></defs><path fill="#140909" fill-opacity=".9" filter="url(#mb)" d="M-10,-10H110V110H-10Z M10,48a21,25 0 1,0 42,0a21,25 0 1,0 -42,0Z M48,48a21,25 0 1,0 42,0a21,25 0 1,0 -42,0Z"/></svg></div>
+<div id="grain" class="ov"></div><div id="vig" class="ov"></div><div id="flash" class="ov"></div><div id="uw" class="ov"></div><div id="tun" class="ov"></div><div id="lids" class="ov"><i class="t"></i><i class="b"></i></div><div id="mask" class="ov" style="display:none"><svg viewBox="0 0 100 100" preserveAspectRatio="none" width="100%" height="100%"><defs><filter id="mb"><feGaussianBlur stdDeviation="2.4"/></filter></defs><path fill="#140909" fill-opacity=".9" filter="url(#mb)" d="M-10,-10H110V110H-10Z M10,48a21,25 0 1,0 42,0a21,25 0 1,0 -42,0Z M48,48a21,25 0 1,0 42,0a21,25 0 1,0 -42,0Z"/></svg></div>
 <div id="hud">
   <div id="bars"><div id="items"></div></div>
   <div id="obj"></div><div id="prompt"></div>

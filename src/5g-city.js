@@ -4,7 +4,6 @@
 // (fires, falling beams, overturned boats, the sea on the streets). Text: T7 (the town), T8 (the origin), T9–T10 (the quay and the end of the act).
 const CITY={on:false,st:0,t:0,ts:{},fire:0,flood:0,sea:0,tw:0,int:0,snd:{},hz:[],v:0};
 const CRW=[],GIRL={on:false,x:0,z:0,rot:0,ph:0,mv:0,follow:false,who:{},hide:false};
-const MENB=['motel','redhead','patch','oldbench','well','oil','young','bald','cook','suit','passer','loader','sexton'];
 const WOMB=['wom_body_0','wom_body_1','wom_body_2','wom_merch','wom_young','wom_teacher','wom_granny','wom_mother','wom_widow'];
 const KIDB=['kid_body_0','kid_body_1','kid_curly','kid_pale'];
 const P_SEA=[[-100,2],[-100,22],[-100,41],[-95,46],[-88,48],[-88,61],[-88,66]];   // the procession's road: the market → the cross road → the jetty → the water
@@ -161,7 +160,7 @@ async function churchOut(){S.mark=null;await leaveRoom(XD.church);SFX.door();S.c
 // ---------------------------------------------------------------- the town's visible changes
 let M_cd2=null,M_cd3=null,M_cboat=null,M_cbeam=null,M_cpud=null,M_cflood=null,M_ctow=null,M_ctrail=null;
 const FIRES=[[-103.6,28.5,1.8,.1],[-103.4,23,1.4,.25],[-96.3,30,1.5,.35],[-102.8,10.5,1.1,.2],[-96.8,-2.6,1,.3],[-97.3,19,1.2,.5],[-103.2,35,1.6,.6],[-93.5,41,1.3,.7],[-110,30,2.7,.4],[-108,22,2.3,.55],[-87.5,-4,1,.8],[-84.5,-21,2.6,.35],[-90,-22,2,.5]];
-function cityMeshes(){if(M_cd2)return;const wd=H('#4a3626'),wd2=H('#3a2a1e'),wd3=H('#6b4c36'),dk=H('#1a1a18'),pl=H('#8a7452'),wt=H('#0e242b');
+function cityMeshes(){if(M_cd2)return;const wd=H('#4a3626'),wd2=H('#3a2a1e'),wd3=H('#6b4c36'),dk=H('#1a1a18'),pl=H('#8a7452');
   let g=new Geo(.012);   // stage 2: baskets, a toppled drying rack, wet footprints toward the sea, shoes
   const dropped=[[-95.2,2.2],[-101.3,6],[-97.6,10],[-103.5,3.2],[-99.2,17],[-101,24]];for(const[x,z]of dropped){g.cyl(x,0,z,.22,.18,.28,6,wd3);g.bx(x+.3,0,z+.2,.4,.04,.3,pl);}
   g.at(mM(mT(-93.2,.1,6.6),mRy(.5),mRz(.9)),()=>{g.bx(0,0,0,1.8,.06,.06,wd);g.bx(0,0,.6,1.8,.06,.06,wd);g.bx(0,0,1.2,1.8,.06,.06,wd);});
@@ -196,7 +195,7 @@ function drawCity(){if(S.inside||CITY.st<1)return;cityMeshes();const t=S.t;
   if(CITY.flood>.01){const k=CITY.flood;draw(M_cflood,mM(mT(0,.05+k*.1,46),mS(1,1,k*.95),mT(0,0,-46)),0,1,2);}
   if(CITY.tw>0)draw(M_ctow,mT(0,-78+78*CITY.tw+sin(t*.2)*1.5,0),0,min(1,CITY.tw*3),0);
   // fires
-  if(CITY.fire>.02){let n=0;const ls=[];for(const[x,z,sc,at]of FIRES){const k=sstep(at,at+.25,CITY.fire);if(k<.02)continue;const d=hypot(x-P.x,z-P.z);if(d>70)continue;bigFire(x,.05,z,sc*k,x+z,t,true);if(sc>1.3){bigFire(x+.7*sc,.05,z-.5*sc,sc*k*.6,x*2+z,t,false);bigFire(x-.6*sc,.05,z+.6*sc,sc*k*.5,z*3+x,t,false);}ls.push([d,x,z,sc*k]);}
+  if(CITY.fire>.02){const ls=[];for(const[x,z,sc,at]of FIRES){const k=sstep(at,at+.25,CITY.fire);if(k<.02)continue;const d=hypot(x-P.x,z-P.z);if(d>70)continue;bigFire(x,.05,z,sc*k,x+z,t,true);if(sc>1.3){bigFire(x+.7*sc,.05,z-.5*sc,sc*k*.6,x*2+z,t,false);bigFire(x-.6*sc,.05,z+.6*sc,sc*k*.5,z*3+x,t,false);}ls.push([d,x,z,sc*k]);}
     ls.sort((a,b)=>a[0]-b[0]);for(const[d,x,z,s]of ls.slice(0,3))fireLight(x,1.4,z,9+s*3,x,t);
     if(Math.random()<.5*CITY.fire)PT.add(5,P.x+rr(-30,30),rr(1,6),P.z+rr(-30,30),R.wind[0]+rr(-.3,.3),.5+Math.random(),R.wind[1]+rr(-.3,.3),.04,3+Math.random()*2,[1,.5,.15,.7],-.2);}
   // falling beams

@@ -9,6 +9,8 @@ function instrument() {
   const ael = EventTarget.prototype.addEventListener; EventTarget.prototype.addEventListener = function (t, ...a) { if (t === 'webglcontextlost') C.lostH = true; return ael.call(this, t, ...a); };
   const wrap = (n, f) => { const o = G[n]; G[n] = function (...a) { return f.call(this, o, a); }; };
   wrap('drawArrays', function (o, a) { C.draws++; C.verts += a[2]; if (!C.stub) o.apply(this, a); });
+  wrap('drawElements', function (o, a) { C.draws++; C.verts += a[1]; if (!C.stub) o.apply(this, a); });
+  wrap('drawElementsInstanced', function (o, a) { C.draws++; C.verts += a[1] * a[4]; if (!C.stub) o.apply(this, a); });
   wrap('bufferData', function (o, a) { C.upload += typeof a[1] === 'number' ? a[1] : a[1] ? a[1].byteLength : 0; o.apply(this, a); });
   for (const n of ['uniform1f', 'uniform1i', 'uniform2fv', 'uniform3fv', 'uniform4fv', 'uniformMatrix4fv']) wrap(n, function (o, a) { C.uniforms++; o.apply(this, a); });
   for (const k in C.live) { wrap('create' + k, function (o, a) { C.live[k]++; return o.apply(this, a); }); wrap('delete' + k, function (o, a) { if (a[0]) C.live[k]--; return o.apply(this, a); }); }

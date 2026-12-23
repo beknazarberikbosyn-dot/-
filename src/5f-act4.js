@@ -8,8 +8,7 @@ function deepPal(bn){const h=HUMS[bn];if(!h)return null;const sl=H(h.sl),cf=h.cf
   const o={cloth:sl,cloth2:cf,cuff:cf,trousers:tr,rag:dk(sl,.85),rag2:dk(tr,1.1),rag_in:dk(sl,.4),rag_dirt:dk(sl,.55)};
   const hd=getModel(bn+'_head');if(hd)hd.names.forEach((n,i)=>{if(/hair|brow|lash/.test(n))o[n]=hd.pal[i];});return o;}   // the hair keeps its colour until it falls out
 function deepSet(st,bn){const key=st+'|'+(bn||'');if(DEEPS[key])return DEEPS[key];const n=p=>'deep'+st+'_'+p,pal=bn?deepPal(bn):null,mm=nm=>modelMesh(nm,pal?{pal}:null),sd=p=>[mm(n(p+'_R')),mm(n(p+'_L'))];
-  if(!getModel(n('body')))return null;
-  const D=DEEPS[key]={seg:true,model:true,sd:SEGN++,bn:'deep'+st,body:mm(n('body')),head:mm(n('head')),jaw:mm(n('jaw')),lids:null,arm:{up:sd('au'),lo:sd('al')},hand:sd('hd'),fing:sd('fg'),fist:sd('fg'),
+  const D=DEEPS[key]={sd:SEGN++,bn:'deep'+st,body:mm(n('body')),head:mm(n('head')),jaw:mm(n('jaw')),lids:null,arm:{up:sd('au'),lo:sd('al')},hand:sd('hd'),fing:sd('fg'),fist:sd('fg'),
     leg:{up:sd('lu'),lo:sd('ll'),foot:sd('ft')},wpn:null,sh:[.2,1.4],hip:[.095,.9],neck:RIG.headZ-.12,kz:1,w:1,f:false,skirt:false};
   if(st===1&&bn==='matt_body')Object.assign(D,{body:CHF.matt.body,arm:CHF.matt.arm,leg:CHF.matt.leg,sh:CHF.matt.sh,hip:CHF.matt.hip,neck:CHF.matt.neck,skirt:CHF.matt.skirt,w:CHF.matt.w,kz:CHF.matt.kz});   // the cassock holds out through the first stage
   return D;}
@@ -229,7 +228,7 @@ function mwPlay(dt){if(!MWK.on||!MATT.show)return;const M=MATT,dx=P.x-M.x,dz=P.z
   else if(MWK.st==='church'){MT.pose='scratch';faceTo(M,PI,dt,4);MWK.t+=dt;if(MWK.t>1&&MWK.t<1.3)SFX.thud();if(Math.floor(MWK.t*1.4)!==Math.floor((MWK.t-dt)*1.4)){noise(.9,{f:1500,to:420,vol:.1*clamp(1.2-dp/50,0,1),type:'bandpass',q:2});}
     if(MWK.t>16&&dp>0&&(A4.ph==='street'||A4.ph==='door')&&hypot(P.x-M.x,P.z-M.z)<34||MWK.t>60){MWK.st='walk';MWK.path=MW_QUAY;MWK.wi=0;MWK.held={};MWK.stop={};MT.pose='walk';}}
   else if(MWK.st==='alert'){MWK.t-=dt;faceTo(M,atan2(dx,dz),dt,10);if(MWK.t<=0){MWK.st='chase';MWK.lost=0;MT.pose='run';}}
-  else if(MWK.st==='chase'){MT.pose='run';const m0=hypot(M.x,M.z);goDir(M,P.x,P.z,4.7,dt);M.ph+=dt*4.7*1.2;
+  else if(MWK.st==='chase'){MT.pose='run';goDir(M,P.x,P.z,4.7,dt);M.ph+=dt*4.7*1.2;
     if(dp<1.25&&S.mode==='play'){MWK.st='search';MWK.t=5;die(M);return;}
     if(!los(M.x,M.z,P.x,P.z,false)||S.inside)MWK.lost+=dt;else MWK.lost=max(0,MWK.lost-dt*2);
     if(MWK.lost>3.6||dp>34||S.inside){MWK.st='search';MWK.t=4;MT.pose='listen';MWK.seen=0;}}
@@ -279,7 +278,7 @@ async function churchKnock(){A4.ph='knock';S.mode='talk';S.mark=null;lookAt(-87,
   SFX.click();await wait(.5);A4.ph='church';A4.talked=0;A4.inT=0;await enterRoom('church',214,-28.6,PI);
   S.cp=[214,-28.6];S.cpRoom='church';setObj('Поговорите с людьми в церкви. Кто-то из них видел Мэттью.');}
 // the siege: something outside, the people go silent, then work together
-async function churchSiege(){A4.ph='siege';S.mode='talk';const hv=VO.hero;REF.forEach(c=>{c.hide=1;});
+async function churchSiege(){A4.ph='siege';S.mode='talk';REF.forEach(c=>{c.hide=1;});
   a4shot(()=>[P.x,1.55,P.z],[214,1.6,-26],{d:12,fov:1});SFX.thud();S.shake=.7;await wait(.5);SFX.thud();S.shake=.6;await wait(.9);noise(1.2,{f:1400,to:380,vol:.12,type:'bandpass',q:2});
   await say('Снаружи','*удар в дверь. Ещё. Пауза — и что-то медленно скребёт по доскам сверху вниз*',{pitch:60,vol:.2,dur:3.4});
   await say('Голос снаружи','Пустите! Христа ради, у меня ребёнок! Оно за нами… ПУСТИТЕ!',{pitch:110,vol:.3,dur:3});
@@ -300,16 +299,16 @@ async function barricade(){A4.ph='bar';S.mode='talk';S.mark=null;const hv=VO.her
   A4.ph='vestry';A4.dn=0;setObj('Прочесть книги прихода в вестиарии (дверь справа от алтаря): 0 / 6');S.mark=[220.2,-43.7,'church'];S.mode='play';}
 // ---------------------------------------------------------------- 5. episode 3, the clerk's room behind the altar: twenty years of lies (text: T5)
 Object.assign(ROOMS,{vestry:{x0:302,z0:-5.2,x1:314,z1:6.3,amb:[.36,.32,.27],fog:[.03,.026,.022],mist:.1}});
-{const r=ROOMS.vestry,W1=H('#8b7b63'),W2=H('#7b6d57'),wd=PAL.wood,wd2=PAL.woodD,pp=H('#e6dcc0');
+{const r=ROOMS.vestry,W1=H('#8b7b63'),W2=H('#7b6d57'),pp=H('#e6dcc0');
  IG.bx(308,-.12,0,44,.06,34,H('#030506'));iPlanks(302,-5.2,314,6.3,['#5a4a3a','#52443a','#60503f']);iShell(r,3,W1,W2);iDoor(302.1,0,PI/2);
- ip('desk',308.6,0,1.6,0,[1.52,1,1.3],null,()=>IG.bx(0,0,0,3,.84,1.3,wd2));ip('chair',308.6,0,2.85,PI,1,null,null);   // desk, chair
- ip('ledger',308.2,.815,1.3,PI,1.25,null,null);iPapers(309.7,.815,1.55,.2,.9);ip('bookpile',307.4,.815,1.85,.5,1,null,null);
- for(const x of[304.45,306.8])ip('bookcase',x,0,-4.82,0,1,null,()=>IG.bx(0,0,0,2.3,2.5,.36,wd));   // shelves of ledgers
- for(const x of[311.95,312.82])ip('filecab',x,0,-4.55,0,[1,1.15,1],null,()=>IG.bx(0,0,0,.85,1.6,.7,H('#3e3228')));
+ ip('desk',308.6,0,1.6,0,[1.52,1,1.3]);ip('chair',308.6,0,2.85,PI,1);   // desk, chair
+ ip('ledger',308.2,.815,1.3,PI,1.25);iPapers(309.7,.815,1.55,.2,.9);ip('bookpile',307.4,.815,1.85,.5,1);
+ for(const x of[304.45,306.8])ip('bookcase',x,0,-4.82,0,1);   // shelves of ledgers
+ for(const x of[311.95,312.82])ip('filecab',x,0,-4.55,0,[1,1.15,1]);
  IG.bx(302.12,.9,-4,.05,1.3,1.8,H('#8a7050'));for(let k=0;k<6;k++)IG.bx(302.17,1.15+(k%3)*.3,-4.6+(k*.31)%1.6,.02,.22,.17,pp);   // the cork board and the clippings
- ip('cot',313,0,4.4,PI,1,null,()=>IG.bx(0,0,0,1.4,.55,2.4,wd2));   // a cot with a grey blanket
- ip('coatrack',303.6,0,5.6,.3,1,null,null);for(const[x,z]of[[305,5.2],[306.4,5.7]])ip('crate_a',x,0,z,x,.6,null,()=>IG.bx(0,0,0,1.1,1,1.1,wd));iLampH(308.6,2.92,1);ip('pic_man',310.4,1.75,-5.02,0,1,null,null);ip('curtain_win',311,1.6,6.14,PI,1,null,null);
- ip('candelabra',313.4,0,-1.6,0,1,null,null);iCol(313.2,-1.8,313.6,-1.4,1.4);ip('candle',309.4,.815,1.9,0,1.4,null,null);ip('inkset',308.95,.815,1.15,0,1,null,null);
+ ip('cot',313,0,4.4,PI,1);   // a cot with a grey blanket
+ ip('coatrack',303.6,0,5.6,.3,1);for(const[x,z]of[[305,5.2],[306.4,5.7]])ip('crate_a',x,0,z,x,.6);iLampH(308.6,2.92,1);ip('pic_man',310.4,1.75,-5.02,0,1);ip('curtain_win',311,1.6,6.14,PI,1);
+ ip('candelabra',313.4,0,-1.6,0,1);iCol(313.2,-1.8,313.6,-1.4,1.4);ip('candle',309.4,.815,1.9,0,1.4);ip('inkset',308.95,.815,1.15,0,1);
  LAMPS.push([309.4,1.32,1.9,2.3,[1,.55,.22]]);
  LAMPS.push([308.6,1.9,1.2,9,[1,.74,.46]],[304,2.4,-4,5,[.8,.7,.5]]);iCol(307,.9,310.2,2.4,.9);iCol(303.4,-5.2,308,-4.4,2);iCol(311.3,-5.2,313.5,-3.9,2);iCol(312.3,2.2,314,6.15,.5);}
 addInter(220.4,-43.7,1.7,'Войти в вестиарий',()=>enterRoom('vestry',303.7,0,PI/2),()=>S.inside==='church'&&(A4.ph==='vestry'||A4.ph==='first'||A4.ph==='origin'));

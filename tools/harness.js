@@ -13,7 +13,7 @@ function initScript({ draw, seed }) {
   const raf = window.requestAnimationFrame.bind(window);
   window.__hold = false;
   window.requestAnimationFrame = f => window.__hold ? 0 : raf(t => { if (!window.__hold) f(t); });
-  if (!draw) for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) C.prototype.drawArrays = function () {};            // физике картинка не нужна, а кадры идут в разы быстрее
+  if (!draw) for (const C of [WebGLRenderingContext, WebGL2RenderingContext]) C.prototype.drawArrays = C.prototype.drawElements = C.prototype.drawElementsInstanced = function () {};            // физике картинка не нужна, а кадры идут в разы быстрее
 }
 
 async function launch() { return pw.chromium.launch(); }
