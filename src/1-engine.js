@@ -41,7 +41,7 @@ function ik2(s,t,l1,l2,pole){let d=vSub(t,s),L=vLen(d);const Lc=clamp(L,abs(l1-l
 // ---- materials: every triangle carries a material id. A row of MATS = [layer, tiles per metre, relief, tone], [roughness, gloss, metal, weathering],
 // [second tone r, g, b, amount (peeled paint, rust, moss, mortar…)], [per-piece variation, light wrap, 0, 0]
 const LY={plain:0,wood:1,peel:2,stone:3,plaster:4,metal:5,rust:6,weave:7,leather:8,skin:9,strand:10,bark:11,slate:12,brick:13,gravel:14,scale:15,ripple:16,soil:17,cobble:18},NLY=19;
-const MTL={plain:0,wood:1,paint:2,stone:3,plaster:4,iron:5,brass:6,rust:7,cloth:8,leather:9,skin:10,hair:11,glass:12,paper:13,bark:14,leaf:15,slate:16,brick:17,rope:18,bone:19,flesh:20,tile:21,floor:22,eye:23,moss:24,felt:25,scaly:26};
+const MTL={plain:0,wood:1,paint:2,stone:3,plaster:4,iron:5,brass:6,rust:7,cloth:8,leather:9,skin:10,hair:11,glass:12,paper:13,bark:14,leaf:15,slate:16,brick:17,rope:18,bone:19,flesh:20,tile:21,floor:22,eye:23,moss:24,felt:25,scaly:26,enamel:27};
 const MATS=[
  /*plain  */[LY.plain,.6,.25,.16,  .6,.22,0,.3,  .2,.2,.17,.12,  .02,.0],
  /*wood   */[LY.wood,.95,.42,.34,    .62,.24,0,.5,  .13,.1,.075,.2, .17,.0],
@@ -69,10 +69,11 @@ const MATS=[
  /*eye    */[LY.plain,1.,0,0,      .1,1.4,0,0,   0,0,0,0,         .0,.3],
  /*moss   */[LY.soil,1.7,1.,.5,   .96,.03,0,.2, .2,.19,.1,.35,   .0,.35],
  /*felt   */[LY.plaster,2.4,.3,.22,  .95,.04,0,.12, .2,.17,.13,.16,  .0,.3],
- /*scaly  */[LY.scale,3.6,.55,.42,  .36,.5,0,.1,  .07,.11,.09,.35,  .0,.25]];
+ /*scaly  */[LY.scale,3.6,.55,.42,  .36,.5,0,.1,  .07,.11,.09,.35,  .0,.25],
+ /*enamel */[LY.plain,.35,.05,.1,    .24,.85,0,.4,  .24,.22,.19,.18,  .05,.0]];
 const MTAB=new Float32Array(MATS.length*16);MATS.forEach((m,i)=>{MTAB.set(m.slice(0,4),i*16);MTAB.set(m.slice(4,8),i*16+4);MTAB.set(m.slice(8,12),i*16+8);MTAB.set(m.slice(12),i*16+12);});
 // material of a named palette entry of a Blender model; order matters: the first match wins
-const MATRX=[[/^moss/,'moss'],[/^(glass_|glint|water_d)/,'glass'],[/^(jade|china)/,'bone'],[/^clay/,'plaster'],[/^(hat|hat2|cap_|labcoat|robe)\d*$/,'felt'],[/^engrave/,'plain'],[/^(pine|shroom|heath)/,'leaf'],[/^fd_(iris|pupil|eyewhite|glint|glow)|^eye|eyeball|^pupil/,'eye'],[/^fd_(brow|lash|stub|b[dlms]$|w[dlms]$|h[dlms]$)|^hair|^beard|^mustache/,'hair'],[/^fd_(frames|gold)/,'brass'],[/^fd_teeth|^teeth|^bone|^wax|^horn|^claw|^nail|^spike|^core$/,'bone'],[/^fd_|^skin|^face|^ear|^mound_skin/,'skin'],
+const MATRX=[[/^moss/,'moss'],[/^enamel/,'enamel'],[/^(glass_|glint|water_d)/,'glass'],[/^(jade|china)/,'bone'],[/^clay/,'plaster'],[/^(hat|hat2|cap_|labcoat|robe)\d*$/,'felt'],[/^engrave/,'plain'],[/^(pine|shroom|heath)/,'leaf'],[/^fd_(iris|pupil|eyewhite|glint|glow)|^eye|eyeball|^pupil/,'eye'],[/^fd_(brow|lash|stub|b[dlms]$|w[dlms]$|h[dlms]$)|^hair|^beard|^mustache/,'hair'],[/^fd_(frames|gold)/,'brass'],[/^fd_teeth|^teeth|^bone|^wax|^horn|^claw|^nail|^spike|^core$/,'bone'],[/^fd_|^skin|^face|^ear|^mound_skin/,'skin'],
  [/^(window|win|glass|unlit|lit|gl|glow|lamp|headlight|taillight|ice)$/,'glass'],[/^(iron|steel|silver|ink_m|mesh|metal|chain|anchor|dark_m|pipe|tool|mast_i|car|tire_i|frame_m|needle\d?|plate_m|lead)\d*$/,'iron'],[/^(brass|bronze|gold|badge|button|bell|buckle|chrome|knob|necklace|toggle|verdigris|engrave)/,'brass'],[/^rust/,'rust'],
  [/^(rope|net|reed|wrap|cattail)/,'rope'],[/^(brick|chim)/,'brick'],[/^(slate|roof|shingle)/,'slate'],[/^(bark|trunk|stalk|stem)/,'bark'],[/^(leaf|grass|fern|needle|pine|moss|veg|kelp|weed|petal|berry|center|cap)/,'leaf'],
  [/^(stone|rock|clay|cobble|c_|relief|jade|rune|glyph|sigil|coral|barn|mortar|coal|mound)/,'stone'],[/^(tile|floor_t)/,'tile'],[/^(plaster|white)/,'plaster'],[/^(paper|page|letter|note|name|tag|label|sign_p|stencil)/,'paper'],
