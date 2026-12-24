@@ -274,7 +274,7 @@ def _(a):
         a.add(tube(p, [.012*(1-k/len(p)*.8) for k in range(len(p))], 3), st)
         for k in range(len(p)*13): t = rr.random()**.8*(len(p)-1.001); j = int(t); c = p[j].lerp(p[j+1], t-j)+V((rr.gauss(0, .09), -rr.uniform(.01, .07), rr.gauss(0, .07))); c.z = max(.03, c.z); leaf(a, c, V((rr.uniform(-.6, .6), -1, rr.uniform(-.1, .8))), rr.uniform(.035, .06), ls[min(3, int(rr.random()**1.6*4))], rr, False)
 
-for _g in ('v2_build', 'v2_out', 'v2_props', 'v2_people', 'v2_beasts', 'v2_more'):      # следующие части — в соседних файлах
+for _g in ('v2_build', 'v2_out', 'v2_props', 'v2_people', 'v2_beasts', 'v2_more', 'v2_motel'):      # следующие части — в соседних файлах
     if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'zov_'+_g+'.py')): exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'zov_'+_g+'.py')).read())
 if __name__ == '__main__':
     want = [x for x in sys.argv[1:] if not x.startswith('-')]

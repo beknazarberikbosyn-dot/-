@@ -195,6 +195,8 @@ LAMPS.push([-44,2.4,-31,10,[1,.7,.4]],[-58.5,2.4,-33,7.5,[.9,.62,.36]],[-51.5,2.
 // motel sign
 prop('motel_sign',-36,0,-25.5,0,1);LAMPS.push([-36,3,-24.6,9,[.9,.3,.22]]);col(-36.15,-25.65,-35.85,-25.35,1);
 BLD.push([-63,-39,-39,-25]);
+// the outside: siding, the gallery with the room doors (nailed shut), the roof and the gable over the entrance — one Blender model (tools/zov_v2_motel.py) put on over the walls
+prop('motel_out',-51,0,-32,0,1);LAMPS.push([-44,2.2,-23.7,7,[1,.72,.38]],[-55.9,1.9,-24.9,6,[.85,.55,.26]]);
 
 // scattered trees (avoid roads, buildings)
 {let n=0,tries=0;while(n<125&&tries<4000){tries++;const x=rr(-138,62),z=rr(-46,45);let ok=true;for(const r of NOTREE)if(x>r[0]&&x<r[2]&&z>r[1]&&z<r[3])ok=false;for(const b of BLD)if(x>b[0]-2.2&&x<b[2]+2.2&&z>b[1]-2.2&&z<b[3]+3)ok=false;
@@ -226,6 +228,13 @@ for(let i=0;i<64;i++){const x=rr(-138,62),z=i<36?rr(44.6,46.6):rr(-46,40);if(i>=
   if(h<.1&&free(x+1.7,z+1.1,.9)){prop('logfall',x+1.7,groundH(x,z),z+1.1,h*60,.9+h*2);col(x+.9,z+.5,x+2.5,z+1.7,.5);}else if(h>.88&&free(x-1.5,z+.8,.6)){prop('stump',x-1.5,groundH(x,z),z+.8,h*40,.9+(h-.88)*3);col(x-1.8,z+.5,x-1.2,z+1.1,.5);}
   else if(h>.76&&h<.8&&free(x+1.5,z-1.2,1)){prop('rock_d',x+1.5,groundH(x,z)-.12,z-1.2,h*50,.75+(h-.76)*9);col(x+.9,z-1.8,x+2.1,z-.6,1.2);}}
  BLD.forEach((b,i)=>{if(i%3!==1||RUINED.includes(i))return;const w=b[3]-b[1],h=hash2(b[0],b[1]);if(h<.5)prop('ivy',b[0]-.09,0,b[1]+w*(.3+h*.6),-PI/2,[1,.95+h*.3,1]);else prop('ivy',b[2]+.09,0,b[1]+w*(h*.6),PI/2,[1.1,h*1.2+.2,1]);});}
+
+// the motel's gallery: posts, the ice chest, chairs; its floor is cleared of grass. Done after the vegetation, so the layout above stays as it was
+for(const x of[-62.05,-57.25,-52.2,-47.7,-39.95])col(x-.17,-24.17,x+.17,-23.83,2.4);for(const x of[-46.15,-41.85])col(x-.32,-23.59,x+.32,-22.95,2.4);
+col(-46.55,-25.65,-45.45,-24.95,1.5);for(const x of[-54.85,-49.85])col(x-.3,-25.5,x+.3,-24.85,.9);
+// …and what stands against the other walls: firewood, dustbins, a rain barrel, gas bottles, a ladder
+for(const c of[[-54.9,-38.75,-52.3,-38.1,.9],[-47,-39,-45.7,-38.1,.9],[-40.6,-39.25,-39.9,-38.5,1],[-39.75,-36.75,-39.2,-35.75,1.3],[-62.75,-34.05,-62.1,-33.55,2]])col(...c);
+VEG.parts=VEG.parts.filter(p=>{const x=p.m[12],z=p.m[14];return!(x>-62.8&&x<-39.2&&z>-26&&z<-22.3);});
 
 // --- nav grid
 const GX0=-142,GZ0=-48,GW=206,GH=132;const blocked=new Uint8Array(GW*GH);
